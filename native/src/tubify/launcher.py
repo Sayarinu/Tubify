@@ -13,6 +13,18 @@ if __name__ == "__main__" and not __package__:
 
 
 FLAGS = {"provider": "--provider-worker", "player": "--player-worker"}
+# The Linux package ships the yt-dlp pinned in uv.lock here, so streaming never waits on the distribution's copy.
+LINUX_VENDOR = Path("/usr/lib/tubify/vendor")
+
+
+def use_bundled_extractor(vendor=LINUX_VENDOR, package=Path(__file__).resolve().parent):
+    """Put the packaged yt-dlp ahead of any system copy, only when this is the packaged Tubify."""
+    # A checkout or virtual environment keeps its own locked yt-dlp.
+    if not package.is_relative_to(vendor.parent.parent) or not vendor.is_dir():
+        return
+    path = str(vendor)
+    if path not in sys.path:
+        sys.path.insert(0, path)
 
 
 def application_command():
@@ -26,6 +38,7 @@ def process_command(role):
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    use_bundled_extractor()
     from .system.macos import prepare_runtime
     from .system.windows import prepare_runtime as prepare_windows_runtime
 
@@ -46,6 +59,7 @@ def main(argv=None):
 
 def compat_main():
     args = sys.argv[1:]
+    use_bundled_extractor()
     if args in ([FLAGS["provider"]], [FLAGS["player"]]):
         return main(args)
     from .compat import main as check_main
