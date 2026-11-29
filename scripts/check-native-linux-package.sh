@@ -46,6 +46,19 @@ test -r /usr/lib/tubify/oldest-switch-version
 test "$(stat -c '%U %a' /usr/lib/tubify/oldest-switch-version)" = 'root 644'
 test -r /usr/share/licenses/tubify/Roboto-OFL.txt
 test -r /usr/share/licenses/tubify/lucide-NOTICE.txt
+# An older system yt-dlp must not replace the one locked in uv.lock and shipped in the package.
+pacman -S --noconfirm --needed --asdeps yt-dlp
+native_locked="$(python -c 'import pathlib, sys, tomllib; print(next(p["version"] for p in tomllib.loads(pathlib.Path(sys.argv[1]).read_text())["package"] if p["name"] == "yt-dlp"))' "$native_repo_root/native/uv.lock")"
+native_bundled="$(runuser -u "$native_test_user" -- env -u PYTHONPATH python -c '
+from tubify import launcher
+launcher.use_bundled_extractor()
+import yt_dlp, yt_dlp_ejs
+assert yt_dlp.__file__.startswith("/usr/lib/tubify/vendor/") and yt_dlp_ejs.__file__.startswith("/usr/lib/tubify/vendor/")
+print(yt_dlp.version.__version__)')"
+if [[ "$native_bundled" != "$native_locked" ]]; then
+  printf 'The package runs yt-dlp %s, not the locked %s.\n' "$native_bundled" "$native_locked" >&2
+  exit 1
+fi
 runuser -u "$native_test_user" -- env -u PYTHONPATH tubify-check --help
 runuser -u "$native_test_user" -- env -u PYTHONPATH QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
   tubify --fixture --smoke-test --data-dir "$native_test_root/window"

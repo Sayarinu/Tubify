@@ -12,24 +12,38 @@ replaces=('youtube-music-native')
 depends=(
   'python>=3.14' 'pyside6>=6.8' 'qt6-svg' 'qt6-imageformats'
   'python-keyring>=25.7' 'python-ytmusicapi>=1.12.3' 'python-mpv>=1.0.8'
-  'python-jeepney>=0.9' 'yt-dlp>=2026.08.19' 'yt-dlp-ejs' 'deno' 'ffmpeg'
-  'python-brotli' 'python-mutagen' 'python-pycryptodomex' 'python-websockets'
+  'python-jeepney>=0.9' 'deno' 'ffmpeg'
+  # yt-dlp and yt-dlp-ejs are bundled from uv.lock; these are the libraries they use.
+  'python-requests' 'python-urllib3' 'python-certifi' 'python-brotli' 'python-mutagen' 'python-pycryptodomex' 'python-websockets'
 )
 optdepends=('polkit: desktop authorization for in-app updates')
 makedepends=('python-build' 'python-installer' 'python-setuptools')
 checkdepends=('python-pytest' 'desktop-file-utils' 'dbus')
 source=("${pkgname}-${pkgver}.tar.gz")
-# The build script supplies the digest of its clean, local Git archive.
+# The build script supplies the digest of its clean, local Git archive, and adds the
+# yt-dlp wheels pinned in native/uv.lock to source with their locked digests.
 sha256sums=()
 
 build() {
   cd "${srcdir}/${pkgname}-${pkgver}/native"
   python -m build --wheel --no-isolation
+  # The extractor ships in a private directory, so YouTube player fixes reach Linux
+  # as soon as uv.lock moves, without waiting on the distribution's yt-dlp.
+  rm -rf "${srcdir}/vendor"
+  mkdir "${srcdir}/vendor"
+  local wheel
+  for wheel in "${srcdir}"/yt_dlp*.whl; do
+    bsdtar -xf "$wheel" -C "${srcdir}/vendor"
+  done
+  # The man page and shell completions in yt-dlp's .data are for its own command, which Tubify doesn't ship.
+  rm -rf "${srcdir}"/vendor/*.data
+  test -f "${srcdir}/vendor/yt_dlp/__init__.py"
+  test -d "${srcdir}/vendor/yt_dlp_ejs"
 }
 
 check() {
   cd "${srcdir}/${pkgname}-${pkgver}"
-  export PYTHONPATH="$PWD/native/src"
+  export PYTHONPATH="${srcdir}/vendor:$PWD/native/src"
   export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
   python -m pytest native/tests -q
   python native/tests/smoke_runtime.py
@@ -40,6 +54,9 @@ check() {
 package() {
   cd "${srcdir}/${pkgname}-${pkgver}"
   python -m installer --destdir="$pkgdir" native/dist/*.whl
+  install -d "$pkgdir/usr/lib/$pkgname"
+  cp -r --no-preserve=ownership "${srcdir}/vendor" "$pkgdir/usr/lib/$pkgname/vendor"
+  python -m compileall -q -d "/usr/lib/$pkgname/vendor" "$pkgdir/usr/lib/$pkgname/vendor"
   install -Dm644 packaging/linux/tubify.desktop \
     "$pkgdir/usr/share/applications/tubify.desktop"
   install -Dm644 native/src/tubify/assets/music.svg \

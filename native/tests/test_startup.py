@@ -227,3 +227,22 @@ def test_a_windows_login_item_from_an_old_build_moves_to_the_new_identifier(tmp_
     registry.values[OLD_APP_ID] = ("old", registry.REG_SZ)
     assert registration.move_old_item()
     assert OLD_APP_ID not in registry.values and registration.is_enabled()
+
+
+def test_packaged_tubify_prefers_its_bundled_extractor(tmp_path, monkeypatch):
+    vendor = tmp_path / "usr/lib/tubify/vendor"
+    vendor.mkdir(parents=True)
+    packaged = tmp_path / "usr/lib/python3.14/site-packages/tubify"
+    monkeypatch.setattr(sys, "path", ["/system/site-packages"])
+    launcher.use_bundled_extractor(vendor, packaged)
+    launcher.use_bundled_extractor(vendor, packaged)
+    assert sys.path == [str(vendor), "/system/site-packages"]
+
+
+def test_checkouts_and_missing_bundles_keep_their_own_extractor(tmp_path, monkeypatch):
+    vendor = tmp_path / "usr/lib/tubify/vendor"
+    monkeypatch.setattr(sys, "path", ["/system/site-packages"])
+    launcher.use_bundled_extractor(vendor, tmp_path / "usr/lib/python3.14/site-packages/tubify")
+    vendor.mkdir(parents=True)
+    launcher.use_bundled_extractor(vendor, tmp_path / "home/dev/Tubify/native/src/tubify")
+    assert sys.path == ["/system/site-packages"]

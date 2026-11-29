@@ -28,7 +28,26 @@ if [[ "${TUBIFY_OLDEST_SWITCH_VERSION:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   printf "\n_oldest_switch_version='%s'\n" "$TUBIFY_OLDEST_SWITCH_VERSION" >> "$native_build_root/PKGBUILD"
 fi
 native_digest="$(sha256sum "$native_build_root/tubify-${native_version}.tar.gz" | cut -d' ' -f1)"
-printf '\nsha256sums=(%s)\n' "$native_digest" >> "$native_build_root/PKGBUILD"
+# The package bundles the yt-dlp wheels locked for Windows and macOS, so one lock bump updates every build.
+mapfile -t native_wheels < <(python - <<'PY'
+import pathlib, tomllib
+packages = {p["name"]: p for p in tomllib.loads(pathlib.Path("native/uv.lock").read_text())["package"]}
+for name in ("yt-dlp", "yt-dlp-ejs"):
+    (wheel,) = packages[name]["wheels"]
+    algorithm, digest = wheel["hash"].split(":")
+    assert algorithm == "sha256" and wheel["url"].startswith("https://files.pythonhosted.org/") and wheel["url"].endswith("-py3-none-any.whl")
+    print(wheel["url"], digest)
+PY
+)
+[[ "${#native_wheels[@]}" == 2 ]] || { printf '%s\n' 'native/uv.lock must lock one wheel each for yt-dlp and yt-dlp-ejs.' >&2; exit 1; }
+native_sources=() native_digests=("$native_digest") native_noextract=()
+for native_wheel in "${native_wheels[@]}"; do
+  read -r native_url native_wheel_digest <<< "$native_wheel"
+  native_sources+=("'$native_url'")
+  native_digests+=("$native_wheel_digest")
+  native_noextract+=("'${native_url##*/}'")
+done
+printf '\nsource+=(%s)\nnoextract=(%s)\nsha256sums=(%s)\n' "${native_sources[*]}" "${native_noextract[*]}" "${native_digests[*]}" >> "$native_build_root/PKGBUILD"
 export PKGDEST="$native_output" SRCPKGDEST="$native_output"
 cd "$native_build_root"
 makepkg --cleanbuild "$@"
