@@ -217,7 +217,7 @@ def test_progress_track_handles_low_contrast_custom_themes_and_import(surface, e
 
 
 RUNTIME_ROLES = ("textSecondary", "textTertiary", "hoverOverlay", "pressedOverlay", "selectedOverlay",
-                 "borderSubtle", "surfaceRaised", "artTint")
+                 "borderSubtle", "surfaceRaised", "artTint", "textTertiaryOnTint")
 # Custom themes that push the palette to its limits: one colour everywhere, saturated clashes, near-black.
 EXTREME_PALETTES = [
     {"background": "#000000", "surface": "#000000", "foreground": "#000000"},
@@ -257,7 +257,7 @@ def _assert_role_minimums(theme, preset):
     assert ThemeState._contrast(ink, overlays[2]) >= (4.5 if preset else 3)
     if preset:
         assert ThemeState._contrast(theme.foreground, theme.surfaceRaised) >= 4.5
-    assert theme.artTint == theme.surface
+    assert theme.artTint == theme.surface and theme.textTertiaryOnTint == theme.textTertiary
 
 
 @pytest.mark.parametrize("theme_id", [preset["id"] for preset in PRESETS])
@@ -266,6 +266,10 @@ def test_runtime_roles_meet_contrast_minimums_on_every_preset(theme_id, tmp_path
     theme = ThemeState(tmp_path / "theme.ini")
     theme.selectTheme(theme_id)
     _assert_role_minimums(theme, True)
+    # Dimmed text on the artwork tint stays at 3:1 on it.
+    theme.setArtwork(_image("#8E2D7A"))
+    assert theme.artTint != theme.surface and ThemeState._contrast(theme.textTertiaryOnTint, theme.artTint) >= 3
+    theme.clearArtwork()
     if theme_id == "classic-dark":
         assert (theme.textSecondary, theme.textTertiary, theme.borderSubtle, theme.surfaceRaised) == ("#BCBCBC", "#858585", "#333333", "#2C2C2C")
         assert (theme.hoverOverlay, theme.pressedOverlay, theme.selectedOverlay) == ("#14FFFFFF", "#1FFFFFFF", "#29FFFFFF")
@@ -282,6 +286,7 @@ def test_runtime_roles_hold_on_extreme_custom_colours(colors, tmp_path):
     for color in ("#FF0000", "#000000", "#FFFFFF", "#808080", "#0000FF"):
         theme.setArtwork(_image(color))
         assert ThemeState._contrast(theme.artTint, theme._ink()) >= 4.5 or theme.artTint == theme.surface
+        assert ThemeState._contrast(theme.textTertiaryOnTint, theme.artTint) >= 3 or theme.artTint == theme.surface
 
 
 def test_text_roles_take_the_closest_colour_when_no_blend_reaches_the_minimum(tmp_path):
