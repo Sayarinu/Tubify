@@ -56,7 +56,7 @@ Item {
                 }
                 background: Rectangle {
                     color: "transparent"
-                    border.width: tab.visualFocus ? 2 : 0
+                    border.width: tab.visualFocus ? Theme.focusRing : 0
                     border.color: themeState.accent
                     radius: Theme.radiusArtSmall
                     Rectangle {

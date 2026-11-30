@@ -52,7 +52,7 @@ Switch {
             width: 44; height: 24; radius: height / 2
             color: root.checked ? themeState.accent : themeState.progressTrack
             Behavior on color { enabled: !appState.reducedMotion; ColorAnimation { duration: Theme.motionMedium } }
-            border.width: root.visualFocus ? 2 : 0
+            border.width: root.visualFocus ? Theme.focusRing : 0
             border.color: themeState.foreground
             Rectangle {
                 objectName: root.objectName + "Thumb"

@@ -242,8 +242,8 @@ Item {
             }
             background: Rectangle {
                 color: "transparent"
-                border.color: line.visualFocus ? themeState.accent : "transparent"
-                border.width: 1
+                border.color: themeState.accent
+                border.width: line.visualFocus ? Theme.focusRing : 0
                 radius: Theme.radiusControl
             }
         }

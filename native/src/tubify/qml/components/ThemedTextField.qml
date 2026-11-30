@@ -14,5 +14,5 @@ TextField {
     selectedTextColor: themeState.onAccent
     selectByMouse: true
     font.pixelSize: Theme.body
-    background: Rectangle { radius: root.radius; color: themeState.hover; border.width: root.activeFocus ? 2 : 1; border.color: root.activeFocus ? themeState.accent : themeState.border }
+    background: Rectangle { radius: root.radius; color: themeState.hover; border.width: root.activeFocus ? Theme.focusRing : 1; border.color: root.activeFocus ? themeState.accent : themeState.border }
 }

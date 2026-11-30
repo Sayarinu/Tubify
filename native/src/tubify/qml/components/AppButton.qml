@@ -4,8 +4,8 @@ import "../Theme.js" as Theme
 
 // The one text button. variant is primary (accent fill; at most one per view), secondary
 // (outlined) or tertiary (quiet, no frame); size is sm, md or lg (28, 32 or 40 high).
-// An iconName adds a 16 px icon before the label. A checkable tertiary button shows the
-// selected colour while checked, for lists of choices such as the settings pages.
+// An iconName adds a 16 px icon before the label. A checkable button shows the selected
+// colour while checked.
 Button {
     id: root
     property string variant: "secondary"
@@ -76,7 +76,7 @@ Button {
             : root.checked ? themeState.selected
             : root.hovered ? themeState.hoverOverlay
             : "transparent"
-        border.width: root.visualFocus ? 2 : root.variant === "secondary" ? 1 : 0
+        border.width: root.visualFocus ? Theme.focusRing : root.variant === "secondary" ? 1 : 0
         border.color: root.visualFocus ? (root.primary ? themeState.foreground : themeState.accent) : themeState.border
         // A choice in a list shows the new selection at once.
         Behavior on color { enabled: !root.checkable && (typeof appState === "undefined" || !appState.reducedMotion); ColorAnimation { duration: Theme.motionFast } }

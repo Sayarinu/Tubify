@@ -63,16 +63,20 @@ ApplicationWindow {
     Rectangle { anchors.fill: parent; color: "transparent"; border.color: themeState.border; border.width: 1; radius: Theme.radiusSurface }
     Item {
         id: titleBar
-        width: parent.width; height: 44
-        Text { x: 16; anchors.verticalCenter: parent.verticalCenter; text: "Tubify"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.body }
+        width: parent.width; height: Theme.rowCompact
+        Text { x: Theme.space4; anchors.verticalCenter: parent.verticalCenter; text: "Tubify"; color: themeState.foreground; font.weight: Font.DemiBold; font.pixelSize: Theme.body }
         DragHandler { id: moving; target: null; onActiveChanged: if (active) root.startSystemMove() }
-        IconButton { x: parent.width - 88; anchors.verticalCenter: parent.verticalCenter; iconName: "pin"; tip: trayState.pinned ? "Unpin Player" : "Keep Player on Top"; iconColor: trayState.pinned ? themeState.accent : themeState.secondary; onClicked: trayState.setPinned(!trayState.pinned) }
-        IconButton { x: parent.width - 44; anchors.verticalCenter: parent.verticalCenter; iconName: "close"; tip: "Close Tray Player"; onClicked: root.hide() }
+        Row {
+            anchors.right: parent.right; anchors.rightMargin: Theme.space2; anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space1
+            IconButton { objectName: "trayPin"; size: "md"; iconName: "pin"; tip: trayState.pinned ? "Unpin Player" : "Keep Player on Top"; checked: trayState.pinned; iconColor: checked ? themeState.accent : themeState.secondary; onClicked: trayState.setPinned(!trayState.pinned) }
+            IconButton { objectName: "trayClose"; size: "md"; iconName: "close"; tip: "Close Tray Player"; onClicked: root.hide() }
+        }
     }
     Cover { id: artwork; x: 16; y: 52; width: 76; height: 76; media: playerState.currentTrack; mediaKey: playerState.currentTrack.videoId || playerState.currentTrack.id || ""; source: playerState.currentTrack.thumbnail || "" }
     Column {
         x: 108; y: 56; width: parent.width - x - 16; spacing: Theme.space2
-        Text { width: parent.width; text: playerState.currentTrack.title || "Nothing Playing"; textFormat: Text.PlainText; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.title; elide: Text.ElideRight }
+        Text { width: parent.width; text: playerState.currentTrack.title || "Nothing Playing"; textFormat: Text.PlainText; color: themeState.foreground; font.weight: Font.DemiBold; font.pixelSize: Theme.title; elide: Text.ElideRight }
         Text { width: parent.width; text: playerState.currentTrack.artist || (playerState.currentTrack.artists || []).map(item => item.name).join(" · "); textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: Theme.body; elide: Text.ElideRight }
         Row {
             IconButton { objectName: "trayLike"; size: "md"; iconName: "like"; tip: "Like"; enabled: playerState.hasTrack && !actionsState.busy && (accountState.connected || appState.fixtureMode); iconColor: playerState.currentTrack.rating === "LIKE" ? themeState.accent : themeState.secondary; onClicked: libraryState.rate(playerState.currentTrack, "LIKE") }
@@ -94,7 +98,7 @@ ApplicationWindow {
         id: volumeRow; x: 16; y: 236; spacing: Theme.space2
         IconButton { size: "md"; anchors.verticalCenter: parent.verticalCenter; iconName: appState.volume ? "volume" : "muted"; tip: appState.volume ? "Mute" : "Unmute"; onClicked: appState.toggleMute() }
         AccentSlider { objectName: "trayVolume"; width: 204; height: 36; from: 0; to: 100; value: appState.volume; Accessible.name: "Volume"; onMoved: appState.setVolume(Math.round(value)) }
-        IconButton { objectName: "trayQueueToggle"; size: "md"; anchors.verticalCenter: parent.verticalCenter; iconName: "queue"; tip: trayState.queueOpen ? "Close Queue" : "Open Queue"; iconColor: trayState.queueOpen ? themeState.accent : themeState.secondary; onClicked: trayState.setQueueOpen(!trayState.queueOpen) }
+        IconButton { objectName: "trayQueueToggle"; size: "md"; anchors.verticalCenter: parent.verticalCenter; iconName: "queue"; tip: trayState.queueOpen ? "Close Queue" : "Open Queue"; checked: trayState.queueOpen; iconColor: checked ? themeState.accent : themeState.secondary; onClicked: trayState.setQueueOpen(!trayState.queueOpen) }
     }
     Loader {
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: volumeRow.bottom; anchors.topMargin: Theme.space3; anchors.bottom: parent.bottom

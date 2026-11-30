@@ -20,7 +20,7 @@ FocusScope {
     Rectangle {
         anchors.fill: parent; radius: Theme.radiusSurface
         color: hover.hovered ? themeState.hover : themeState.surface
-        border.width: root.activeFocus ? 2 : 0; border.color: themeState.accent
+        border.width: root.activeFocus ? Theme.focusRing : 0; border.color: themeState.accent
         Behavior on color { enabled: !appState.reducedMotion; ColorAnimation { duration: Theme.motionFast } }
     }
     MouseArea {

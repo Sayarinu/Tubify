@@ -23,7 +23,7 @@ Button {
     background: Rectangle {
         radius: width / 2
         color: !root.enabled ? themeState.surface : root.hovered || root.down ? themeState.accentHover : themeState.accent
-        border.width: root.visualFocus ? 2 : 0
+        border.width: root.visualFocus ? Theme.focusRing : 0
         border.color: themeState.foreground
         Behavior on color { enabled: typeof appState === "undefined" || !appState.reducedMotion; ColorAnimation { duration: Theme.motionFast } }
     }

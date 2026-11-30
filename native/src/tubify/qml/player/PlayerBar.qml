@@ -287,7 +287,7 @@ Rectangle {
         id: volumePopup
         objectName: "volumePopup"
         x: root.width - width - 12; y: -height - 8; width: 188; height: 56; padding: Theme.space2
-        background: Rectangle { color: themeState.surface; radius: Theme.radiusSurface; border.color: themeState.border }
+        background: Rectangle { color: themeState.surfaceRaised; radius: Theme.radiusSurface; border.color: themeState.borderSubtle; border.width: 1 }
         contentItem: AccentSlider { objectName: "volumePopupSlider"; from: 0; to: 100; value: appState.volume; Accessible.name: "Volume"; onMoved: appState.setVolume(Math.round(value)) }
     }
 }

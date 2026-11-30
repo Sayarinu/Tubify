@@ -518,17 +518,46 @@ ApplicationWindow {
         width: Math.min(580, uiRoot.width - 80)
         anchors.centerIn: parent
         title: "Keyboard Shortcuts"
-        contentItem: ScrollView {
-            id: shortcutScroll
+        // Opened from the keyboard, so the list takes focus: Up and Down move a focus ring through it.
+        onOpened: shortcutList.forceActiveFocus()
+        contentItem: ListView {
+            id: shortcutList
+            objectName: "shortcutList"
+            implicitHeight: contentHeight
             clip: true
-            implicitHeight: shortcutText.implicitHeight
-            Label {
-            id: shortcutText
-            width: shortcutScroll.availableWidth
-            wrapMode: Text.Wrap
-            color: themeState.foreground; lineHeight: 1.7
-            text: "Space — Play / pause\nShift+N / Shift+P — Next / previous\nLeft / Right — Seek 5 seconds\nShift+Left / Shift+Right — Seek 10 seconds\n+ / − — Volume\nM — Mute\nS / R — Shuffle / repeat\nF / Escape — Open / close immersive player\n/ or Ctrl+F — Search\nAlt+Left / Alt+Right — Back / forward\nAlt+Up / Alt+Down — Move focused queue entry\nDelete — Remove focused queue entry"
-        }
+            keyNavigationEnabled: true
+            boundsBehavior: Flickable.StopAtBounds
+            activeFocusOnTab: true
+            ScrollBar.vertical: ScrollBar {}
+            model: [
+                ["Space", "Play / pause"], ["Shift+N / Shift+P", "Next / previous"], ["Left / Right", "Seek 5 seconds"],
+                ["Shift+Left / Shift+Right", "Seek 10 seconds"], ["+ / −", "Volume"], ["M", "Mute"], ["S / R", "Shuffle / repeat"],
+                ["F / Escape", "Open / close immersive player"], ["/ or Ctrl+F", "Search"], ["Alt+Left / Alt+Right", "Back / forward"],
+                ["Alt+Up / Alt+Down", "Move focused queue entry"], ["Delete", "Remove focused queue entry"]
+            ]
+            delegate: Item {
+                id: shortcutRow
+                required property var modelData
+                required property int index
+                width: ListView.view.width
+                height: Theme.buttonMedium
+                Accessible.role: Accessible.ListItem
+                Accessible.name: modelData[1] + ": " + modelData[0]
+                RowHighlight { anchors.fill: parent; focused: shortcutRow.ListView.isCurrentItem && shortcutList.activeFocus }
+                Text {
+                    anchors.left: parent.left; anchors.leftMargin: Theme.space2; anchors.right: keys.left; anchors.rightMargin: Theme.space3
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: shortcutRow.modelData[1]; textFormat: Text.PlainText; elide: Text.ElideRight
+                    color: themeState.foreground; font.pixelSize: Theme.body
+                }
+                Rectangle {
+                    id: keys
+                    anchors.right: parent.right; anchors.rightMargin: Theme.space2; anchors.verticalCenter: parent.verticalCenter
+                    width: keyText.implicitWidth + Theme.space3; height: Theme.iconLarge
+                    radius: Theme.radiusArtSmall; color: themeState.hoverOverlay; border.color: themeState.borderSubtle; border.width: 1
+                    Text { id: keyText; anchors.centerIn: parent; text: shortcutRow.modelData[0]; textFormat: Text.PlainText; color: themeState.foreground; font.pixelSize: Theme.small; font.weight: Font.DemiBold }
+                }
+            }
         }
     }
     Shortcut { sequence: "Alt+Left"; enabled: window.playbackShortcuts; onActivated: { appState.setExpanded(false); browseState.back() } }

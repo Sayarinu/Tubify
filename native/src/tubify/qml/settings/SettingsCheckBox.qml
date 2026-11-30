@@ -16,7 +16,7 @@ CheckBox {
     contentItem: Text {
         text: root.text
         font.pixelSize: Theme.body
-        color: root.enabled ? themeState.foreground : themeState.secondary
+        color: root.enabled ? themeState.foreground : themeState.textTertiary
         rightPadding: Theme.space5 + Theme.space3
         verticalAlignment: Text.AlignVCenter
         wrapMode: Text.Wrap
@@ -34,7 +34,7 @@ CheckBox {
     background: Rectangle {
         radius: Theme.radiusControl
         color: root.down || root.checked ? themeState.selected : root.hovered ? themeState.hover : themeState.background
-        border.width: root.visualFocus ? 2 : 1
+        border.width: root.visualFocus ? Theme.focusRing : 1
         border.color: root.visualFocus || root.checked ? themeState.accent : themeState.border
     }
 }

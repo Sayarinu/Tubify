@@ -39,7 +39,7 @@ ToolButton {
             : root.hovered ? (root.raised ? themeState.hover : themeState.hoverOverlay)
             : root.raised ? themeState.surface : "transparent"
         Behavior on color { enabled: typeof appState === "undefined" || !appState.reducedMotion; ColorAnimation { duration: Theme.motionFast } }
-        border.width: root.visualFocus && !root.quiet ? 2 : root.outlined || root.raised ? 1 : 0
+        border.width: root.visualFocus && !root.quiet ? Theme.focusRing : root.outlined || root.raised ? 1 : 0
         border.color: root.visualFocus ? themeState.accent : themeState.border
     }
     contentItem: Item {

@@ -28,10 +28,12 @@ ThemedDialog {
         Label { objectName: "linkPreviewMessage"; Layout.fillWidth: true; textFormat: Text.PlainText; text: root.service ? root.service.message : ""; color: themeState.foreground; wrapMode: Text.Wrap }
         RowLayout {
             Layout.fillWidth: true
-            AppButton { objectName: "linkOpenPage"; text: "Open Page"; visible: !!root.service && !!root.service.media.kind && root.service.media.kind !== "song"; enabled: !!root.service && !root.service.busy; onClicked: { root.service.perform("open"); root.close() } }
-            AppButton { objectName: "linkPlay"; text: "Play"; enabled: !!root.service && root.service.canPlay && !root.service.busy; onClicked: root.service.perform("play") }
-            AppButton { objectName: "linkQueue"; text: "Add to Queue"; enabled: !!root.service && root.service.canPlay && !root.service.busy; onClicked: root.service.perform("queue") }
+            spacing: Theme.space2
+            Item { Layout.fillWidth: true }
             AppButton { text: "Retry"; visible: !!root.service && !!root.service.url && !root.service.canPlay && root.service.media.kind !== "artist"; enabled: !!root.service && !root.service.busy; onClicked: root.service.retry() }
+            AppButton { objectName: "linkOpenPage"; text: "Open Page"; visible: !!root.service && !!root.service.media.kind && root.service.media.kind !== "song"; enabled: !!root.service && !root.service.busy; onClicked: { root.service.perform("open"); root.close() } }
+            AppButton { objectName: "linkQueue"; text: "Add to Queue"; enabled: !!root.service && root.service.canPlay && !root.service.busy; onClicked: root.service.perform("queue") }
+            AppButton { objectName: "linkPlay"; text: "Play"; variant: "primary"; enabled: !!root.service && root.service.canPlay && !root.service.busy; onClicked: root.service.perform("play") }
         }
         }
     }
