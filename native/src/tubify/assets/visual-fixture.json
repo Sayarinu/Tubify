@@ -20,6 +20,20 @@
       {"id": "fixture-9", "title": "Night drive", "artist": "Signal blue", "accent": "#766a94"},
       {"id": "fixture-10", "title": "First light", "artist": "Daybreak", "accent": "#ad815a"},
       {"id": "fixture-11", "title": "Low tide", "artist": "Coastal radio", "accent": "#698e93"}
+    ]},
+    {"title": "Albums for you", "items": [
+      {"kind": "album", "id": "MPREfixture-1", "title": "Harbour lights", "artist": "Northern coast", "accent": "#5a6f8c"},
+      {"kind": "album", "id": "MPREfixture-2", "title": "Paper planes", "artist": "The atlas orchestra", "accent": "#8c5a6f"},
+      {"kind": "album", "id": "MPREfixture-3", "title": "Late summer", "artist": "Coastal radio", "accent": "#6f8c5a"},
+      {"kind": "album", "id": "MPREfixture-4", "title": "Open roads", "artist": "Signal blue", "accent": "#8c7a5a"},
+      {"kind": "album", "id": "MPREfixture-5", "title": "Quiet hours", "artist": "Paper moon", "accent": "#5a8c86"},
+      {"kind": "album", "id": "MPREfixture-6", "title": "Glass houses", "artist": "City lights", "accent": "#7a5a8c"},
+      {"kind": "album", "id": "MPREfixture-7", "title": "Far horizons", "artist": "Daybreak", "accent": "#8c6a5a"},
+      {"kind": "album", "id": "MPREfixture-8", "title": "Blue hour", "artist": "The Sunday trio", "accent": "#5a7a8c"},
+      {"kind": "album", "id": "MPREfixture-9", "title": "Winter garden", "artist": "Distant traffic", "accent": "#6a8c5a"},
+      {"kind": "album", "id": "MPREfixture-10", "title": "Small rooms", "artist": "The evening ensemble", "accent": "#8c5a7a"},
+      {"kind": "album", "id": "MPREfixture-11", "title": "Long weekends", "artist": "Northern coast", "accent": "#5a8c6a"},
+      {"kind": "album", "id": "MPREfixture-12", "title": "Morning tide", "artist": "Coastal radio", "accent": "#8c805a"}
     ]}
   ]
 }

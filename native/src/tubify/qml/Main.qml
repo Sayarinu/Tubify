@@ -80,7 +80,7 @@ ApplicationWindow {
             }
         })
     }
-    Component.onCompleted: lyricState.setActive(appState.lyricsOpen)
+    Component.onCompleted: { lyricState.setActive(appState.lyricsOpen); fitOverlay() }
     Connections { target: appState; function onPanelChanged() { lyricState.setActive(appState.lyricsOpen); window.restorePanelFocus() } }
     property var browseFocus: null
     property real browseWidth: 0
@@ -151,8 +151,13 @@ ApplicationWindow {
 
     // Content zoom is independent of the platform device-pixel ratio.
     Overlay.overlay.transform: Scale { xScale: appState.uiScaleFactor; yScale: appState.uiScaleFactor }
-    Binding { target: window.Overlay.overlay; property: "width"; value: uiRoot.width }
-    Binding { target: window.Overlay.overlay; property: "height"; value: uiRoot.height }
+    // Qt's overlay resizes itself to the window on every window resize.
+    function fitOverlay() {
+        var overlay = window.Overlay.overlay
+        if (overlay.width !== uiRoot.width) overlay.width = uiRoot.width
+        if (overlay.height !== uiRoot.height) overlay.height = uiRoot.height
+    }
+    Connections { target: window.Overlay.overlay; function onWidthChanged() { window.fitOverlay() } function onHeightChanged() { window.fitOverlay() } }
     Item {
         id: uiRoot
         objectName: "scaledContent"
@@ -160,6 +165,8 @@ ApplicationWindow {
         height: window.height / appState.uiScaleFactor
         scale: appState.uiScaleFactor
         transformOrigin: Item.TopLeft
+        onWidthChanged: window.fitOverlay()
+        onHeightChanged: window.fitOverlay()
 
     Item { id: navigationEdge; width: window.compactNavigation ? 0 : sidebar.width }
     Drawer {
