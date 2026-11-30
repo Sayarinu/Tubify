@@ -18,7 +18,7 @@ def make_catalog(session):
     http = requests.Session()
     http.request = partial(http.request, timeout=30)
     try:
-        client = YTMusic(auth=session.headers, requests_session=http)
+        client = YTMusic(auth=session.headers if session else None, requests_session=http)
     except Exception:
         http.close()
         raise
@@ -69,6 +69,7 @@ class AuthService:
         self.catalog_factory = catalog_factory
         self.session = None
         self.client = None
+        self.public = None
         self.profile = {}
 
     @property
@@ -115,6 +116,12 @@ class AuthService:
         if self.client is None:
             self.client = self.catalog_factory(self.session)
         return self.client
+
+    def public_catalog(self):
+        """A client without an account, for the pages YouTube Music shows to anyone."""
+        if self.public is None:
+            self.public = self.catalog_factory(None)
+        return self.public
 
     def verify(self):
         """Raise AuthError if YouTube Music no longer treats the saved session as signed in."""

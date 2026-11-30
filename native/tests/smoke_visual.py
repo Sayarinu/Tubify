@@ -381,7 +381,7 @@ def main():
             player.changed.emit()
             scenarios = [
                 ("home", lambda: shell.navigate("Home")),
-                ("explore", lambda: shell.navigate("Explore")),
+                ("homeMood", lambda: (shell.navigate("Home"), browse.filterHome({"title": "Chill", "params": "fixture-chill"}))),
                 ("search", lambda: shell.search("fixture music")),
                 ("library", lambda: shell.navigate("Library")),
                 ("artists", lambda: library.select("Artists")),
@@ -436,7 +436,9 @@ def main():
                 assert abs(duration.x() + duration.width() - seek.x() - seek.width() + seek.property("rightPadding")) < 0.1
                 assert transport.y() + transport.height() <= seek.y()
                 assert content.y() + content.height() == player_bar.y()
-                for label in ("Home", "Explore", "Library", "Downloads", "Local Music"):
+                # Explore is part of Home, so the sidebar has no entry for it.
+                assert not next((item for item in visual_items(window.contentItem()) if item.objectName() == "navigationButton-Explore"), None)
+                for label in ("Home", "Library", "Downloads", "Local Music"):
                     button = next(item for item in visual_items(window.contentItem()) if item.objectName() == "navigationButton-" + label)
                     background = button.findChild(QObject, "navigationBackground-" + label)
                     marker = button.findChild(QObject, "navigationMarker-" + label)

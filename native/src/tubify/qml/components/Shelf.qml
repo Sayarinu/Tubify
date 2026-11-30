@@ -22,7 +22,7 @@ Item {
     property string moreLabel: "More"
     // More only appears when it opens something beyond this shelf (an artist's full discography),
     // never to repeat the shelf's own items on a page of their own.
-    readonly property bool opensMore: alwaysShowMore || !!section.browseId
+    readonly property bool opensMore: alwaysShowMore || !!section.browseId || !!section.seeAll
     // A positive rowLimit shows the first songs as one full-width list (an artist's Top songs).
     property int rowLimit: 0
     readonly property int rowCount: rowLimit > 0 ? Math.min(rowLimit, rowItems.length) : rowItems.length
@@ -40,7 +40,7 @@ Item {
     function rowsIn(group) { return acrossFirst ? Math.min(rowsPerColumn, Math.ceil((rowCount - group) / columnCount)) : Math.min(rowsPerColumn, rowCount - group * rowsPerColumn) }
     readonly property real rowsHeight: rowLimit > 0 ? rowCount * 64 : rowsPerColumn * 64
     // Show all opens the full list (the artist's songs playlist) instead of playing the shelf.
-    readonly property bool showAll: compact && !!section.showAll
+    readonly property bool showAll: compact && (!!section.showAll || !!section.seeAll)
     // Paging controls only make sense when part of the shelf is cut off.
     readonly property bool overflowing: cards.contentWidth > cards.width + 1
     // Cards: as many columns as fit, stretched so a page of them fills the width exactly. Pages pass
@@ -98,7 +98,8 @@ Item {
         AppButton {
             id: more
             objectName: "shelfPrimaryAction"
-            text: root.showAll ? "Show all" : root.compact ? "Play All" : root.moreLabel
+            // See all opens a Home section's full page (Charts, New releases, a mood).
+            text: root.section.seeAll ? "See all" : root.showAll ? "Show all" : root.compact ? "Play All" : root.moreLabel
             visible: root.compact && !root.grid || root.opensMore
             onClicked: root.compact && !root.showAll ? root.playAllRequested() : root.moreRequested()
         }

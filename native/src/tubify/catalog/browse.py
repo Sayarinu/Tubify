@@ -224,7 +224,7 @@ class Browse(QObject):
         """Show a page from history as it was left, without asking the provider again."""
         self.shell.restoreNavigation(page["page"], page["query"])
         if page["data"] or page["route"] in {"downloads", "local"}:
-            self.view.showLocal(page["route"], page["data"], page["params"], page["scroll"])
+            self.view.showLocal(page["route"], page["data"], page["params"], page["scroll"], page.get("filter"))
         else:
             # It was left before it finished loading, so load it now.
             self.view.load(page["route"], page["params"])
@@ -312,13 +312,13 @@ class Browse(QObject):
             from .library import SECTIONS
 
             return route in SECTIONS.values()
-        return route == {"Home": "home", "Explore": "explore", "Downloads": "downloads", "Local Music": "local"}.get(page)
+        return route == {"Home": "home", "Downloads": "downloads", "Local Music": "local"}.get(page) and not (page == "Home" and self.view.filter)
 
     @Slot(str)
     def selectTab(self, page):
-        """Selecting Home or Explore shows fresh data; the other tabs keep themselves up to date."""
+        """Selecting Home shows fresh data; the other tabs keep themselves up to date."""
         at_root = self.atTabRoot(page)
-        if page in {"Home", "Explore"} and not self.fixture:
+        if page == "Home" and not self.fixture:
             if at_root:
                 self.view.refreshFromTop()
                 return
@@ -340,23 +340,19 @@ class Browse(QObject):
             if self.local_music:
                 self.local_music.refreshIfStale()
             return
-        if page not in {"Home", "Explore"}:
+        if page != "Home":
             return
         self._cancel_mood()
         if self.fixture:
             from .catalog import arrange_home
 
             shelves = [{"title": "", "items": [], **section} for section in self.fixture.get("shelves", [])]
-            if page == "Home":
-                # Listen again mixes songs with collections, as it does for a real account.
-                collections = [{**value, "kind": "playlist", "artist": value.get("owner", "")} for value in self.fixture.get("playlists", [])]
-                shelves = [{**section, "items": section["items"] + collections} if section["title"].casefold() == "listen again" else section for section in shelves]
-            sections = arrange_home(shelves)
-            if page == "Explore":
-                sections = [{**section, "title": "New albums & singles" if index == 0 else "Top songs", "layout": "cards" if index == 0 else "rows", "items": [{**media, "kind": "album" if index == 0 else "song"} for media in section.get("items", [])]} for index, section in enumerate(sections)]
-            self.view.showLocal(page.lower(), {"title": page, "shelves": sections, "items": [], "moods": [{"title": title, "params": title} for title in ("Chill", "Focus", "Workout", "Party")]})
+            # Listen again mixes songs with collections, as it does for a real account.
+            collections = [{**value, "kind": "playlist", "artist": value.get("owner", "")} for value in self.fixture.get("playlists", [])]
+            shelves = [{**section, "items": section["items"] + collections} if section["title"].casefold() == "listen again" else section for section in shelves]
+            self.view.showLocal("home", {"title": "Home", "shelves": arrange_home(shelves), "items": [], "explore": self.fixture.get("explore", {}), "cursor": None})
         else:
-            self.view.load(page.lower(), {})
+            self.view.load("home", {})
 
     def showing(self, kind, identifier):
         """True when this album, playlist or artist is already on screen, or loading, and didn't fail."""
@@ -685,7 +681,7 @@ class Browse(QObject):
         for values in result.get("groups", {}).values():
             for value in values:
                 if value.get("title", "").casefold() == self._mood_title.casefold():
-                    self.mood(value)
+                    self.filterHome(value)
                     return
         self.view.showLocal("moods", result)
 
@@ -749,7 +745,12 @@ class Browse(QObject):
 
     @Slot("QVariantMap")
     def openSection(self, section):
-        if section.get("params") and section.get("browseId"):
+        see_all = section.get("seeAll")
+        if see_all in {"charts", "moods"}:
+            self.shortcut(see_all)
+        elif see_all == "mood":
+            self.mood({"params": section.get("params", ""), "title": section.get("title", "Mood")})
+        elif section.get("params") and section.get("browseId"):
             self._load("artist_albums", {"id": section["browseId"], "params": section["params"], "title": section.get("title", "Albums")})
         elif section.get("browseId"):
             # An artist's songs shelf links to its full playlist; open it like any playlist.
@@ -812,32 +813,56 @@ class Browse(QObject):
     def shortcut(self, action):
         self._cancel_mood()
         if self.fixture and action == "charts":
+            self._remember()
             sections = self.fixture.get("shelves", [])
             self.view.showLocal("charts", {"title": "Charts", "shelves": [{**sections[-1], "title": "Top songs"}], "items": []})
             return
         if self.fixture and action == "moods":
-            self.view.showLocal("moods", {"title": "Moods & genres", "groups": {"Moods": [{"title": title, "params": title} for title in ("Chill", "Focus", "Workout", "Party")]}})
+            self._remember()
+            self.view.showLocal("moods", {"title": "Moods & genres", "groups": {"Moods": self.fixture.get("explore", {}).get("moods", [])}})
             return
         if action == "charts":
             self._load("charts", {})
         elif action == "moods":
             self._load("moods", {})
         elif action == "releases":
-            sections = self.view.data.get("shelves", [])
-            if sections:
-                self.showShelf(sections[0])
+            section = next((value for value in self.view.feed() if value.get("seeAll") == "releases"), None)
+            if section:
+                self.showShelf(section)
 
     @Slot(str)
     def homeMood(self, title):
+        """Filter Home by a mood known only by its title, looking up its provider entry first."""
         if self.fixture:
-            self.showShelf({"title": title, "items": self.fixture.get("shelves", [{}])[0].get("items", [])})
+            self.filterHome({"title": title, "params": title})
         elif self.worker:
+            self._cancel_mood()
             self._mood_title = title
             self._mood_request = self.worker.request("catalog", {"cache_path": self.cache_path, "route": "moods", "params": {}})
 
     @Slot("QVariantMap")
+    def filterHome(self, value):
+        """Show a mood or genre's playlists in place of Home's feed; an empty value (All) shows the feed again."""
+        self._cancel_mood()
+        if self.view.route != "home":
+            return
+        title = value.get("title", "") if value else ""
+        if not title:
+            self.view.setFilter({})
+        elif self.fixture:
+            params = value.get("params", title)
+            self.view.setFilter({"title": title, "params": params, "shelves": [{"title": title, "subtitle": "", "layout": "cards", "items": self._fixture_playlists(), "seeAll": "mood", "params": params}]})
+        elif value.get("params"):
+            self.view.filterMood(value)
+        else:
+            self.homeMood(title)
+
+    def _fixture_playlists(self):
+        return [{**media, "kind": "playlist", "artist": media.get("owner", "")} for media in self.fixture.get("playlists", [])]
+
+    @Slot("QVariantMap")
     def mood(self, value):
         if self.fixture:
-            self.homeMood(value.get("title", ""))
+            self.showShelf({"title": value.get("title", "Mood"), "items": self._fixture_playlists()})
         else:
             self._load("mood", {"params": value.get("params", ""), "title": value.get("title", "Mood")})

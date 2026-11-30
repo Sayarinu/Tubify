@@ -128,9 +128,10 @@ def main():
                 assert len(worker.requests) == 2, worker.requests
                 worker.succeeded.emit(2, {"items": [], "cursor": None})
 
-                # Home pages through shelves, keeping the place the same way.
+                # Home pages through shelves, keeping the place the same way. Its Explore sections are already in,
+                # so the only request is the next page.
                 worker.requests.clear()
-                view.showLocal("home", {"title": "Home", "items": [], "shelves": shelves(0, 12), "cursor": 12}, {})
+                view.showLocal("home", {"title": "Home", "items": [], "shelves": shelves(0, 12), "cursor": 12, "explore": {}}, {})
                 assert wait(lambda: find("browseSections") and find("browseSections").property("count") == 12)
                 home = find("browseSections")
                 QTest.qWait(100)

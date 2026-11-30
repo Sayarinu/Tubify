@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import "../Theme.js" as Theme
 import "../components"
 
@@ -14,11 +13,14 @@ Item {
     // Do not incubate delegates for another route while the page is being replaced.
     readonly property bool current: ["album", "playlist", "artist", "search", "downloads", "history"].indexOf(catalogState.route) < 0 && catalogState.route.indexOf("library_") !== 0
     property var result: current ? catalogState.data : ({})
-    property bool landing: catalogState.route === "home" || catalogState.route === "explore"
+    property bool landing: catalogState.route === "home"
+    // Home's chips: All, then the provider's moods and genres once Explore has sent them.
+    readonly property var homeChips: [{title: "All"}].concat(((root.result.explore || {}).moods || []).length ? root.result.explore.moods
+        : ["Energize", "Feel good", "Workout", "Relax", "Party", "Commute", "Romance", "Focus", "Sad"].map(title => ({title: title})))
     property bool songs: (root.result.items || []).length > 0 && (root.result.items || []).every(item => (item.kind || "song") === "song")
     // While a page loads, the view its route will fill stays visible so its header shows above the skeleton.
-    readonly property bool loading: catalogState.busy && !(root.result.items || []).length && !(root.result.shelves || []).length
-    readonly property string loadingLayout: ["home", "explore", "charts"].indexOf(catalogState.route) >= 0 ? "shelves" : catalogState.route === "radio" ? "rows" : "grid"
+    readonly property bool loading: catalogState.busy && !(root.result.items || []).length && !sections.count
+    readonly property string loadingLayout: ["home", "charts"].indexOf(catalogState.route) >= 0 ? "shelves" : catalogState.route === "radio" ? "rows" : "grid"
     function moodItems() {
         var values = []
         var groups = root.result.groups || {}
@@ -51,7 +53,7 @@ Item {
         }
     }
     property list<QtObject> pagers: [
-        AutoPager { view: sections; active: root.current; cursor: root.result.cursor },
+        AutoPager { view: sections; active: root.current && !catalogState.filter.title; cursor: root.result.cursor },
         AutoPager { view: songList; active: root.current; cursor: root.result.cursor },
         AutoPager { view: collectionGrid; active: root.current; cursor: root.result.cursor }
     ]
@@ -63,9 +65,9 @@ Item {
         WheelScroll { view: sections; onScrolled: catalogState.saveScroll(view.contentY) }
         objectName: "browseSections"
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        topMargin: catalogState.route === "home" || catalogState.route === "explore" ? Theme.space7 : Theme.space6
+        topMargin: root.landing ? Theme.space7 : Theme.space6
         clip: true; spacing: Theme.space6; boundsBehavior: Flickable.StopAtBounds
-        visible: (root.result.shelves || []).length > 0 || root.loading && root.loadingLayout === "shelves"
+        visible: count > 0 || root.loading && root.loadingLayout === "shelves"
         model: root.current ? catalogState.shelvesModel : null
         onContentYChanged: if (moving) catalogState.saveScroll(contentY)
         ScrollBar.vertical: ScrollBar {
@@ -77,7 +79,7 @@ Item {
         }
         header: Item {
             width: sections.width
-            height: catalogState.route === "home" ? 82 : catalogState.route === "explore" ? 106 : 112
+            height: root.landing ? 82 : 112
             EdgeArrows { objectName: "moodArrows"; target: moods; visible: moods.visible; height: 36 }
             ListView {
                 // Route views may be replaced immediately; avoid unfinished offscreen delegates.
@@ -87,43 +89,60 @@ Item {
                 width: parent.width; height: 36; orientation: ListView.Horizontal; spacing: Theme.space3; clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 visible: catalogState.route === "home"
-                model: ["Energize", "Feel good", "Workout", "Relax", "Party", "Commute", "Romance", "Focus", "Sad"]
-                delegate: AppButton {
-                    required property string modelData
+                model: root.landing ? root.homeChips : []
+                // A chip filters the feed in place; All shows the whole feed again.
+                delegate: FilterChip {
+                    required property var modelData
+                    required property int index
+                    objectName: "homeMood-" + modelData.title
                     y: (ListView.view.height - height) / 2
-                    text: modelData
-                    onClicked: browseState.homeMood(text)
-                }
-            }
-            RowLayout {
-                id: categories
-                width: parent.width; spacing: Theme.space5; visible: catalogState.route === "explore"
-                Repeater {
-                    model: [{title: "New Releases", action: "releases", icon: "music"}, {title: "Charts", action: "charts", icon: "shuffle"}, {title: "Moods & Genres", action: "moods", icon: "explore"}]
-                    delegate: Button {
-                        id: category
-                        required property var modelData
-                        Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.preferredHeight: 60
-                        background: Rectangle { radius: Theme.radiusSurface; color: category.hovered ? themeState.hover : themeState.surface; border.color: category.visualFocus ? themeState.accent : "transparent" }
-                        contentItem: Row { spacing: Theme.space3; leftPadding: Theme.space4; topPadding: Theme.space4; Symbol { name: category.modelData.icon; width: 24; height: 24; color: themeState.secondary } Text { text: category.modelData.title; color: themeState.foreground; font.pixelSize: Theme.title; font.bold: true } }
-                        onClicked: browseState.shortcut(modelData.action)
-                    }
+                    text: modelData.title
+                    selected: index === 0 ? !catalogState.filter.title : catalogState.filter.title === modelData.title
+                    onClicked: index === 0 ? browseState.filterHome({}) : modelData.params ? browseState.filterHome(modelData) : browseState.homeMood(modelData.title)
                 }
             }
             PageHeader { width: parent.width; visible: !root.landing; title: root.result.title || ""; refreshing: catalogState.refreshing }
-            // Home and Explore have no page title yet; their bar runs under the chip or category row.
-            RefreshBar { objectName: "landingRefreshBar"; y: (catalogState.route === "home" ? moods.height : categories.height) + Theme.space2; width: parent.width; height: 2; running: root.landing && catalogState.refreshing }
+            // Home has no page title yet; its bar runs under the chip row.
+            RefreshBar { objectName: "landingRefreshBar"; y: moods.height + Theme.space2; width: parent.width; height: 2; running: root.landing && catalogState.refreshing }
         }
-        delegate: Shelf {
+        delegate: Loader {
+            id: slot
             required property var modelData
-            ListView.onReused: resetPosition()
             width: sections.width
-            section: modelData
-            minimumCardWidth: Theme.cardWidthFor(root.width)
-            profile: accountState.profile
-            onActivated: item => browseState.open(item)
-            onPlayRequested: item => browseState.play(item)
-            onPlayAllRequested: browseState.playItems(mixed ? songItems : modelData.items)
+            sourceComponent: modelData.layout === "moods" ? moodSection : shelfSection
+            ListView.onReused: if (item && item.resetPosition) item.resetPosition()
+            Component {
+                id: shelfSection
+                Shelf {
+                    section: slot.modelData
+                    minimumCardWidth: Theme.cardWidthFor(root.width)
+                    profile: accountState.profile
+                    onActivated: item => browseState.open(item)
+                    onPlayRequested: item => browseState.play(item)
+                    onPlayAllRequested: browseState.playItems(mixed ? songItems : slot.modelData.items)
+                    onMoreRequested: browseState.openSection(slot.modelData)
+                }
+            }
+            Component {
+                id: moodSection
+                // Moods & genres closes the feed: each one filters Home, See all opens the full page.
+                Column {
+                    objectName: "homeMoodSection"
+                    spacing: Theme.space4
+                    Item {
+                        width: parent.width; height: 40
+                        Text { anchors.left: parent.left; anchors.right: moodsSeeAll.left; anchors.rightMargin: Theme.space5; anchors.verticalCenter: parent.verticalCenter; text: slot.modelData.title || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.section }
+                        AppButton { id: moodsSeeAll; objectName: "shelfPrimaryAction"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "See all"; onClicked: browseState.openSection(slot.modelData) }
+                    }
+                    Flow {
+                        width: parent.width; spacing: Theme.space3
+                        Repeater {
+                            model: slot.modelData.items || []
+                            delegate: FilterChip { required property var modelData; text: modelData.title || ""; onClicked: browseState.filterHome(modelData) }
+                        }
+                    }
+                }
+            }
         }
         footer: Column {
             width: sections.width
@@ -220,10 +239,18 @@ Item {
     }
     Column {
         anchors.centerIn: parent; width: Math.min(parent.width - 80, 480); spacing: Theme.space4
-        visible: !catalogState.busy && !(root.result.items || []).length && !(root.result.shelves || []).length && !root.moodItems().length
-        Text { width: parent.width; text: catalogState.error ? "Couldn’t Load This Page" : accountState.connected ? "No Music Here Yet" : "Your Music, Ready When You Are"; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.page; font.bold: true; color: themeState.foreground }
-        Text { width: parent.width; text: catalogState.error || (accountState.connected ? "Select Home or Explore again to check for music." : "Connect YouTube Music to browse your music and recommendations."); textFormat: Text.PlainText; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title; color: themeState.secondary }
-        AppButton { anchors.horizontalCenter: parent.horizontalCenter; variant: accountState.connected ? "secondary" : "primary"; text: accountState.connected ? "Retry" : "Connect YouTube Music"; onClicked: accountState.connected ? catalogState.refresh() : appState.openAccount() }
+        visible: !catalogState.busy && !(root.result.items || []).length && !sections.count && !root.moodItems().length
+        // A mood filter that failed retries; one with nothing in it offers the whole feed again.
+        readonly property string filterError: catalogState.filter.error || ""
+        readonly property bool filtered: !!catalogState.filter.title
+        Text { width: parent.width; text: catalogState.error || parent.filterError ? "Couldn’t Load This Page" : accountState.connected || parent.filtered ? "No Music Here Yet" : "Your Music, Ready When You Are"; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.page; font.bold: true; color: themeState.foreground }
+        Text { width: parent.width; text: catalogState.error || parent.filterError || (parent.filtered ? "Pick All to see your whole Home again." : accountState.connected ? "Select Home again to check for music." : "Connect YouTube Music to browse your music and recommendations."); textFormat: Text.PlainText; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title; color: themeState.secondary }
+        AppButton {
+            anchors.horizontalCenter: parent.horizontalCenter
+            variant: accountState.connected || parent.filtered ? "secondary" : "primary"
+            text: parent.filterError ? "Retry" : parent.filtered ? "All" : accountState.connected ? "Retry" : "Connect YouTube Music"
+            onClicked: parent.filterError ? browseState.filterHome(catalogState.filter) : parent.filtered ? browseState.filterHome({}) : accountState.connected ? catalogState.refresh() : appState.openAccount()
+        }
     }
     // Lists end with room for the message label, so the footer spinner and last rows stay clear of it.
     readonly property real noticeSpace: notice.visible ? notice.height : 0

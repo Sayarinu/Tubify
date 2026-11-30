@@ -307,7 +307,7 @@ def run_density(matrix, density, output_dir):
             settings = window.findChild(QObject, "settingsDialog")
             screens = [
                 ("home", lambda: shell.navigate("Home")),
-                ("explore", lambda: shell.navigate("Explore")),
+                ("homeMood", lambda: (shell.navigate("Home"), browse.filterHome({"title": "Chill", "params": "fixture-chill"}))),
                 ("search", lambda: shell.search("fixture music")),
                 ("library", lambda: (shell.navigate("Library"), library.select("Albums"))),
                 ("artists", lambda: (shell.navigate("Library"), library.select("Artists"))),

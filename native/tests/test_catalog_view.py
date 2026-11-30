@@ -296,3 +296,103 @@ def test_large_pages_share_a_row_budget_and_the_latest_page_always_stays(tmp_pat
     worker.succeeded.emit(4, {"items": songs("x"), "cursor": None})
     view.load("library_albums", {})
     assert len(worker.requests) == 4 and not view.busy
+
+
+def personal(*titles):
+    return [{"title": title, "items": songs(title)} for title in titles]
+
+
+EXPLORE = {"title": "Explore", "items": [], "cursor": None, "shelves": [
+    {"title": "New albums & singles", "layout": "cards", "items": [{"kind": "album", "id": "MPREnew", "title": "Record"}]},
+    {"title": "Top songs", "layout": "rows", "items": songs("chart")}], "moods": [{"title": "Chill", "params": "chill"}]}
+
+
+def feed_titles(view):
+    return [row["title"] for row in model_rows(view.shelvesModel)]
+
+
+def test_home_shows_personal_shelves_first_and_explore_lands_below_them(tmp_path):
+    worker, account, view = memory_view(tmp_path)
+    view.load("home", {})
+    worker.succeeded.emit(1, {"title": "Home", "items": [], "shelves": personal("Listen again", "Quick picks", "Mixed for you"), "cursor": None})
+    # The personal shelves show at once; Explore is asked for only after them.
+    assert feed_titles(view) == ["Listen again", "Quick picks", "Mixed for you"]
+    assert [payload["route"] for _, payload in worker.requests] == ["home", "explore"]
+    touched, resets = [], []
+    view.shelvesModel.rowsInserted.connect(lambda parent, first, last: touched.append(first))
+    view.shelvesModel.dataChanged.connect(lambda first, last, roles: touched.append(first.row()))
+    view.shelvesModel.rowsRemoved.connect(lambda parent, first, last: resets.append(True))
+    view.shelvesModel.modelReset.connect(lambda: resets.append(True))
+    worker.succeeded.emit(2, EXPLORE)
+    # Explore's sections slot in below the first two shelves, which never move.
+    assert feed_titles(view) == ["Listen again", "Quick picks", "New releases", "Charts", "Mixed for you", "Moods & genres"]
+    assert touched and min(touched) == 2 and not resets
+
+
+def test_cached_and_refreshed_home_keep_the_same_feed_order(tmp_path):
+    worker, account, view = memory_view(tmp_path)
+    view.load("home", {})
+    worker.succeeded.emit(1, {"title": "Home", "items": [], "shelves": personal("Listen again", "Quick picks", "Mixed for you"), "cursor": None})
+    worker.succeeded.emit(2, EXPLORE)
+    order = feed_titles(view)
+    # A remembered Home comes back with its Explore sections, without asking again.
+    view.load("library_songs", {})
+    view.load("home", {})
+    assert feed_titles(view) == order and len(worker.requests) == 3
+    # A refresh keeps Explore's sections in place while both reload.
+    view.invalidate(["home"])
+    view.load("library_songs", {})
+    view.load("home", {})
+    assert view.revalidating and feed_titles(view) == order
+    worker.succeeded.emit(len(worker.requests), {"title": "Home", "items": [], "shelves": personal("Listen again", "Quick picks", "Mixed for you"), "cursor": None})
+    assert feed_titles(view) == order and worker.requests[-1][1]["route"] == "explore"
+    worker.succeeded.emit(len(worker.requests), EXPLORE)
+    assert feed_titles(view) == order
+    # A failed Explore keeps the sections Home already has.
+    view.refresh()
+    worker.succeeded.emit(len(worker.requests), {"title": "Home", "items": [], "shelves": personal("Listen again", "Quick picks", "Mixed for you"), "cursor": None})
+    worker.failed.emit(len(worker.requests), {"message": "offline"})
+    assert feed_titles(view) == order and not view.error
+
+
+def test_paged_home_closes_with_moods_only_after_its_last_page(tmp_path):
+    worker, account, view = memory_view(tmp_path)
+    view.load("home", {})
+    worker.succeeded.emit(1, {"title": "Home", "items": [], "shelves": personal("One", "Two", "Three"), "cursor": 3})
+    worker.succeeded.emit(2, EXPLORE)
+    assert feed_titles(view) == ["One", "Two", "New releases", "Charts", "Three"]
+    view.more()
+    worker.succeeded.emit(3, {"title": "Home", "items": [], "shelves": personal("Four"), "cursor": None})
+    assert feed_titles(view) == ["One", "Two", "New releases", "Charts", "Three", "Four", "Moods & genres"]
+    assert len(worker.requests) == 3  # Paging does not ask for Explore again.
+
+
+def test_signed_out_home_is_the_explore_sections(tmp_path):
+    worker, account, view = memory_view(tmp_path, {})
+    view.showLocal("home", {"items": [], "shelves": []})
+    assert worker.requests[-1][1]["route"] == "explore"
+    worker.succeeded.emit(1, EXPLORE)
+    assert feed_titles(view) == ["New releases", "Charts", "Moods & genres"]
+
+
+def test_a_mood_filters_home_in_place_and_all_restores_the_feed(tmp_path):
+    worker, account, view = memory_view(tmp_path)
+    view.load("home", {})
+    worker.succeeded.emit(1, {"title": "Home", "items": [], "shelves": personal("One", "Two"), "cursor": None})
+    worker.succeeded.emit(2, EXPLORE)
+    order = feed_titles(view)
+    view.filterMood({"title": "Chill", "params": "chill"})
+    assert view.route == "home" and view.busy and not feed_titles(view)
+    assert worker.requests[-1][1] == {"cache_path": view.cache_path, "route": "mood", "params": {"params": "chill", "title": "Chill"}}
+    worker.succeeded.emit(3, {"title": "Chill", "items": [{"kind": "playlist", "id": "PLchill", "title": "Chill mix"}], "cursor": None})
+    assert not view.busy and feed_titles(view) == ["Chill"]
+    shelf = model_rows(view.shelvesModel)[0]
+    assert shelf["seeAll"] == "mood" and shelf["params"] == "chill" and shelf["items"][0]["id"] == "PLchill"
+    view.setFilter({})
+    assert feed_titles(view) == order
+    # A failed mood says so in place; leaving Home drops the filter.
+    view.filterMood({"title": "Focus", "params": "focus"})
+    worker.failed.emit(4, {"message": "offline"})
+    assert view.filter["error"] == "offline" and not view.busy and not view.error
+    view.load("library_songs", {})
+    assert not view.filter

@@ -202,7 +202,9 @@ class ShellController(QObject):
 
     @Slot(str)
     def navigate(self, page):
-        if page not in {"Home", "Explore", "Library", "Downloads", "Local Music", "Search"}:
+        # Explore is part of Home, so a request for it shows Home.
+        page = "Home" if page == "Explore" else page
+        if page not in {"Home", "Library", "Downloads", "Local Music", "Search"}:
             return
         self._page = page
         self.setExpanded(False)
