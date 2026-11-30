@@ -8,9 +8,10 @@ Item {
     clip: true
     // Do not incubate delegates for another route while the page is being replaced.
     property var artist: (catalogState.route === "artist") ? catalogState.data : ({})
-    property real gutter: Theme.gutter(width)
-    // Next to an open panel, the panel's own gap replaces the right gutter.
-    readonly property real rightGutter: appState.panel ? 0 : gutter
+    // Gutters follow the content-width breakpoint and centre the content past its maximum width.
+    readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
+    property real gutter: margins.left
+    readonly property real rightGutter: margins.right
     property bool descriptionExpanded: false
     Image { id: hero; objectName: "artistHero"; y: (sections.headerItem ? sections.headerItem.y : 0) - sections.contentY; width: root.width; height: 400; source: root.artist.hero || ""; visible: !!root.artist.hero; asynchronous: true; fillMode: Image.PreserveAspectCrop; opacity: 0.45 }
     Rectangle { y: hero.y; width: root.width; height: 400; visible: !!root.artist.hero; gradient: Gradient { GradientStop { position: 0; color: "#00000000" } GradientStop { position: 1; color: themeState.background } } }
@@ -57,6 +58,7 @@ Item {
             ListView.onReused: resetPosition()
             width: sections.width
             section: modelData
+            minimumCardWidth: Theme.cardWidthFor(root.width)
             // Top songs is a short list of rows; Show all opens the artist's full songs playlist.
             rowLimit: modelData.layout === "rows" ? 5 : 0
             onActivated: item => browseState.open(item)
@@ -64,7 +66,7 @@ Item {
             onMoreRequested: browseState.openSection(modelData)
             onPlayAllRequested: browseState.playItems(modelData.items)
         }
-        footer: LoadingSkeleton { width: sections.width; view: sections; mode: "shelves"; shelfSpacing: sections.spacing }
+        footer: LoadingSkeleton { width: sections.width; view: sections; mode: "shelves"; shelfSpacing: sections.spacing; minimumCardWidth: Theme.cardWidthFor(root.width) }
         onContentYChanged: if (moving) catalogState.saveScroll(contentY)
     }
     BusyIndicator { anchors.centerIn: parent; running: catalogState.busy; visible: running && (root.artist.shelves || []).length > 0 }

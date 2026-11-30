@@ -10,9 +10,10 @@ import "../settings"
 Item {
     id: root
     objectName: "downloadsPane"
-    property real gutter: Theme.gutter(width)
-    // Next to an open panel, the panel's own gap replaces the right gutter.
-    readonly property real rightGutter: appState.panel ? 0 : gutter
+    // Gutters follow the content-width breakpoint and centre the content past its maximum width.
+    readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
+    property real gutter: margins.left
+    readonly property real rightGutter: margins.right
     readonly property bool songs: downloadsState.filter === "Songs"
     property var selectedEntry: ({})
     property bool blockingShortcuts: removal.opened
@@ -133,13 +134,17 @@ Item {
         WheelScroll { view: grid }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
         visible: !root.songs; clip: true; bottomMargin: Theme.space6
-        property int columns: Math.max(1, Math.floor((width + 24) / (Theme.cardWidth + 24)))
-        cellWidth: width / columns; cellHeight: cellWidth + 84
+        // As many columns as fit, with the cards stretched to fill the row exactly.
+        property int columns: Theme.columns(width, Theme.cardWidthFor(root.width), Theme.cardGap)
+        readonly property real cardWidth: Theme.span(width, columns, Theme.cardGap)
+        cellWidth: width / columns; cellHeight: Theme.cardHeightFor(cardWidth) + Theme.cardRowGap
         model: downloadsState.collectionsModel; ScrollBar.vertical: ScrollBar {}
         header: Loader { width: grid.width; height: item ? item.implicitHeight : 220; sourceComponent: controls; active: grid.visible }
         delegate: MediaCard {
             required property var modelData
-            width: grid.cellWidth - 24; height: grid.cellHeight - 24
+            required property int index
+            width: grid.cardWidth; height: Theme.cardHeightFor(width)
+            transform: Translate { x: Theme.cellShift(index, grid.columns, Theme.cardGap) }
             // The subtitle carries the download's progress or outcome.
             media: Object.assign({}, modelData, {artist: root.stateLabel(modelData)})
             menuContext: ({downloadKey: modelData.key})

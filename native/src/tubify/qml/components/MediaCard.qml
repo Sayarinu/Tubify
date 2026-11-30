@@ -43,8 +43,8 @@ FocusScope {
         else if (root.song) root.activateArtwork()
     }
     Keys.onPressed: event => { if (event.key === Qt.Key_Menu || event.key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier) { appState.showMenu(root.media, root.menuContext); event.accepted = true } }
-    implicitWidth: Theme.cardWidth
-    implicitHeight: Theme.cardHeight
+    implicitWidth: Theme.cardWidths.wide
+    implicitHeight: Theme.cardHeightFor(width)
     HoverHandler { id: cardHover }
     // The whole card, artwork included, opens an album, playlist or artist like its title does; only the play button plays it.
     MouseArea {

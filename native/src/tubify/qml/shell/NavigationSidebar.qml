@@ -21,7 +21,8 @@ Rectangle {
         id: sidebarResizeHandle
         objectName: "sidebarResizeHandle"
         z: 10
-        visible: true
+        // The icon rail has a fixed width.
+        visible: sidebar.wide
         x: sidebar.width - width
         width: 12
         anchors.top: parent.top

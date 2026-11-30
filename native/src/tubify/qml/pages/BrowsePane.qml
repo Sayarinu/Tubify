@@ -7,9 +7,10 @@ import "../components"
 Item {
     id: root
     objectName: "browsePane"
-    property real gutter: Theme.gutter(width)
-    // Next to an open panel, the panel's own gap replaces the right gutter.
-    readonly property real rightGutter: appState.panel ? 0 : gutter
+    // Gutters follow the content-width breakpoint and centre the content past its maximum width.
+    readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
+    property real gutter: margins.left
+    readonly property real rightGutter: margins.right
     // Do not incubate delegates for another route while the page is being replaced.
     readonly property bool current: ["album", "playlist", "artist", "search", "downloads", "history"].indexOf(catalogState.route) < 0 && catalogState.route.indexOf("library_") !== 0
     property var result: current ? catalogState.data : ({})
@@ -115,6 +116,7 @@ Item {
             ListView.onReused: resetPosition()
             width: sections.width
             section: modelData
+            minimumCardWidth: Theme.cardWidthFor(root.width)
             profile: accountState.profile
             onActivated: item => browseState.open(item)
             onPlayRequested: item => browseState.play(item)
@@ -122,7 +124,7 @@ Item {
         }
         footer: Column {
             width: sections.width
-            LoadingSkeleton { width: parent.width; view: sections; mode: "shelves"; shelfSpacing: sections.spacing }
+            LoadingSkeleton { width: parent.width; view: sections; mode: "shelves"; shelfSpacing: sections.spacing; minimumCardWidth: Theme.cardWidthFor(root.width) }
             Item { width: parent.width; height: 64 }
         }
     }
@@ -175,7 +177,10 @@ Item {
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
         topMargin: Theme.space6; bottomMargin: Theme.space7; clip: true
         visible: !root.songs && (root.result.items || []).length > 0 || root.loading && root.loadingLayout === "grid"
-        cellWidth: Theme.cardWidth + 24; cellHeight: Theme.cardHeight + 24; model: root.current ? catalogState.itemsModel : null
+        // As many columns as fit, with the cards stretched to fill the row exactly.
+        property int columns: Theme.columns(width, Theme.cardWidthFor(root.width), Theme.cardGap)
+        readonly property real cardWidth: Theme.span(width, columns, Theme.cardGap)
+        cellWidth: width / columns; cellHeight: Theme.cardHeightFor(cardWidth) + Theme.cardRowGap; model: root.current ? catalogState.itemsModel : null
         ScrollBar.vertical: ScrollBar {
             parent: root
             anchors.left: collectionGrid.right
@@ -183,11 +188,17 @@ Item {
             anchors.bottom: collectionGrid.bottom
         }
         header: Column { width: collectionGrid.width; bottomPadding: Theme.space6; PageHeader { width: parent.width; title: root.result.title || "Music"; refreshing: catalogState.revalidating } }
-        delegate: MediaCard { required property var modelData; width: Theme.cardWidth; media: modelData; onActivated: item => browseState.open(item); onPlayRequested: item => browseState.play(item) }
+        delegate: MediaCard {
+            required property var modelData
+            required property int index
+            width: collectionGrid.cardWidth; height: Theme.cardHeightFor(width); media: modelData
+            transform: Translate { x: Theme.cellShift(index, collectionGrid.columns, Theme.cardGap) }
+            onActivated: item => browseState.open(item); onPlayRequested: item => browseState.play(item)
+        }
         onContentYChanged: if (moving) catalogState.saveScroll(contentY)
         footer: Column {
             width: collectionGrid.width
-            LoadingSkeleton { width: parent.width; view: collectionGrid; mode: "grid"; cellWidth: collectionGrid.cellWidth; cellHeight: collectionGrid.cellHeight }
+            LoadingSkeleton { width: parent.width; view: collectionGrid; mode: "grid"; minimumCardWidth: Theme.cardWidthFor(root.width) }
         }
     }
 

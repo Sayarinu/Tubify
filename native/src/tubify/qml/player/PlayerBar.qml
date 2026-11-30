@@ -6,15 +6,31 @@ import "../components"
 Rectangle {
     id: root
     objectName: "playerBar"
-    function focusPanelToggle(name) { (name === "Lyrics" ? lyricsToggle : name === "NowPlaying" ? nowPlayingToggle : queueToggle).forceActiveFocus() }
+    function focusPanelToggle(name) { (root.overflow ? moreButton : name === "Lyrics" ? lyricsToggle : name === "NowPlaying" ? nowPlayingToggle : queueToggle).forceActiveFocus() }
     function focusImmersiveToggle() { immersiveToggle.forceActiveFocus() }
     height: 92
     radius: Theme.radiusSurface
     color: themeState.surface
     border.color: themeState.border
     readonly property bool sleepMenuOpen: sleepMenu.opened
-    property bool compact: width < 1100
-    readonly property bool dense: width < 850
+    // As the bar narrows it drops controls in a fixed order, so it never wraps or clips:
+    // compact turns the volume slider into a popup, dense shrinks the controls and the cover,
+    // and overflow moves the sleep timer, the panel toggles and Stop Listening Along into More.
+    // Each tier starts at a fixed width or as soon as the tier above no longer fits.
+    readonly property bool following: typeof listenAlongState !== "undefined" && listenAlongState.following
+    readonly property bool hasSleepTimer: typeof playbackOptions !== "undefined"
+    // More, now playing, queue, lyrics, volume and the immersive toggle, plus the sleep timer.
+    readonly property int toolCount: hasSleepTimer ? 7 : 6
+    readonly property real volumeSliderWidth: 84
+    // The bar's fixed insets: the track's left inset, the gaps either side of the transport and the tools' right inset.
+    readonly property real insets: Theme.space4 + Theme.space2 + 2 * Theme.space3
+    readonly property real transportWidth: 4 * Theme.transportButton + Theme.playButtonBar + 4 * Theme.space1
+    readonly property real denseTransportWidth: 4 * Theme.iconButtonLarge + Theme.playButtonCard + 4 * Theme.space1
+    readonly property real extraTools: following ? listenAlongStop.implicitWidth : 0
+    function transportRoom(trackWidth, toolsWidth) { return width - insets - trackWidth - toolsWidth - extraTools }
+    readonly property bool compact: width < 1100 || transportRoom(Math.min(380, width * 0.34), toolCount * Theme.transportButton + volumeSliderWidth) < transportWidth
+    readonly property bool dense: width < 850 || transportRoom(Math.min(380, width * 0.34), toolCount * Theme.transportButton) < transportWidth
+    readonly property bool overflow: transportRoom(width * 0.28, toolCount * Theme.iconButtonLarge) < denseTransportWidth
     // The cover's side; the next song's artwork is preloaded at this size.
     readonly property int coverSize: dense ? 48 : 68
     // Every icon button on the bar shares one size: transport, or large when the bar is narrow.
@@ -179,31 +195,58 @@ Rectangle {
         anchors.right: parent.right; anchors.rightMargin: Theme.space3
         anchors.verticalCenter: parent.verticalCenter
         AppButton {
+            id: listenAlongStop
             objectName: "listenAlongStop"
             anchors.verticalCenter: parent.verticalCenter
-            visible: typeof listenAlongState !== "undefined" && listenAlongState.following
+            visible: root.following && !root.overflow
             size: "sm"
             text: "Listening Along · Stop"
             Accessible.name: "Stop Listening Along"
             onClicked: listenAlongState.stop()
         }
-        IconButton { size: root.controlSize; iconName: "more"; tip: "Current Song Options"; enabled: playerState.hasTrack; onClicked: appState.showMenu(playerState.currentTrack, {nowPlaying: true}) }
+        IconButton {
+            id: moreButton
+            objectName: "playerMoreButton"
+            size: root.controlSize; iconName: "more"
+            // In overflow, More also holds the controls the bar has no room for.
+            tip: root.overflow ? "More" : "Current Song Options"
+            enabled: playerState.hasTrack || root.overflow
+            onClicked: root.overflow ? overflowMenu.popup(moreButton, (moreButton.width - overflowMenu.width) / 2, -overflowMenu.height - Theme.space2) : appState.showMenu(playerState.currentTrack, {nowPlaying: true})
+        }
         IconButton {
             id: sleepButton
             objectName: "sleepTimerButton"
             size: root.controlSize
-            visible: typeof playbackOptions !== "undefined"
+            visible: root.hasSleepTimer && !root.overflow
             iconName: "timer"
             iconColor: visible && playbackOptions.sleepRemaining > 0 ? themeState.accent : themeState.secondary
             tip: visible && playbackOptions.sleepRemaining > 0 ? "Sleep Timer: pauses in " + Theme.timeLabel(playbackOptions.sleepRemaining) : "Sleep Timer"
-            onClicked: sleepMenu.opened ? sleepMenu.close() : sleepMenu.popup(sleepButton, (sleepButton.width - sleepMenu.width) / 2, -sleepMenu.height - 8)
+            onClicked: root.toggleSleepMenu(sleepButton)
         }
-        IconButton { size: root.controlSize; id: nowPlayingToggle; objectName: "nowPlayingViewToggle"; iconName: "nowPlaying"; tip: appState.nowPlayingOpen ? "Close Now Playing" : "Now Playing"; iconColor: appState.nowPlayingOpen ? themeState.accent : themeState.secondary; onClicked: appState.toggleNowPlaying() }
-        IconButton { size: root.controlSize; id: queueToggle; objectName: "queueToggle"; iconName: "queue"; tip: appState.queueOpen ? "Close Queue" : "Queue"; iconColor: appState.queueOpen ? themeState.accent : themeState.secondary; onClicked: appState.toggleQueue() }
-        IconButton { size: root.controlSize; id: lyricsToggle; objectName: "lyricsToggle"; iconName: "lyrics"; tip: appState.lyricsOpen ? "Close Lyrics" : "Lyrics"; iconColor: appState.lyricsOpen ? themeState.accent : themeState.secondary; onClicked: appState.toggleLyrics() }
+        IconButton { size: root.controlSize; id: nowPlayingToggle; objectName: "nowPlayingViewToggle"; visible: !root.overflow; iconName: "nowPlaying"; tip: appState.nowPlayingOpen ? "Close Now Playing" : "Now Playing"; iconColor: appState.nowPlayingOpen ? themeState.accent : themeState.secondary; onClicked: appState.toggleNowPlaying() }
+        IconButton { size: root.controlSize; id: queueToggle; objectName: "queueToggle"; visible: !root.overflow; iconName: "queue"; tip: appState.queueOpen ? "Close Queue" : "Queue"; iconColor: appState.queueOpen ? themeState.accent : themeState.secondary; onClicked: appState.toggleQueue() }
+        IconButton { size: root.controlSize; id: lyricsToggle; objectName: "lyricsToggle"; visible: !root.overflow; iconName: "lyrics"; tip: appState.lyricsOpen ? "Close Lyrics" : "Lyrics"; iconColor: appState.lyricsOpen ? themeState.accent : themeState.secondary; onClicked: appState.toggleLyrics() }
         IconButton { size: root.controlSize; id: volume; iconName: appState.volume > 0 ? "volume" : "muted"; tip: root.compact ? "Volume" : appState.volume > 0 ? "Mute" : "Unmute"; onClicked: root.compact ? volumePopup.open() : appState.toggleMute() }
-        AccentSlider { width: 84; height: 44; visible: !root.compact; from: 0; to: 100; value: appState.volume; Accessible.name: "Volume"; onMoved: appState.setVolume(Math.round(value)) }
+        AccentSlider { width: root.volumeSliderWidth; height: Theme.transportButton; visible: !root.compact; from: 0; to: 100; value: appState.volume; Accessible.name: "Volume"; onMoved: appState.setVolume(Math.round(value)) }
         IconButton { size: root.controlSize; id: immersiveToggle; objectName: "immersiveToggle"; enabled: playerState.hasTrack; iconName: appState.expanded ? "down" : "up"; tip: appState.expanded ? "Return to Browsing" : "Open Immersive Player"; onClicked: appState.requestAction("expandPlayer") }
+    }
+    function toggleSleepMenu(anchor) { sleepMenu.opened ? sleepMenu.close() : sleepMenu.popup(anchor, (anchor.width - sleepMenu.width) / 2, -sleepMenu.height - Theme.space2) }
+    // What More holds once the bar is too narrow for every control.
+    ThemedMenu {
+        id: overflowMenu
+        objectName: "playerOverflowMenu"
+        ContextMenuItem { text: "Current Song Options"; enabled: playerState.hasTrack; onTriggered: appState.showMenu(playerState.currentTrack, {nowPlaying: true}) }
+        ContextMenuItem { objectName: "overflowNowPlaying"; text: appState.nowPlayingOpen ? "Close Now Playing" : "Now Playing"; onTriggered: appState.toggleNowPlaying() }
+        ContextMenuItem { objectName: "overflowQueue"; text: appState.queueOpen ? "Close Queue" : "Queue"; onTriggered: appState.toggleQueue() }
+        ContextMenuItem { objectName: "overflowLyrics"; text: appState.lyricsOpen ? "Close Lyrics" : "Lyrics"; onTriggered: appState.toggleLyrics() }
+        ContextMenuItem {
+            objectName: "overflowSleepTimer"
+            visible: root.hasSleepTimer; height: visible ? implicitHeight : 0
+            text: visible && playbackOptions.sleepRemaining > 0 ? "Sleep Timer: pauses in " + Theme.timeLabel(playbackOptions.sleepRemaining) : "Sleep Timer"
+            // Opens once this menu has closed, so the timer menu isn't closed with it.
+            onTriggered: Qt.callLater(root.toggleSleepMenu, moreButton)
+        }
+        ContextMenuItem { objectName: "overflowListenAlongStop"; visible: root.following; height: visible ? implicitHeight : 0; text: "Stop Listening Along"; onTriggered: listenAlongState.stop() }
     }
     // A small popover above the timer button, not a dialog: pick a time, turn it off, or click away.
     ThemedMenu {

@@ -43,7 +43,13 @@ Item {
     readonly property bool showAll: compact && !!section.showAll
     // Paging controls only make sense when part of the shelf is cut off.
     readonly property bool overflowing: cards.contentWidth > cards.width + 1
-    readonly property real itemWidth: compact && rowLimit > 0 ? cards.width : acrossFirst ? (cards.width - cards.spacing * (Math.min(visibleColumns, columnCount) - 1)) / Math.min(visibleColumns, columnCount) : rowMode ? Math.min(436, Math.max(280, cards.width * 0.53)) : Theme.cardWidth
+    // Cards: as many columns as fit, stretched so a page of them fills the width exactly. Pages pass
+    // Theme.cardWidthFor(their own width), since breakpoints use the page width.
+    property real minimumCardWidth: Theme.cardWidthFor(width)
+    readonly property int cardColumns: Theme.columns(width, minimumCardWidth, Theme.cardGap)
+    readonly property real cardWidth: Theme.span(width, cardColumns, Theme.cardGap)
+    readonly property real cardHeight: Theme.cardHeightFor(cardWidth)
+    readonly property real itemWidth: compact && rowLimit > 0 ? cards.width : acrossFirst ? (cards.width - cards.spacing * (Math.min(visibleColumns, columnCount) - 1)) / Math.min(visibleColumns, columnCount) : rowMode ? Math.min(436, Math.max(280, cards.width * 0.53)) : cardWidth
     // Page by whole items and glide there, so arrows never land mid-card.
     function page(direction) {
         var stride = itemWidth + cards.spacing
@@ -69,7 +75,7 @@ Item {
     signal playRequested(var item)
     signal moreRequested()
     signal playAllRequested()
-    implicitHeight: mixed ? heading.height + 16 + Theme.cardHeight + 32 + rowsHeight : heading.height + (rowMode ? 4 : 16) + (rowMode ? rowsHeight : Theme.cardHeight)
+    implicitHeight: mixed ? heading.height + 16 + cardHeight + 32 + rowsHeight : heading.height + (rowMode ? 4 : 16) + (rowMode ? rowsHeight : cardHeight)
     Row {
         id: heading
         width: parent.width - actions.width - 24
@@ -105,8 +111,8 @@ Item {
         id: cards
         reuseItems: true
         anchors.top: root.mixed ? collections.bottom : heading.bottom; anchors.topMargin: root.mixed ? Theme.space6 : root.rowMode ? Theme.space1 : Theme.space4
-        width: parent.width; height: root.rowMode ? root.rowsHeight : Theme.cardHeight
-        clip: true; orientation: ListView.Horizontal; spacing: root.rowMode ? Theme.space6 : Theme.space5
+        width: parent.width; height: root.rowMode ? root.rowsHeight : root.cardHeight
+        clip: true; orientation: ListView.Horizontal; spacing: root.rowMode ? Theme.space6 : Theme.cardGap
         model: root.rowMode ? root.columnCount : (root.section.items || [])
         boundsBehavior: Flickable.StopAtBounds
         interactive: !root.grid
@@ -144,18 +150,18 @@ Item {
         objectName: "shelfCollections"
         visible: root.mixed
         anchors.top: heading.bottom; anchors.topMargin: Theme.space4
-        width: parent.width; height: root.mixed ? Theme.cardHeight : 0
-        clip: true; orientation: ListView.Horizontal; spacing: Theme.space5
+        width: parent.width; height: root.mixed ? root.cardHeight : 0
+        clip: true; orientation: ListView.Horizontal; spacing: Theme.cardGap
         boundsBehavior: Flickable.StopAtBounds
         model: root.mixed ? root.collectionItems : []
         delegate: MediaCard {
             required property var modelData
-            width: Theme.cardWidth; height: collections.height
+            width: root.cardWidth; height: collections.height
             media: modelData
             onActivated: item => root.activated(item)
             onPlayRequested: item => root.playRequested(item)
         }
     }
     // The heading arrows page the songs, so the cards below page with their own edge arrows.
-    EdgeArrows { target: collections; visible: root.mixed; step: Math.max(Theme.cardWidth + 24, Math.floor(collections.width / (Theme.cardWidth + 24)) * (Theme.cardWidth + 24)) }
+    EdgeArrows { target: collections; visible: root.mixed; step: root.cardColumns * (root.cardWidth + Theme.cardGap) }
 }

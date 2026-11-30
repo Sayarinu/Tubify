@@ -15,6 +15,13 @@ def fit_window_geometry(saved, available):
                  max(target.y(), min(saved.y(), target.y() + target.height() - height)), width, height)
 
 
+def first_launch_geometry(screen):
+    """80% of the screen's available area, kept between 1100x720 and 1600x1000 (and inside the screen), centred."""
+    width = min(screen.width(), max(1100, min(1600, round(screen.width() * 0.8))))
+    height = min(screen.height(), max(720, min(1000, round(screen.height() * 0.8))))
+    return QRect(screen.x() + (screen.width() - width) // 2, screen.y() + (screen.height() - height) // 2, width, height)
+
+
 SIDE_PANELS = {"Queue", "Lyrics", "NowPlaying"}
 
 
@@ -125,7 +132,13 @@ class ShellController(QObject):
             self._artwork_tint = value
             self._save_appearance()
 
-    def restoreWindow(self, window, available):
+    def restoreWindow(self, window, available, primary=None):
+        # A saved placement always wins; only a first launch picks a size from the screen.
+        if primary is not None and not any(self.settings.contains(key) for key in ("windowX", "width")):
+            geometry = first_launch_geometry(primary)
+            window.setMinimumSize(geometry.size().boundedTo(window.minimumSize()))
+            window.setGeometry(geometry)
+            return
         saved = QRect(max(-1000000, min(1000000, self._integer_setting("windowX", window.x()))),
                       max(-1000000, min(1000000, self._integer_setting("windowY", window.y()))),
                       self.initialWidth, self.initialHeight)

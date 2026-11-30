@@ -6,9 +6,10 @@ import "../components"
 Item {
     id: root
     objectName: "libraryPane"
-    property real gutter: Theme.gutter(width)
-    // Next to an open panel, the panel's own gap replaces the right gutter.
-    readonly property real rightGutter: appState.panel ? 0 : gutter
+    // Gutters follow the content-width breakpoint and centre the content past its maximum width.
+    readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
+    property real gutter: margins.left
+    readonly property real rightGutter: margins.right
     // Do not incubate delegates for another route while the page is being replaced.
     readonly property bool current: catalogState.route.indexOf("library_") === 0 || catalogState.route === "history"
     property var result: current ? catalogState.data : ({})
@@ -68,20 +69,25 @@ Item {
         WheelScroll { view: grid; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
         visible: !root.rows; clip: true; bottomMargin: Theme.space6
-        property int columns: Math.max(1, Math.floor((width + 24) / (Theme.cardWidth + 24)))
-        cellWidth: width / columns; cellHeight: cellWidth + 84
+        // As many columns as fit, with the cards stretched to fill the row exactly.
+        property int columns: Theme.columns(width, Theme.cardWidthFor(root.width), Theme.cardGap)
+        readonly property real cardWidth: Theme.span(width, columns, Theme.cardGap)
+        cellWidth: width / columns; cellHeight: Theme.cardHeightFor(cardWidth) + Theme.cardRowGap
         model: root.current ? catalogState.itemsModel : null; ScrollBar.vertical: ScrollBar {}
         header: Loader { width: grid.width; height: root.headerHeight; sourceComponent: controls }
         delegate: MediaCard {
             required property var modelData
-            width: grid.cellWidth - 24; height: grid.cellHeight - 24; media: modelData
+            required property int index
+            width: grid.cardWidth; height: Theme.cardHeightFor(width)
+            transform: Translate { x: Theme.cellShift(index, grid.columns, Theme.cardGap) }
+            media: modelData
             onActivated: item => browseState.open(item)
             onPlayRequested: item => browseState.play(item)
         }
         onContentYChanged: if (moving) catalogState.saveScroll(contentY)
         footer: Column {
             width: grid.width
-            LoadingSkeleton { width: parent.width; view: grid; mode: "grid"; columns: grid.columns; cellWidth: grid.cellWidth; cellHeight: grid.cellHeight }
+            LoadingSkeleton { width: parent.width; view: grid; mode: "grid"; minimumCardWidth: Theme.cardWidthFor(root.width) }
         }
     }
     ListView {

@@ -5,9 +5,10 @@ import "../components"
 
 Item {
     id: root
-    property real gutter: Theme.gutter(width)
-    // Next to an open panel, the panel's own gap replaces the right gutter.
-    readonly property real rightGutter: appState.panel ? 0 : gutter
+    // Gutters follow the content-width breakpoint and centre the content past its maximum width.
+    readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
+    property real gutter: margins.left
+    readonly property real rightGutter: margins.right
     // Do not incubate delegates for another route while the page is being replaced.
     readonly property bool current: catalogState.route === "search"
     property var result: current ? catalogState.data : ({})
@@ -101,6 +102,7 @@ Item {
             Shelf {
                 width: parent.width
                 height: implicitHeight + Theme.space6
+                minimumCardWidth: Theme.cardWidthFor(root.width)
                 section: parent.modelData.section
                 alwaysShowMore: true
                 moreLabel: "Show all"
@@ -113,7 +115,7 @@ Item {
         footer: Column {
             width: results.width
             // Unfiltered results open as a top result and shelves; filtered results are rows.
-            LoadingSkeleton { width: parent.width; view: results; mode: searchState.selectedFilter === "All" ? "shelves" : "rows"; shelfSpacing: Theme.space6 }
+            LoadingSkeleton { width: parent.width; view: results; mode: searchState.selectedFilter === "All" ? "shelves" : "rows"; shelfSpacing: Theme.space6; minimumCardWidth: Theme.cardWidthFor(root.width) }
         }
     }
     Column {

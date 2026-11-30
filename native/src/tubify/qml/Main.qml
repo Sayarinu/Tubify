@@ -55,7 +55,9 @@ ApplicationWindow {
         sourceSize.width: size
         sourceSize.height: size
     }
-    property bool wideNavigation: true
+    // The sidebar collapses to an icon rail when the full sidebar would leave the page in the compact breakpoint.
+    // Measured with the saved widths, so collapsing never feeds back into the decision.
+    readonly property bool wideNavigation: Theme.breakpoint(uiRoot.width - appState.sidebarWidth - (panelOpen ? appState.panelWidth + 2 * panelGap : 0)) !== "compact"
     readonly property bool compactNavigation: !window.chromeHidden && window.panelOpen && uiRoot.width < 780
     onCompactNavigationChanged: navigationDrawer.close()
     readonly property bool panelOpen: appState.panel !== ""
@@ -177,9 +179,10 @@ ApplicationWindow {
     NavigationSidebar {
         id: sidebar
         parent: window.compactNavigation ? drawerContent : uiRoot
-        wide: window.wideNavigation
+        // The drawer has room for the names, so it always shows the full sidebar.
+        wide: window.wideNavigation || window.compactNavigation
         collapsed: window.chromeHidden
-        width: window.chromeHidden ? 0 : window.compactNavigation ? navigationDrawer.width : Math.min(appState.sidebarWidth, Math.max(180, uiRoot.width - (window.panelOpen ? 280 + 480 + 2 * window.panelGap : 320)))
+        width: window.chromeHidden ? 0 : window.compactNavigation ? navigationDrawer.width : !window.wideNavigation ? Theme.railWidth : Math.min(appState.sidebarWidth, Math.max(180, uiRoot.width - (window.panelOpen ? 280 + 480 + 2 * window.panelGap : 320)))
         anchors.top: parent.top
         anchors.bottom: window.compactNavigation ? parent.bottom : player.top
         onNavigated: navigationDrawer.close()
@@ -276,8 +279,6 @@ ApplicationWindow {
         // Pages scroll right up to the floating bar, so nothing is cut off by a strip of background above it.
         anchors.bottom: player.top
         anchors.bottomMargin: 0
-        property real gutter: Theme.gutter(width)
-
         Loader {
             id: pages
             objectName: "browseLoader"

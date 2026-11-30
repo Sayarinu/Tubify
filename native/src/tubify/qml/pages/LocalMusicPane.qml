@@ -11,8 +11,10 @@ import "../components"
 Item {
     id: root
     objectName: "localMusicPane"
-    property real gutter: Theme.gutter(width)
-    readonly property real rightGutter: appState.panel ? 0 : gutter
+    // Gutters follow the content-width breakpoint and centre the content past its maximum width.
+    readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
+    property real gutter: margins.left
+    readonly property real rightGutter: margins.right
     readonly property bool songs: localState.filter === "Songs"
     readonly property bool empty: localState.initialized && localState.folders.length === 0
     property var selectedFolder: ({})
@@ -115,13 +117,17 @@ Item {
         WheelScroll { view: grid }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
         visible: !root.songs && !root.empty; clip: true; bottomMargin: Theme.space6
-        property int columns: Math.max(1, Math.floor((width + 24) / (Theme.cardWidth + 24)))
-        cellWidth: width / columns; cellHeight: cellWidth + 84
+        // As many columns as fit, with the cards stretched to fill the row exactly.
+        property int columns: Theme.columns(width, Theme.cardWidthFor(root.width), Theme.cardGap)
+        readonly property real cardWidth: Theme.span(width, columns, Theme.cardGap)
+        cellWidth: width / columns; cellHeight: Theme.cardHeightFor(cardWidth) + Theme.cardRowGap
         model: localState.cardsModel; ScrollBar.vertical: ScrollBar {}
         header: Loader { width: grid.width; height: 216; sourceComponent: controls; active: grid.visible }
         delegate: MediaCard {
             required property var modelData
-            width: grid.cellWidth - 24; height: grid.cellHeight - 24
+            required property int index
+            width: grid.cardWidth; height: Theme.cardHeightFor(width)
+            transform: Translate { x: Theme.cellShift(index, grid.columns, Theme.cardGap) }
             media: modelData
             onActivated: localState.open(modelData.key)
             onPlayRequested: localState.play(modelData.key, false)
