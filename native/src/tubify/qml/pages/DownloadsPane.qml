@@ -128,6 +128,7 @@ Item {
     }
     GridView {
         id: grid
+        reuseItems: true
         objectName: "downloadsGrid"
         WheelScroll { view: grid }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
@@ -148,6 +149,7 @@ Item {
     }
     ListView {
         id: songList
+        reuseItems: true
         objectName: "downloadsSongs"
         WheelScroll { view: songList }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter

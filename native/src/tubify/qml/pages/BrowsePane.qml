@@ -58,6 +58,7 @@ Item {
         // Route views may be replaced immediately; avoid unfinished offscreen delegates.
         cacheBuffer: 0
         id: sections
+        reuseItems: true
         WheelScroll { view: sections; onScrolled: catalogState.saveScroll(view.contentY) }
         objectName: "browseSections"
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
@@ -113,6 +114,7 @@ Item {
         }
         delegate: Shelf {
             required property var modelData
+            ListView.onReused: resetPosition()
             width: sections.width
             section: modelData
             profile: accountState.profile
@@ -133,6 +135,7 @@ Item {
 
         cacheBuffer: 0
         id: songList
+        reuseItems: true
         WheelScroll { view: songList; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
         topMargin: 32; bottomMargin: 48; clip: true; visible: root.songs || root.loading && root.loadingLayout === "rows"
@@ -169,6 +172,7 @@ Item {
 
         cacheBuffer: 0
         id: collectionGrid
+        reuseItems: true
         WheelScroll { view: collectionGrid; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
         topMargin: 32; bottomMargin: 48; clip: true

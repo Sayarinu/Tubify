@@ -18,6 +18,7 @@ Item {
         // Route views may be replaced immediately; avoid unfinished offscreen delegates.
         cacheBuffer: 0
         id: sections
+        reuseItems: true
         WheelScroll { view: sections; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
         clip: true; spacing: 36; bottomMargin: 48
@@ -54,6 +55,7 @@ Item {
         }
         delegate: Shelf {
             required property var modelData
+            ListView.onReused: resetPosition()
             width: sections.width
             section: modelData
             // Top songs is a short list of rows; Show all opens the artist's full songs playlist.

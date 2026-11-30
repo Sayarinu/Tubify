@@ -58,6 +58,12 @@ Item {
         glide.to = destination
         glide.start()
     }
+    // A recycled shelf starts at its first item, not where the shelf it last showed was scrolled to.
+    function resetPosition() {
+        glide.stop()
+        cards.positionViewAtBeginning()
+        collections.positionViewAtBeginning()
+    }
     NumberAnimation { id: glide; target: cards; property: "contentX"; duration: Theme.motionSlow + 120; easing.type: Easing.OutCubic }
     signal activated(var item)
     signal playRequested(var item)
@@ -98,6 +104,7 @@ Item {
         // Route views may be replaced immediately; avoid unfinished offscreen delegates.
         cacheBuffer: 0
         id: cards
+        reuseItems: true
         anchors.top: root.mixed ? collections.bottom : heading.bottom; anchors.topMargin: root.mixed ? 32 : root.rowMode ? 4 : 16
         width: parent.width; height: root.rowMode ? root.rowsHeight : Theme.cardHeight
         clip: true; orientation: ListView.Horizontal; spacing: root.rowMode ? 28 : 24
@@ -134,6 +141,7 @@ Item {
         // Route views may be replaced immediately; avoid unfinished offscreen delegates.
         cacheBuffer: 0
         id: collections
+        reuseItems: true
         objectName: "shelfCollections"
         visible: root.mixed
         anchors.top: heading.bottom; anchors.topMargin: 16
