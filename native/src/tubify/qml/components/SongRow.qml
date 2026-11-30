@@ -17,11 +17,13 @@ FocusScope {
     readonly property real actionSize: queueRow ? Theme.iconButtonMedium : Theme.iconButtonLarge
     readonly property real durationRight: actionSize + Theme.space2
     readonly property real durationWidth: Theme.space7
+    // Room the queue keeps free at the right edge for its drag handle, so the actions never move.
+    property real trailingInset: 0
     // A hovered parent can hold the actions open while the pointer is on its own controls beside the row.
     property bool actionsHeld: false
     readonly property bool actionsShown: hover.hovered || actionsHeld
     // Queue text only gives up the actions' space while they show, or while a download indicator stays in it.
-    readonly property real trailingWidth: queueRow ? (actionsShown || root.activeFocus || downloadButton.visible || localSong ? 2 * actionSize + Theme.space1 : 0) : showDuration ? durationRight + durationWidth + Theme.space2 + actionSize + Theme.space1 : 2 * actionSize + Theme.space1 + Theme.space3
+    readonly property real trailingWidth: queueRow ? (actionsShown || root.activeFocus || downloadButton.visible || localSong ? 2 * actionSize + Theme.space1 + trailingInset : 0) : showDuration ? durationRight + durationWidth + Theme.space2 + actionSize + Theme.space1 : 2 * actionSize + Theme.space1 + Theme.space3
     property string downloadStatus: { downloadsState.revision; return downloadsState.songState(media.videoId || media.id || "") || media.downloadState || "" }
     readonly property bool currentSong: playerState.hasTrack && (queueRow && media.key ? !!media.current : (media.videoId || media.id) === (playerState.currentTrack.videoId || playerState.currentTrack.id))
     // A Local Music song plays from its file and has no YouTube Music download, radio or links.
@@ -76,7 +78,7 @@ FocusScope {
     Text { id: rank; x: root.tableLayout ? 12 : root.showArtwork ? 68 : 16; width: root.number > 0 ? 28 : 0; visible: root.number > 0; anchors.verticalCenter: parent.verticalCenter; text: root.number; color: themeState.secondary; font.pixelSize: Theme.body }
     Column {
         objectName: root.queueRow ? "queueRowMetadata-" + (root.media.key || "") : ""
-        x: root.queueRow ? 60 : root.tableLayout ? root.showArtwork ? 100 : 48 : root.showArtwork ? root.number > 0 ? 104 : 72 : 56
+        x: root.queueRow ? 56 : root.tableLayout ? root.showArtwork ? 100 : 48 : root.showArtwork ? root.number > 0 ? 104 : 72 : 56
         anchors.verticalCenter: parent.verticalCenter
         width: Math.max(0, (root.showAlbum ? parent.width * 0.54 : parent.width - root.trailingWidth) - x); spacing: Theme.space1
         opacity: root.media.available === false ? 0.5 : 1
@@ -177,7 +179,7 @@ FocusScope {
         size: root.queueRow ? "md" : "lg"
         // Beside the duration, never on top of it; queue and plain rows keep their slot left of More.
         anchors.right: root.showDuration && !root.queueRow ? durationLabel.left : parent.right
-        anchors.rightMargin: root.queueRow ? root.actionSize : root.showDuration ? Theme.space2 : root.actionSize + Theme.space1
+        anchors.rightMargin: root.queueRow ? root.actionSize + root.trailingInset : root.showDuration ? Theme.space2 : root.actionSize + Theme.space1
         anchors.verticalCenter: parent.verticalCenter
         visible: !root.localSong && (root.actionsShown || downloadButton.activeFocus || downloadButton.status === "complete" || downloadButton.status === "ready" || downloadButton.status === "downloading" || downloadButton.status === "queued")
         quiet: root.queueRow
@@ -200,7 +202,7 @@ FocusScope {
     IconButton {
         size: root.queueRow ? "md" : "lg"
         objectName: root.queueRow ? "queueRowMore-" + (root.media.videoId || root.media.id || "") : ""
-        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+        anchors.right: parent.right; anchors.rightMargin: root.trailingInset; anchors.verticalCenter: parent.verticalCenter
         iconName: "more"; tip: "More options for " + (root.media.title || "song")
         visible: root.actionsShown || root.activeFocus
         quiet: root.queueRow

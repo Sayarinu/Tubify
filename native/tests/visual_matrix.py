@@ -300,7 +300,7 @@ def run_density(matrix, density, output_dir):
                 incubation = engine.incubationController()
                 panel = window.findChild(QObject, "sidePanel")
                 return (incubation and incubation.incubatingObjectCount() or window.property("immersiveClosing") or window.property("immersiveOpening")
-                        or panel.isVisible() and (panel.property("revealed") < 1 or panel.opacity() < 1))
+                        or panel.isVisible() and (panel.property("leaving") or panel.property("revealed") < 1 or panel.opacity() < 1))
 
             def settle():
                 deadline = time.monotonic() + 3

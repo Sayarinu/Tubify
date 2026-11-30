@@ -52,8 +52,12 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
     sidebar = window.findChild(QObject, "sidePanel")
     bar = window.findChild(QObject, "queueSidebarScrollbar")
     assert pane and listing and now and sidebar and sidebar.isVisible()
-    # The now-playing row is pinned above the list.
+    # The now-playing row is pinned above the list as one compact row, under the count and Autoplay.
     assert listing.mapToScene(QPointF()).y() == now.mapToScene(QPointF()).y() + now.height()
+    assert now.height() == 56 and not window.findChild(QObject, "queueCollapseButton")
+    header = window.findChild(QObject, "queueHeaderBar")
+    assert header.mapToScene(QPointF()).y() + header.height() == now.mapToScene(QPointF()).y()
+    assert window.findChild(QObject, "queueSummary").property("text") == player.queueModel.summary
     assert not window.findChild(QObject, "queueHistoryList")
     assert not window.findChild(QObject, "pinnedQueueNextList")
     assert not any(entry["group"] == "Previously played" for entry in player.entries)
@@ -194,13 +198,25 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
     QTest.keyClick(window, Qt.Key.Key_Delete)
     settle()
     assert [entry["key"] for entry in player.queue.manual] == [source_key]
-    # The clear control must stay available while an asynchronous addition is pending.
+    # A pending addition shows inline at the top of the queue with Cancel, and is not also toasted.
+    toast = window.findChild(QObject, "toast")
     browse.additions.jobs.append({"media": {"kind": "playlist", "id": "PLfixture"}})
     browse.additions.changed.emit()
     settle()
-    clear = item("queueClearButton")
-    assert clear.isEnabled() and clear.property("text") == "Cancel"
-    clear.clicked.emit()
+    status, cancel = item("queueAddingStatus"), item("queueAddingCancel")
+    assert item("queueAddingText").property("text") == "Adding to queue…" and cancel.isEnabled()
+    assert status.mapToScene(QPointF()).y() == now.mapToScene(QPointF()).y() + now.height()
+    assert listing.mapToScene(QPointF()).y() == status.mapToScene(QPointF()).y() + status.height()
+    assert toast.property("text") != "Adding to queue…"
+    save("queue-adding")
+    cancel.clicked.emit()
+    settle()
+    assert not browse.queueBusy and player.manualCount == 1 and not item_visible("queueAddingStatus")
+    # Clear queue empties the queued songs and cancels additions still pending.
+    browse.additions.jobs.append({"media": {"kind": "playlist", "id": "PLfixture"}})
+    browse.additions.changed.emit()
+    settle()
+    item("queueClearButton").clicked.emit()
     settle()
     assert not browse.queueBusy and not player.manualCount
     # Queue text uses the whole row until hovering makes room for the row's actions.
@@ -214,7 +230,11 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
     settle()
     more = item("queueRowMore-" + (resting_row.property("media")["videoId"] or resting_row.property("media")["id"]))
     assert more.isVisible() and resting_text.x() + resting_text.width() <= more.x() - 32
-    assert resting_row.width() == resting_row.parentItem().width() - 28
+    # The drag handle shows in its own slot: the row and its More button keep their places.
+    handle = item("queueSidebarDrag-" + upcoming)
+    assert handle.property("opacity") == 1 and resting_row.width() == resting_row.parentItem().width()
+    assert more.mapToScene(QPointF(more.width(), 0)).x() <= handle.mapToScene(QPointF()).x()
+    assert not handle.metaObject().className().startswith(("IconButton", "QQuickAbstractButton"))
     QTest.mouseMove(window, QPoint(1, 1))
     settle()
     # Completed/progress indicators stay present without hovering, including narrow docks.
@@ -234,6 +254,9 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
     # Rows hold two lines, so a song with an album cannot overlap the row below it.
     assert metadata.height() <= row(player.queue.current["key"]).height()
     assert metadata.x() + metadata.width() <= download.x()
+    # The pinned row's trailing controls share one column with the rows below.
+    below = item("queueRowDownload-" + player.queue.remaining[0]["key"])
+    assert abs(download.mapToScene(QPointF()).x() - below.mapToScene(QPointF()).x()) < 0.5
     save("queue-narrow-downloaded")
     downloads._track_states = {fixture["videoId"]: "downloading"}
     downloads._states_changed()

@@ -114,6 +114,10 @@ class Browse(QObject):
     def enqueue(self, media, next=False):
         self.additions.add(media, next)
 
+    @Slot()
+    def cancelQueueAdditions(self):
+        self.additions.cancel()
+
     def _cancel_play_pages(self):
         if self.downloads:
             self.downloads.cancelLookup(self._download_request)

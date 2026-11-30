@@ -27,7 +27,7 @@ def check_autoplay(window, player, theme, output_dir=None, label="queue"):
     assert abs(indicator.x() + indicator.width() - control.width()) < 0.1
     assert abs(state.x() + state.width() + 8 - indicator.x()) < 0.1
     assert track.width() == 44 and track.height() == 24 and track.property("radius") == 12
-    assert control.findChild(QObject, "queueAutoplayLabel").property("contentWidth") < state.x() - 8
+    assert control.findChild(QObject, "queueAutoplayLabel").property("contentWidth") <= state.x() - 8
     bounds = control.mapRectToScene(control.boundingRect())
     assert bounds.left() >= 0 and bounds.right() <= window.width() + 1
     assert bounds.top() >= 0 and bounds.bottom() <= window.height() + 1

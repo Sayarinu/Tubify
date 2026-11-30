@@ -457,7 +457,7 @@ ApplicationWindow {
                 transform: Translate { x: panelPages.shift }
                 // Each pane is built only while the panel shows it, including its slide out.
                 Loader { active: sidePanel.visible && sidePanel.shownPage === "Lyrics"; anchors.fill: parent; anchors.leftMargin: Theme.space4; anchors.rightMargin: Theme.space4; sourceComponent: LyricsPane {} }
-                Loader { active: sidePanel.visible && sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Queue"; anchors.fill: parent; sourceComponent: QueuePane { showCloseButton: false } }
+                Loader { id: queueLoader; active: sidePanel.visible && sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Queue"; anchors.fill: parent; sourceComponent: QueuePane {} }
                 Loader { active: sidePanel.visible && sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Recently played"; anchors.fill: parent; sourceComponent: RecentlyPlayedPane {} }
                 Loader { active: sidePanel.visible && sidePanel.shownPage === "NowPlaying"; anchors.fill: parent; sourceComponent: NowPlayingPane {} }
             }
@@ -501,7 +501,7 @@ ApplicationWindow {
         id: toast
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: player.top; anchors.bottomMargin: Theme.space4
-        inlineMessages: ((pages.item && pages.item.inlineMessages) || []).concat(playlistDialogs.inlineMessages)
+        inlineMessages: ((pages.item && pages.item.inlineMessages) || []).concat(playlistDialogs.inlineMessages, (queueLoader.item && queueLoader.item.inlineMessages) || [])
         // Each source posts when its message changes, so an unchanged message is never re-queued.
         readonly property string queueText: browseState.queueMessage
         readonly property string actionsText: actionsState.message
