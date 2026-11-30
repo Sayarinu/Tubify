@@ -48,7 +48,7 @@ FocusScope {
     HoverHandler { id: cardHover }
     // Prepare what Play starts once the pointer or keyboard focus rests here.
     Timer { interval: 200; running: root.engaged && root.playable && !root.currentSong && !root.currentAlbum; onTriggered: browseState.warm(root.media) }
-    // The whole card, artwork included, opens an album, playlist or artist like its title does; only the play button plays it.
+    // The whole card, artwork and title included, opens an album, playlist or artist; only the play button plays it.
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -105,20 +105,19 @@ FocusScope {
             media: ({kind: root.song ? "song" : root.media.kind, id: root.media.videoId || root.media.id || "", videoId: root.media.videoId || "", title: root.media.title || "", thumbnail: root.media.thumbnail || ""})
         }
     }
-    Link {
+    // The title is part of the card's one click target, not a link of its own.
+    Text {
         id: title
         anchors.top: cover.bottom; anchors.topMargin: Theme.space2
         width: parent.width
         horizontalAlignment: root.artist ? Text.AlignHCenter : Text.AlignLeft
         text: root.media.title || ""
-        restColor: themeState.foreground
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+        color: themeState.foreground
         font.pixelSize: Theme.body
         font.weight: Font.DemiBold
         maximumLineCount: 1
-        // The card itself is the keyboard stop, and Return on it opens the same page.
-        activeFocusOnTab: false
-        linked: root.playableCollection
-        onActivated: root.activated(root.media)
     }
     Row {
         id: subtitle

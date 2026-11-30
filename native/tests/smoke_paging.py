@@ -3,7 +3,7 @@
 import tempfile
 import traceback
 
-from PySide6.QtCore import QMetaObject, QObject, QTimer, Signal
+from PySide6.QtCore import QMetaObject, QObject, QPointF, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtTest import QTest
 
@@ -163,6 +163,33 @@ def main():
                 QTest.qWait(100)
                 assert home.property("contentY") == position, (home.property("contentY"), position)
 
+                # Shelves have exact heights, so a jump straight to the end (a restored place or a scrollbar
+                # drag) lands on the last shelf with nothing blank under it, and only shelves near the
+                # viewport are built.
+                end = home.property("originY") + home.property("contentHeight") - home.property("height") + home.property("bottomMargin")
+                home.setProperty("contentY", end)
+                QTest.qWait(50)
+                built = [item for item in visual_items(home) if item.objectName() == "shelf"]
+                last = next(item for item in built if item.property("section")["title"] == "Shelf 17")
+                footer = home.mapToScene(QPointF(0, home.height())).y() - last.mapToScene(QPointF(0, last.height())).y()
+                assert 0 < footer <= 200 and len(built) < 8, (footer, len(built))
+
+                # A mixed shelf has one paging control: its heading arrows page the cards and the songs together.
+                # Library opens right after, so the shelf is torn down while both lists still glide.
+                mixed = [{"title": "Mixed", "layout": "mixed", "items": songs(0, 24) + [{**song, "kind": "playlist", "id": f"PL{index}"} for index, song in enumerate(songs(30, 42))]}]
+                view.showLocal("home", {"title": "Home", "items": [], "shelves": mixed, "cursor": None, "explore": {}}, {})
+                assert wait(lambda: any(item.objectName() == "shelf" and item.property("mixed") for item in visual_items(find("browseSections"))))
+                shelf = next(item for item in visual_items(find("browseSections")) if item.objectName() == "shelf")
+                QTest.qWait(50)
+                assert not any(item.metaObject().className().startswith("EdgeArrows") for item in visual_items(shelf))
+                strips = [item for item in visual_items(shelf) if item.metaObject().className().startswith("QQuickListView")]
+                assert len(strips) == 2 and all(strip.property("contentX") == strip.property("originX") for strip in strips)
+                next_button = next(item for item in visual_items(shelf) if item.objectName() == "shelfNext")
+                assert next_button.isVisible() and next_button.isEnabled()
+                QMetaObject.invokeMethod(next_button, "clicked")
+                assert wait(lambda: all(strip.property("contentX") > strip.property("originX") for strip in strips)), [strip.property("contentX") for strip in strips]
+
+
                 # Library song rows use the same paging.
                 worker.requests.clear()
                 shell.navigate("Library")
@@ -219,8 +246,8 @@ def main():
                 QMetaObject.invokeMethod(toast, "dismiss")
                 actions._message = ""
                 actions.changed.emit()
-                # Fresh shelves are on their way: the accent bar runs under the chip row.
-                bar = find("landingRefreshBar")
+                # Fresh shelves are on their way: the accent bar runs under Home's page header.
+                bar = next(item for item in visual_items(find("homeHeader")) if item.objectName() == "pageHeaderRefresh")
                 assert view.refreshing and bar.isVisible()
                 worker.succeeded.emit(len(worker.requests), {"title": "Home", "items": [], "shelves": shelves(0, 6), "cursor": 6})
                 assert wait(lambda: home.property("count") == 6)
