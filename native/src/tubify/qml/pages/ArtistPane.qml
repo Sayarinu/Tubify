@@ -34,20 +34,23 @@ Item {
                 id: summary
                 y: 224; width: parent.width
                 LoadingSkeleton { width: parent.width; mode: "header"; active: root.loading }
-                Text { width: parent.width; visible: !root.loading; text: root.artist.title || "Artist"; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.foreground; font.pixelSize: Theme.hero; font.bold: true }
+                Text { width: parent.width; visible: !root.loading; text: root.artist.title || "Artist"; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.foreground; font.pixelSize: Theme.hero; font.weight: Theme.weightHeavy }
                 Text { visible: !root.loading; text: root.artist.monthlyListeners ? root.artist.monthlyListeners + " monthly audience" : ""; textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: Theme.body; height: 17 }
                 Item { width: 1; height: 16 }
-                Text { width: Math.min(parent.width, 700); text: root.artist.subtitle || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: root.descriptionExpanded ? 1000 : 2; elide: Text.ElideRight; color: themeState.foreground; font.pixelSize: Theme.body; lineHeight: 1.25 }
-                Link { objectName: "artistDescriptionToggle"; text: root.descriptionExpanded ? "Less" : "More"; restColor: themeState.foreground; font.weight: Font.DemiBold; height: 28; verticalAlignment: Text.AlignVCenter; visible: !!root.artist.subtitle; Accessible.role: Accessible.Button; onActivated: root.descriptionExpanded = !root.descriptionExpanded }
+                Text { id: description; width: Math.min(parent.width, 700); text: root.artist.subtitle || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: root.descriptionExpanded ? 1000 : 2; elide: Text.ElideRight; color: themeState.foreground; font.pixelSize: Theme.body; lineHeight: 1.25 }
+                Link { objectName: "artistDescriptionToggle"; text: root.descriptionExpanded ? "Show less" : "Show more"; restColor: themeState.foreground; font.weight: Font.DemiBold; height: 28; verticalAlignment: Text.AlignVCenter; visible: description.truncated || root.descriptionExpanded; Accessible.role: Accessible.Button; onActivated: root.descriptionExpanded = !root.descriptionExpanded }
                 Item { width: 1; height: 20 }
                 Row {
-                    spacing: Theme.space2
+                    spacing: Theme.space3
                     visible: !root.loading
-                    AppButton { id: shuffle; objectName: "artistShuffle"; text: "Shuffle"; variant: "primary"; size: "lg"; iconName: "shuffle"; enabled: !!root.artist.shuffleId; onClicked: browseState.startRadio(root.artist.shuffleId, true) }
-                    AppButton { id: mix; objectName: "artistMix"; text: "Mix"; size: "lg"; enabled: !!root.artist.radioId; onClicked: browseState.startRadio(root.artist.radioId, false) }
+                    // The artist's one play action is YouTube Music's artist shuffle.
+                    PlayButton { id: shuffle; objectName: "artistShuffle"; anchors.verticalCenter: parent.verticalCenter; size: "hero"; label: "a shuffle of " + (root.artist.title || "this artist"); enabled: !!root.artist.shuffleId; onClicked: browseState.startRadio(root.artist.shuffleId, true) }
+                    AppButton { id: mix; objectName: "artistMix"; anchors.verticalCenter: parent.verticalCenter; text: "Mix"; variant: "secondary"; size: "lg"; enabled: !!root.artist.radioId; onClicked: browseState.startRadio(root.artist.radioId, false) }
                     AppButton {
                         id: subscription
                         objectName: "artistSubscribe"
+                        anchors.verticalCenter: parent.verticalCenter
+                        variant: "secondary"
                         text: (root.artist.subscribed ? "Subscribed" : "Subscribe") + (root.artist.subscribers ? " " + root.artist.subscribers : "")
                         size: "lg"
                         iconName: root.artist.subscribed ? "check" : "plus"

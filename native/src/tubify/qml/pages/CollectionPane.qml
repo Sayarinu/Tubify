@@ -64,9 +64,9 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter; spacing: Theme.space3
                     LoadingSkeleton { width: parent.width; mode: "header"; active: root.loading }
                     Text { visible: !root.loading; text: root.local ? ({artist: "ARTIST", folder: "FOLDER"}[root.album.localKind] || "ALBUM") + " · LOCAL MUSIC" : root.playlist ? root.album.privacy === "PRIVATE" ? "PRIVATE PLAYLIST" : "PLAYLIST" : "ALBUM"; color: themeState.accent; font.pixelSize: Theme.small; font.bold: true; font.letterSpacing: 1 }
-                    Text { width: parent.width; visible: !root.loading; text: root.album.title || (root.playlist ? "Playlist" : "Album"); textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; color: themeState.foreground; font.pixelSize: root.compact ? Theme.page : Theme.hero; font.bold: true }
+                    Text { width: parent.width; visible: !root.loading; text: root.album.title || (root.playlist ? "Playlist" : "Album"); textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; color: themeState.foreground; font.pixelSize: Theme.hero; font.weight: Theme.weightHeavy }
                     Text { id: description; objectName: "collectionDescription"; width: parent.width; visible: !!root.album.subtitle; text: root.album.subtitle || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: root.descriptionExpanded ? 1000 : 2; elide: Text.ElideRight; color: themeState.secondary; font.pixelSize: Theme.body }
-                    Link { objectName: "descriptionToggle"; visible: description.truncated || root.descriptionExpanded; text: root.descriptionExpanded ? "Less" : "More"; restColor: themeState.foreground; font.weight: Font.DemiBold; height: 28; verticalAlignment: Text.AlignVCenter; Accessible.role: Accessible.Button; onActivated: root.descriptionExpanded = !root.descriptionExpanded }
+                    Link { objectName: "descriptionToggle"; visible: description.truncated || root.descriptionExpanded; text: root.descriptionExpanded ? "Show less" : "Show more"; restColor: themeState.foreground; font.weight: Font.DemiBold; height: 28; verticalAlignment: Text.AlignVCenter; Accessible.role: Accessible.Button; onActivated: root.descriptionExpanded = !root.descriptionExpanded }
                     Text { width: parent.width; visible: root.playlist && !root.loading; text: root.album.author || "YouTube Music"; textFormat: Text.PlainText; color: themeState.foreground; elide: Text.ElideRight; font.pixelSize: Theme.body; font.bold: true }
                     Link { id: artist; width: Math.min(implicitWidth, parent.width); visible: !root.loading && !root.playlist && (!root.local || root.album.localKind === "album"); text: root.album.artists && root.album.artists.length ? root.album.artists[0].name : "Artist"; restColor: themeState.foreground; font.bold: true; height: 28; verticalAlignment: Text.AlignVCenter; linked: root.local || !!(root.album.artists && root.album.artists.length && root.album.artists[0].id); onActivated: root.local ? localState.openArtistNamed(text) : browseState.open({kind: "artist", id: root.album.artists[0].id, title: text}) }
                     Text { width: parent.width; visible: !root.loading; text: (root.album.year ? root.album.year + " · " : "") + (root.album.trackCount || (root.album.items || []).length) + " songs" + (root.album.duration ? " · " + root.durationLabel : ""); color: themeState.secondary; font.pixelSize: Theme.body; wrapMode: Text.Wrap }
@@ -81,18 +81,6 @@ Item {
                 IconButton { anchors.verticalCenter: parent.verticalCenter; visible: !root.local && (!root.playlist || !root.album.editable); iconName: "library"; tip: root.album.saved ? "Remove from Library" : "Add to Library"; iconColor: root.album.saved ? themeState.accent : themeState.secondary; enabled: !actionsState.busy && (accountState.connected || appState.fixtureMode) && (root.playlist || !!root.album.audioPlaylistId); onClicked: actionsState.set(root.playlist ? "playlist_library" : "album_library", root.playlist ? catalogState.parameters.id : root.album.audioPlaylistId, !root.album.saved, catalogState.parameters.id) }
                 IconButton { anchors.verticalCenter: parent.verticalCenter; visible: root.playlist && !!root.album.editable; iconName: "edit"; tip: "Rename Playlist"; enabled: !actionsState.busy && (accountState.connected || appState.fixtureMode); onClicked: libraryState.edit("playlist_rename", {id: catalogState.parameters.id, title: root.album.title}) }
                 IconButton { anchors.verticalCenter: parent.verticalCenter; iconName: "shuffle"; tip: root.playlist ? "Shuffle Playlist" : "Shuffle Album"; enabled: (root.album.items || []).length > 0; onClicked: browseState.shuffleView() }
-                ThemedComboBox {
-                    id: sortChoice
-                    objectName: "collectionSort"
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 172; height: 40
-                    readonly property var keys: ["number", "title", "artist", "album", "duration"]
-                    model: ["Number", "Title", "Artist", "Album", "Duration"]
-                    currentIndex: Math.max(0, keys.indexOf(catalogState.sortKey))
-                    Accessible.name: "Sort songs"
-                    onActivated: index => catalogState.setSort(keys[index], keys[index] === catalogState.sortKey ? catalogState.sortDescending : false)
-                }
-                IconButton { objectName: "collectionSortDirection"; anchors.verticalCenter: parent.verticalCenter; iconName: catalogState.sortDescending ? "down" : "up"; tip: catalogState.sortDescending ? "Descending" : "Ascending"; onClicked: catalogState.setSort(catalogState.sortKey, !catalogState.sortDescending) }
                 IconButton { anchors.verticalCenter: parent.verticalCenter; visible: !root.local; iconName: "more"; tip: root.playlist ? "Playlist Options" : "Album Options"; onClicked: appState.showMenu({kind: root.playlist ? "playlist" : "album", id: catalogState.parameters.id, title: root.album.title, owned: root.playlist && !!root.album.editable}, {}) }
             }
             Text { x: root.margin; width: parent.width - root.margin - root.rightMargin; text: root.notice; visible: !!text; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.body; bottomPadding: Theme.space3 }
@@ -100,8 +88,16 @@ Item {
                 width: parent.width; height: 40
                 Rectangle { anchors.bottom: parent.bottom; x: root.margin; width: parent.width - root.margin - root.rightMargin; height: 1; color: themeState.border }
                 SortHeader { objectName: "sortDefault"; x: root.margin + 8; anchors.verticalCenter: parent.verticalCenter; label: "#"; sortKey: "number" }
-                SortHeader { objectName: "sortTitle"; x: root.margin + (root.mixed ? 96 : 44); anchors.verticalCenter: parent.verticalCenter; label: "TITLE"; sortKey: "title" }
-                SortHeader { objectName: "sortAlbum"; x: root.margin + (parent.width - root.margin - root.rightMargin) * 0.56; anchors.verticalCenter: parent.verticalCenter; visible: root.mixed && !root.compact; label: "ALBUM"; sortKey: "album" }
+                // The title column also shows each song's artist, and the album when the album column is hidden.
+                Row {
+                    id: titleHeaders
+                    x: root.margin + (root.mixed ? 96 : 44); anchors.verticalCenter: parent.verticalCenter
+                    SortHeader { objectName: "sortTitle"; anchors.verticalCenter: parent.verticalCenter; label: "TITLE"; sortKey: "title" }
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: "·"; rightPadding: Theme.space2; color: themeState.textSecondary; font.pixelSize: Theme.small }
+                    SortHeader { objectName: "sortArtist"; anchors.verticalCenter: parent.verticalCenter; label: "ARTIST"; sortKey: "artist" }
+                    Text { anchors.verticalCenter: parent.verticalCenter; visible: root.mixed && root.compact; text: "·"; rightPadding: Theme.space2; color: themeState.textSecondary; font.pixelSize: Theme.small }
+                }
+                SortHeader { objectName: "sortAlbum"; x: root.compact ? titleHeaders.x + titleHeaders.width : root.margin + (parent.width - root.margin - root.rightMargin) * 0.56; anchors.verticalCenter: parent.verticalCenter; visible: root.mixed; label: "ALBUM"; sortKey: "album" }
                 SortHeader { objectName: "sortDuration"; anchors.right: parent.right; anchors.rightMargin: root.rightMargin + Theme.iconButtonLarge + Theme.space1; anchors.verticalCenter: parent.verticalCenter; label: "TIME"; sortKey: "duration" }
             }
         }
