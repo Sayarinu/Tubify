@@ -36,7 +36,7 @@ Rectangle {
     Item {
         id: track
         x: 16; width: root.dense ? root.width * 0.28 : Math.min(380, root.width * 0.34); height: parent.height
-        Cover { id: cover; anchors.verticalCenter: parent.verticalCenter; width: root.coverSize; height: width; radius: Theme.radiusSmall; source: playerState.currentTrack.thumbnail || ""; mediaKey: playerState.currentTrack.videoId || playerState.currentTrack.id || ""; accent: themeState.selected }
+        Cover { id: cover; objectName: "playerBarCover"; sampleTint: true; anchors.verticalCenter: parent.verticalCenter; width: root.coverSize; height: width; radius: Theme.radiusSmall; source: playerState.currentTrack.thumbnail || ""; mediaKey: playerState.currentTrack.videoId || playerState.currentTrack.id || ""; accent: themeState.selected }
         Column {
             x: root.dense ? 56 : 80; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; spacing: 5
             Item {

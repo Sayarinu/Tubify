@@ -41,6 +41,7 @@ class ShellController(QObject):
         self._reduced_motion = self.settings.value("reducedMotion", False, type=bool)
         self._artwork_background = self.settings.value("artworkBackground", True, type=bool)
         self._artwork_blur = self.settings.value("artworkBlur", True, type=bool)
+        self._artwork_tint = self.settings.value("artworkTint", True, type=bool)
         self._page = "Home"
         self._query = ""
         self._sidebar_width = max(180, min(420, self._integer_setting("sidebarWidth", 240)))
@@ -81,9 +82,14 @@ class ShellController(QObject):
     def artworkBlur(self):
         return self._artwork_blur
 
+    @Property(bool, notify=appearanceChanged)
+    def artworkTint(self):
+        return self._artwork_tint
+
     def _save_appearance(self):
         for key, value in (("uiScale", self._ui_scale), ("reducedMotion", self._reduced_motion),
-                           ("artworkBackground", self._artwork_background), ("artworkBlur", self._artwork_blur)):
+                           ("artworkBackground", self._artwork_background), ("artworkBlur", self._artwork_blur),
+                           ("artworkTint", self._artwork_tint)):
             self.settings.setValue(key, value)
         self.settings.sync()
         self.appearanceChanged.emit()
@@ -111,6 +117,12 @@ class ShellController(QObject):
     def setArtworkBlur(self, value):
         if value != self._artwork_blur:
             self._artwork_blur = value
+            self._save_appearance()
+
+    @Slot(bool)
+    def setArtworkTint(self, value):
+        if value != self._artwork_tint:
+            self._artwork_tint = value
             self._save_appearance()
 
     def restoreWindow(self, window, available):

@@ -45,6 +45,22 @@ Rectangle {
         // Only artwork news can change what this cover shows; download progress does not.
         function onArtworkChanged() { root.requestUpgrade(false) }
     }
+    // The cover of the playing song feeds themeState.artTint. Sampling grabs the image this
+    // cover already decoded at a few pixels, so it never decodes the artwork again.
+    property bool sampleTint: false
+    onSampleTintChanged: sampleArtwork()
+    function sampleArtwork() {
+        if (!sampleTint) return
+        if (artwork.status !== Image.Ready) {
+            // A loading cover keeps the previous tint until the new image arrives.
+            if (artwork.status !== Image.Loading) themeState.clearArtwork()
+            return
+        }
+        var source = artwork.source.toString()
+        artwork.grabToImage(function(result) {
+            if (root.sampleTint && artwork.source.toString() === source) themeState.setArtwork(result.image)
+        }, Qt.size(16, 16))
+    }
     property string placeholder: "music"
     property color accent: themeState.selected
     property string failedSource: ""
@@ -102,6 +118,7 @@ Rectangle {
         onStatusChanged: {
             if (status === Image.Ready) hasImage = true
             if (status === Image.Error) root.failedSource = source.toString()
+            root.sampleArtwork()
             if (softwareMask.active) paintAfterLoad.restart()
         }
         onPaintedWidthChanged: if (softwareMask.active) softwareMask.requestPaint()

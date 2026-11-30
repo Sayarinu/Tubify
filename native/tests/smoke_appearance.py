@@ -261,9 +261,29 @@ def main():
                 QTest.qWait(30)
                 assert image.property("source").isEmpty() and not image.isVisible()
                 shot("artwork-background-disabled")
+                # The player bar's cover feeds artTint from the image it already decoded.
+                cover = find("playerBarCover")
+                tint_control = find("artworkTintControl")
+                assert tint_control.property("checked") and theme.artTintEnabled
+                cover.setProperty("mediaKey", "")
+                cover.setProperty("source", "")
+                settle(lambda: theme.artTint == theme.surface)
+                cover.setProperty("source", artwork.as_uri())
+                settle(lambda: theme.artTint != theme.surface)
+                assert theme._contrast(theme.artTint, theme.foreground) >= 4.5
+                tinted = QColor(theme.artTint)
+                assert tinted.green() > tinted.red() and tinted.green() > tinted.blue()
+                shell.setArtworkTint(False)
+                settle(lambda: theme.artTint == theme.surface)
+                assert not tint_control.property("checked")
+                shell.setArtworkTint(True)
+                settle(lambda: theme.artTint == tinted.name().upper())
+                cover.setProperty("source", "")
+                settle(lambda: theme.artTint == theme.surface)
+                shell.setArtworkTint(False)
                 restored = ShellController(shell.settings.fileName())
                 assert restored.uiScale == 150 and restored.reducedMotion
-                assert not restored.artworkBackground and not restored.artworkBlur
+                assert not restored.artworkBackground and not restored.artworkBlur and not restored.artworkTint
                 assert (player.position, player.playing, player.currentTrack) == initial
                 assert not engine.property("qmlWarnings"), engine.property("qmlWarnings")
                 passed.append(True)
