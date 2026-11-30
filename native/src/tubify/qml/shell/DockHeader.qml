@@ -73,7 +73,7 @@ Item {
         id: closeButton
         objectName: "dockClose"
         anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
-        width: 36; height: 36; iconName: "close"; tip: "Close " + root.title
+        size: "md"; iconName: "close"; tip: "Close " + root.title
         onClicked: root.closeRequested()
     }
 }

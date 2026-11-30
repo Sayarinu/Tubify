@@ -17,7 +17,7 @@ ThemedDialog {
     title: "Choose a Color"
     headerAction: Component {
         IconButton {
-            iconName: "pipette"; tip: "Pick a Color from the Screen"; iconSize: 19; implicitWidth: 34; implicitHeight: 34
+            size: "md"; iconName: "pipette"; tip: "Pick a Color from the Screen"
             onClicked: { palettePicker.close(); palettePicker.screenPickRequested() }
         }
     }
@@ -161,9 +161,9 @@ ThemedDialog {
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                ThemeActionButton { text: "Cancel"; onClicked: palettePicker.close() }
-                ThemeActionButton {
-                    text: "Apply"; primary: true
+                AppButton { text: "Cancel"; onClicked: palettePicker.close() }
+                AppButton {
+                    text: "Apply"; variant: "primary"
                     enabled: /^#[0-9A-Fa-f]{6}$/.test(palettePicker.draftHex)
                     onClicked: palettePicker.applyColor()
                 }

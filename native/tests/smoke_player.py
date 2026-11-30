@@ -294,7 +294,7 @@ def main():
                 artist = next(item for item in visual_items(window.contentItem()) if item.objectName() == "immersiveArtist-0")
                 assert artist.property("text") == "Legacy artist"
                 assert find("immersiveAlbum").property("text") == "Legacy album"
-                assert not find("immersiveAlbum").isEnabled()
+                assert not find("immersiveAlbum").property("linked")
                 canvas = find("immersiveArtwork").findChild(QObject, "coverCanvas")
                 assert canvas.property("canvasSource") == ""
                 # Collaborators share one centered line instead of stacking.
@@ -331,19 +331,19 @@ def main():
                 settle()
                 # Song options do not replay the track; artist and album links exit into browsing.
                 before = (player.currentTrack, player.position, player.playing)
-                QMetaObject.invokeMethod(find("immersiveTrackTitle"), "clicked")
+                QMetaObject.invokeMethod(find("immersiveTrackTitle"), "activated")
                 settle()
                 assert find("mediaMenu").property("opened")
                 QMetaObject.invokeMethod(find("mediaMenu"), "close")
                 assert (player.currentTrack, player.position, player.playing) == before
                 album = find("immersiveAlbum")
-                QMetaObject.invokeMethod(album, "clicked")
+                QMetaObject.invokeMethod(album, "activated")
                 settle()
                 assert not shell.expanded and view.route == "album"
                 shell.setExpanded(True)
                 settle()
                 artist = next(item for item in visual_items(window.contentItem()) if item.objectName() == "immersiveArtist-0")
-                QMetaObject.invokeMethod(artist, "clicked")
+                QMetaObject.invokeMethod(artist, "activated")
                 settle()
                 assert not shell.expanded and view.route == "artist"
                 shell.setExpanded(True)

@@ -56,12 +56,12 @@ ThemedDialog {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.spacingSmall
-            ThemeActionButton { text: "Release Notes"; visible: !!maintenanceState.releaseUrl; onClicked: Qt.openUrlExternally(maintenanceState.releaseUrl) }
+            AppButton { text: "Release Notes"; visible: !!maintenanceState.releaseUrl; onClicked: Qt.openUrlExternally(maintenanceState.releaseUrl) }
             Item { Layout.fillWidth: true }
-            ThemeActionButton { objectName: "updateLater"; text: maintenanceState.downloading ? "Cancel" : "Later"; onClicked: { if (maintenanceState.downloading) maintenanceState.cancelUpdate(); else root.close() } }
-            ThemeActionButton {
+            AppButton { objectName: "updateLater"; text: maintenanceState.downloading ? "Cancel" : "Later"; onClicked: { if (maintenanceState.downloading) maintenanceState.cancelUpdate(); else root.close() } }
+            AppButton {
                 objectName: "updateNow"
-                primary: true
+                variant: "primary"
                 // Sparkle cannot install an older build, so macOS switches back by downloading it.
                 property bool manual: !maintenanceState.installSupported || (maintenanceState.downgrading && Qt.platform.os === "osx")
                 text: manual ? "Download" : maintenanceState.switchingChannel && Qt.platform.os !== "osx" ? "Switch & Restart" : maintenanceState.switchingChannel ? "Switch…" : Qt.platform.os === "osx" ? "Update…" : "Update & Restart"

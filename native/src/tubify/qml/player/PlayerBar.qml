@@ -17,6 +17,8 @@ Rectangle {
     readonly property bool dense: width < 850
     // The cover's side; the next song's artwork is preloaded at this size.
     readonly property int coverSize: dense ? 48 : 68
+    // Every icon button on the bar shares one size: transport, or large when the bar is narrow.
+    readonly property string controlSize: dense ? "lg" : "transport"
     Connections {
         target: appState
         function onAppearanceChanged() { titleViewport.updateScroll(); artistViewport.updateScroll() }
@@ -89,7 +91,7 @@ Rectangle {
                             required property int index
                             width: artistName.implicitWidth + (separator.visible ? separator.implicitWidth : 0)
                             height: artistViewport.height
-                            InlineLink {
+                            Link {
                                 id: artistName
                                 width: implicitWidth; height: parent.height
                                 text: modelData.name || ""
@@ -123,7 +125,7 @@ Rectangle {
                 id: albumViewport
                 objectName: "playerAlbum"
                 width: parent.width; height: 14; clip: true
-                InlineLink {
+                Link {
                     width: Math.min(implicitWidth, parent.width); height: parent.height
                     text: typeof playerState.currentTrack.album === "string" ? playerState.currentTrack.album : playerState.currentTrack.album && playerState.currentTrack.album.name || playerState.currentTrack.albumName || playerState.currentTrack.albumTitle || ""
                     elide: Text.ElideRight; font.pixelSize: 11
@@ -162,11 +164,11 @@ Rectangle {
             id: transport
             objectName: "playerTransport"
             anchors.horizontalCenter: parent.horizontalCenter; y: 8; spacing: 4
-            IconButton { implicitWidth: root.dense ? 36 : 44; iconName: "shuffle"; iconColor: playerState.shuffled ? themeState.accent : themeState.secondary; tip: "Shuffle"; enabled: playerState.hasTrack; onClicked: appState.requestAction("shuffle") }
-            IconButton { implicitWidth: root.dense ? 36 : 44; iconName: "previous"; tip: "Previous"; enabled: playerState.hasTrack; onClicked: playerState.previous() }
-            IconButton { implicitWidth: root.dense ? 36 : 44; iconName: playerState.playing ? "pause" : "play"; iconSize: 28; iconColor: themeState.onAccent; tip: playerState.playing ? "Pause" : "Play"; enabled: playerState.hasTrack; onClicked: playerState.togglePlayback(); background: Rectangle { radius: 22; color: parent.hovered ? themeState.accentHover : themeState.accent; border.width: parent.visualFocus ? 2 : 0; border.color: themeState.foreground } }
-            IconButton { implicitWidth: root.dense ? 36 : 44; iconName: "next"; tip: "Next"; enabled: playerState.hasTrack; onClicked: playerState.next() }
-            IconButton { implicitWidth: root.dense ? 36 : 44; iconName: playerState.repeat === "one" ? "repeatOne" : "repeat"; iconColor: playerState.repeat !== "off" ? themeState.accent : themeState.secondary; tip: "Repeat: " + playerState.repeat; enabled: playerState.hasTrack; onClicked: appState.requestAction("repeat") }
+            IconButton { size: root.controlSize; iconName: "shuffle"; iconColor: playerState.shuffled ? themeState.accent : themeState.secondary; tip: "Shuffle"; enabled: playerState.hasTrack; onClicked: appState.requestAction("shuffle") }
+            IconButton { size: root.controlSize; iconName: "previous"; tip: "Previous"; enabled: playerState.hasTrack; onClicked: playerState.previous() }
+            PlayButton { objectName: "playerPlayPause"; anchors.verticalCenter: parent.verticalCenter; size: root.dense ? "card" : "bar"; playing: playerState.playing; enabled: playerState.hasTrack; onClicked: playerState.togglePlayback() }
+            IconButton { size: root.controlSize; iconName: "next"; tip: "Next"; enabled: playerState.hasTrack; onClicked: playerState.next() }
+            IconButton { size: root.controlSize; iconName: playerState.repeat === "one" ? "repeatOne" : "repeat"; iconColor: playerState.repeat !== "off" ? themeState.accent : themeState.secondary; tip: "Repeat: " + playerState.repeat; enabled: playerState.hasTrack; onClicked: appState.requestAction("repeat") }
         }
         Text { objectName: "playbackElapsed"; x: progress.x + progress.leftPadding; y: progress.y + progress.height + 2; text: Theme.timeLabel(playerState.position); color: themeState.secondary; font.pixelSize: 11 }
         Text { objectName: "playbackDuration"; x: progress.x + progress.width - progress.rightPadding - width; y: progress.y + progress.height + 2; text: Theme.timeLabel(playerState.duration); color: themeState.secondary; font.pixelSize: 11 }
@@ -176,32 +178,32 @@ Rectangle {
         id: tools
         anchors.right: parent.right; anchors.rightMargin: 12
         anchors.verticalCenter: parent.verticalCenter
-        FilterChip {
+        AppButton {
             objectName: "listenAlongStop"
             anchors.verticalCenter: parent.verticalCenter
             visible: typeof listenAlongState !== "undefined" && listenAlongState.following
-            choice: false
+            size: "sm"
             text: "Listening Along · Stop"
             Accessible.name: "Stop Listening Along"
             onClicked: listenAlongState.stop()
         }
-        IconButton { implicitWidth: root.dense ? 36 : 44; iconName: "more"; tip: "Current Song Options"; enabled: playerState.hasTrack; onClicked: appState.showMenu(playerState.currentTrack, {nowPlaying: true}) }
+        IconButton { size: root.controlSize; iconName: "more"; tip: "Current Song Options"; enabled: playerState.hasTrack; onClicked: appState.showMenu(playerState.currentTrack, {nowPlaying: true}) }
         IconButton {
             id: sleepButton
             objectName: "sleepTimerButton"
-            implicitWidth: root.dense ? 36 : 44
+            size: root.controlSize
             visible: typeof playbackOptions !== "undefined"
             iconName: "timer"
             iconColor: visible && playbackOptions.sleepRemaining > 0 ? themeState.accent : themeState.secondary
             tip: visible && playbackOptions.sleepRemaining > 0 ? "Sleep Timer: pauses in " + Theme.timeLabel(playbackOptions.sleepRemaining) : "Sleep Timer"
             onClicked: sleepMenu.opened ? sleepMenu.close() : sleepMenu.popup(sleepButton, (sleepButton.width - sleepMenu.width) / 2, -sleepMenu.height - 8)
         }
-        IconButton { implicitWidth: root.dense ? 36 : 44; id: nowPlayingToggle; objectName: "nowPlayingViewToggle"; iconName: "nowPlaying"; tip: appState.nowPlayingOpen ? "Close Now Playing" : "Now Playing"; iconColor: appState.nowPlayingOpen ? themeState.accent : themeState.secondary; onClicked: appState.toggleNowPlaying() }
-        IconButton { implicitWidth: root.dense ? 36 : 44; id: queueToggle; objectName: "queueToggle"; iconName: "queue"; tip: appState.queueOpen ? "Close Queue" : "Queue"; iconColor: appState.queueOpen ? themeState.accent : themeState.secondary; onClicked: appState.toggleQueue() }
-        IconButton { implicitWidth: root.dense ? 36 : 44; id: lyricsToggle; objectName: "lyricsToggle"; iconName: "music"; tip: appState.lyricsOpen ? "Close Lyrics" : "Lyrics"; iconColor: appState.lyricsOpen ? themeState.accent : themeState.secondary; onClicked: appState.toggleLyrics() }
-        IconButton { implicitWidth: root.dense ? 36 : 44; id: volume; iconName: appState.volume > 0 ? "volume" : "muted"; tip: root.compact ? "Volume" : appState.volume > 0 ? "Mute" : "Unmute"; onClicked: root.compact ? volumePopup.open() : appState.toggleMute() }
+        IconButton { size: root.controlSize; id: nowPlayingToggle; objectName: "nowPlayingViewToggle"; iconName: "nowPlaying"; tip: appState.nowPlayingOpen ? "Close Now Playing" : "Now Playing"; iconColor: appState.nowPlayingOpen ? themeState.accent : themeState.secondary; onClicked: appState.toggleNowPlaying() }
+        IconButton { size: root.controlSize; id: queueToggle; objectName: "queueToggle"; iconName: "queue"; tip: appState.queueOpen ? "Close Queue" : "Queue"; iconColor: appState.queueOpen ? themeState.accent : themeState.secondary; onClicked: appState.toggleQueue() }
+        IconButton { size: root.controlSize; id: lyricsToggle; objectName: "lyricsToggle"; iconName: "lyrics"; tip: appState.lyricsOpen ? "Close Lyrics" : "Lyrics"; iconColor: appState.lyricsOpen ? themeState.accent : themeState.secondary; onClicked: appState.toggleLyrics() }
+        IconButton { size: root.controlSize; id: volume; iconName: appState.volume > 0 ? "volume" : "muted"; tip: root.compact ? "Volume" : appState.volume > 0 ? "Mute" : "Unmute"; onClicked: root.compact ? volumePopup.open() : appState.toggleMute() }
         AccentSlider { width: 84; height: 44; visible: !root.compact; from: 0; to: 100; value: appState.volume; Accessible.name: "Volume"; onMoved: appState.setVolume(Math.round(value)) }
-        IconButton { implicitWidth: root.dense ? 36 : 44; id: immersiveToggle; objectName: "immersiveToggle"; enabled: playerState.hasTrack; iconName: appState.expanded ? "down" : "up"; tip: appState.expanded ? "Return to Browsing" : "Open Immersive Player"; onClicked: appState.requestAction("expandPlayer") }
+        IconButton { size: root.controlSize; id: immersiveToggle; objectName: "immersiveToggle"; enabled: playerState.hasTrack; iconName: appState.expanded ? "down" : "up"; tip: appState.expanded ? "Return to Browsing" : "Open Immersive Player"; onClicked: appState.requestAction("expandPlayer") }
     }
     // A small popover above the timer button, not a dialog: pick a time, turn it off, or click away.
     ThemedMenu {
@@ -236,7 +238,7 @@ Rectangle {
         x: root.width - width - 12; y: -height - 8; width: 220; height: 64; padding: 8
         background: Rectangle { color: themeState.surface; radius: Theme.radiusMedium; border.color: themeState.border }
         contentItem: Row {
-            IconButton { iconName: appState.volume ? "volume" : "muted"; tip: appState.volume ? "Mute" : "Unmute"; onClicked: appState.toggleMute() }
+            IconButton { size: "transport"; iconName: appState.volume ? "volume" : "muted"; tip: appState.volume ? "Mute" : "Unmute"; onClicked: appState.toggleMute() }
             AccentSlider { width: 156; height: 44; from: 0; to: 100; value: appState.volume; Accessible.name: "Volume"; onMoved: appState.setVolume(Math.round(value)) }
         }
     }

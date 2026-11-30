@@ -846,7 +846,7 @@ def main():
                     QTest.qWait(80)
                     toggle = window.findChild(QObject, "descriptionToggle")
                     assert toggle.isVisible()
-                    toggle.clicked.emit()
+                    toggle.activated.emit()
                     QTest.qWait(30)
                     assert toggle.isVisible() and toggle.property("text") == "Less"
                     assert not window.findChild(QObject, "collectionDescription").property("truncated")

@@ -42,7 +42,7 @@ Column {
         IconButton {
             id: songOptions
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            width: 36; height: 36; iconSize: 20
+            size: "md"
             iconName: "more"; tip: "Current Song Options"
             onClicked: appState.showMenu(root.track, {nowPlaying: true})
         }

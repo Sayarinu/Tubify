@@ -55,16 +55,14 @@ FocusScope {
             }
         }
     }
-    RoundButton {
+    PlayButton {
         objectName: "searchTopResultPlay"
-        anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 20
-        width: 52; height: 52
+        anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: Theme.space5
+        size: "card"
+        label: root.media.title || ""
         visible: root.playable
         opacity: hover.hovered || activeFocus || root.activeFocus ? 1 : 0
         Behavior on opacity { enabled: !appState.reducedMotion; NumberAnimation { duration: Theme.motionFast } }
-        Accessible.name: "Play " + (root.media.title || "")
-        background: Rectangle { radius: width / 2; color: parent.hovered ? themeState.accentHover : themeState.accent }
-        contentItem: Item { Symbol { anchors.centerIn: parent; width: 22; height: 22; name: "play"; color: themeState.onAccent } }
         onClicked: browseState.play(root.media)
     }
 }

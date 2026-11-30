@@ -27,7 +27,7 @@ Popup {
         RowLayout {
             Layout.fillWidth: true
             Label { text: "Settings"; font.pixelSize: 20; font.bold: true; color: themeState.foreground; Layout.fillWidth: true }
-            IconButton { objectName: "closeSettings"; iconName: "close"; tip: "Close Settings"; implicitWidth: 36; implicitHeight: 36; onClicked: root.close() }
+            IconButton { objectName: "closeSettings"; size: "md"; iconName: "close"; tip: "Close Settings"; onClicked: root.close() }
         }
         RowLayout {
             Layout.fillWidth: true
@@ -50,28 +50,21 @@ Popup {
                             required property var modelData
                             width: parent.width
                             spacing: 4
-                            Label { width: parent.width; leftPadding: 12; bottomPadding: 4; text: modelData.title; wrapMode: Text.Wrap; font.pixelSize: Theme.textBody; font.bold: true; color: themeState.foreground }
+                            Label { width: parent.width; leftPadding: Theme.space4; bottomPadding: 4; text: modelData.title; wrapMode: Text.Wrap; font.pixelSize: Theme.textBody; font.bold: true; color: themeState.foreground }
                             Repeater {
                                 model: modelData.pages
-                                Button {
+                                AppButton {
                                     required property var modelData
                                     objectName: "settingsNav-" + modelData.objectName
                                     width: parent.width
-                                    implicitHeight: Math.max(40, contentItem.implicitHeight + 16)
-                                    padding: 12
+                                    variant: "tertiary"
+                                    size: "lg"
+                                    horizontalAlignment: Text.AlignLeft
                                     text: modelData.title
                                     checkable: true
                                     autoExclusive: true
                                     checked: root.currentPage === modelData
-                                    Accessible.name: text
                                     onClicked: root.showPage(modelData)
-                                    contentItem: Text { text: parent.text; font.pixelSize: 13; color: themeState.foreground; wrapMode: Text.Wrap; verticalAlignment: Text.AlignVCenter }
-                                    background: Rectangle {
-                                        radius: 9
-                                        color: parent.checked ? themeState.selected : parent.hovered ? themeState.hover : "transparent"
-                                        border.width: parent.visualFocus ? 2 : parent.checked ? 1 : 0
-                                        border.color: themeState.accent
-                                    }
                                 }
                             }
                         }

@@ -23,7 +23,7 @@ Dialog {
             color: themeState.foreground; font.pixelSize: Theme.textTitle; font.bold: true
         }
         Loader { Layout.topMargin: Theme.spacingMedium; active: !!root.headerAction; visible: active; sourceComponent: root.headerAction }
-        IconButton { Layout.rightMargin: Theme.spacingMedium; Layout.topMargin: Theme.spacingMedium; iconName: "close"; tip: "Close"; iconSize: 18; implicitWidth: 34; implicitHeight: 34; onClicked: root.reject() }
+        IconButton { Layout.rightMargin: Theme.spacingMedium; Layout.topMargin: Theme.spacingMedium; size: "md"; iconName: "close"; tip: "Close"; onClicked: root.reject() }
     }
     Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.5) }
 }

@@ -190,8 +190,8 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                ThemeActionButton { text: "Cancel"; onClicked: removal.reject() }
-                ThemeActionButton { text: "Remove"; primary: true; onClicked: removal.accept() }
+                AppButton { text: "Cancel"; onClicked: removal.reject() }
+                AppButton { text: "Remove"; variant: "primary"; onClicked: removal.accept() }
             }
         }
         onAboutToShow: alsoFiles.checked = false

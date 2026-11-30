@@ -13,5 +13,5 @@ Rectangle {
     height: Math.max(48, label.implicitHeight + 24)
     radius: Theme.radiusMedium; color: themeState.surface; visible: !!message
     Text { id: label; anchors.left: parent.left; anchors.leftMargin: 12; anchors.right: button.left; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; text: root.message; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.textBody }
-    ThemeActionButton { id: button; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; text: "Retry"; enabled: !root.busy; onClicked: root.retry() }
+    AppButton { id: button; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; text: "Retry"; enabled: !root.busy; onClicked: root.retry() }
 }

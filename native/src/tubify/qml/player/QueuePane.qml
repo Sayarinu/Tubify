@@ -125,10 +125,8 @@ Item {
                 objectName: "queueCollapseButton"
                 visible: root.showCloseButton
                 anchors.right: parent.right
-                y: 2
-                width: 36
-                height: 36
-                iconSize: 20
+                anchors.verticalCenter: parent.verticalCenter
+                size: "md"
                 iconName: "right"
                 tip: "Close Queue"
                 onClicked: appState.toggleQueue()
@@ -160,68 +158,14 @@ Item {
                 font.pixelSize: 13
             }
         }
-        Switch {
+        ThemedSwitch {
             id: autoplaySwitch
             objectName: "queueAutoplay"
-            y: nowContent.y + nowContent.height; width: parent.width; height: 40
-            padding: 0
-            spacing: Theme.spacingSmall
+            y: nowContent.y + nowContent.height; width: parent.width
             text: "Autoplay"
             checked: playerState.autoplay
             Accessible.name: "Autoplay similar music"
-            Accessible.checkable: true
-            Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Space) event.accepted = true }
             Accessible.description: checked ? "On. Play similar music after the queue." : "Off. Stop when the queue ends."
-            contentItem: Text {
-                objectName: "queueAutoplayLabel"
-                text: autoplaySwitch.text
-                color: themeState.foreground
-                font.pixelSize: Theme.textBody
-                verticalAlignment: Text.AlignVCenter
-                rightPadding: autoplaySwitch.indicator.width + autoplayState.width + autoplaySwitch.spacing * 2
-                elide: Text.ElideRight
-            }
-            Text {
-                id: autoplayState
-                objectName: "queueAutoplayState"
-                x: autoplaySwitch.indicator.x - width - autoplaySwitch.spacing
-                width: 32
-                height: parent.height
-                text: autoplaySwitch.checked ? "On" : "Off"
-                color: autoplaySwitch.checked ? themeState.foreground : themeState.secondary
-                font.pixelSize: 13
-                horizontalAlignment: Text.AlignRight
-                verticalAlignment: Text.AlignVCenter
-                Accessible.ignored: true
-            }
-            indicator: Item {
-                objectName: "queueAutoplayIndicator"
-                implicitWidth: 44
-                implicitHeight: 40
-                x: autoplaySwitch.width - width
-                y: (autoplaySwitch.height - height) / 2
-                Rectangle {
-                    objectName: "queueAutoplayTrack"
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 44; height: 24; radius: Theme.radiusMedium
-                    color: autoplaySwitch.checked ? themeState.accent : themeState.progressTrack
-                    Behavior on color { enabled: !appState.reducedMotion; ColorAnimation { duration: Theme.motionMedium } }
-                    border.width: autoplaySwitch.visualFocus ? 2 : 0
-                    border.color: themeState.foreground
-                    Rectangle {
-                        objectName: "queueAutoplayThumb"
-                        x: 3 + autoplaySwitch.visualPosition * (parent.width - width - 6)
-                        y: 3
-                        width: 18; height: 18; radius: 9
-                        Behavior on x { enabled: !appState.reducedMotion && !autoplaySwitch.pressed; NumberAnimation { duration: Theme.motionMedium; easing.type: Easing.OutCubic } }
-                        color: autoplaySwitch.checked ? themeState.onAccent : themeState.foreground
-                        Behavior on color { enabled: !appState.reducedMotion; ColorAnimation { duration: Theme.motionMedium } }
-                        border.width: autoplaySwitch.checked ? 0 : 1
-                        border.color: themeState.background
-                    }
-                }
-            }
             onClicked: playerState.toggleAutoplay()
         }
     }
@@ -292,18 +236,16 @@ Item {
                 font.pixelSize: 16
                 font.bold: true
             }
-            TextLink {
+            AppButton {
                 id: clearQueue
                 objectName: modelData.rowType === "manualHeading" ? "queueClearButton" : ""
                 visible: modelData.rowType === "manualHeading" && (playerState.manualCount > 0 || browseState.queueBusy)
+                variant: "tertiary"
+                size: "sm"
                 text: browseState.queueBusy ? "Cancel" : "Clear queue"
                 Accessible.name: "Clear queued songs and cancel pending additions"
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                height: 32
-                pixelSize: 13
-                bold: true
-                textColor: hovered ? themeState.foreground : themeState.secondary
                 onClicked: playerState.clearManualQueue()
             }
             Text {
@@ -381,10 +323,9 @@ Item {
                 opacity: queueEntry.actionsShown ? 1 : 0
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                width: 28
-                background: Rectangle { color: "transparent" }
+                size: "sm"
+                quiet: true
                 iconName: "drag"
-                iconSize: 20
                 tip: "Reorder song: Alt+Up/Down; Alt+Right moves to queued songs"
                 onClicked: appState.showMenu(queueEntry.modelData, {queueKey: queueEntry.modelData.key})
                 DragHandler {

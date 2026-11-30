@@ -37,8 +37,8 @@ ThemedDialog {
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
-            ThemeActionButton { text: "Cancel"; onClicked: root.reject() }
-            ThemeActionButton { objectName: "audioFilesDeletionConfirm"; text: "Delete"; primary: true; onClicked: root.accept() }
+            AppButton { text: "Cancel"; onClicked: root.reject() }
+            AppButton { objectName: "audioFilesDeletionConfirm"; text: "Delete"; variant: "primary"; onClicked: root.accept() }
         }
     }
     onAccepted: root.all ? downloadsState.deleteAllFiles() : downloadsState.deleteFiles(root.entry.key)

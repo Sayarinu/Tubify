@@ -25,15 +25,15 @@ SettingsPage {
                 text: appearanceSettings.editingColors ? "Customize " + themeState.activeThemeName : "Appearance"
                 color: themeState.foreground; font.pixelSize: 16; font.bold: true
             }
-            ThemeActionButton {
+            AppButton {
                 id: addThemeButton
                 objectName: "addThemeButton"
                 visible: !appearanceSettings.editingColors
                 text: "Add Theme"
-                primary: true
+                variant: "primary"
                 onClicked: addThemeMenu.popup(addThemeButton, addThemeButton.width - addThemeMenu.implicitWidth, addThemeButton.height, null)
             }
-            ThemeActionButton {
+            AppButton {
                 visible: appearanceSettings.editingColors
                 text: "Back to Themes"
                 onClicked: appearanceSettings.editingColors = false
@@ -78,10 +78,10 @@ SettingsPage {
                             }
                             Flow {
                                 Layout.fillWidth: true; Layout.preferredHeight: childrenRect.height; spacing: Theme.spacingSmall
-                                ThemeActionButton { objectName: "themeEditColorsButton"; text: "Edit Colors"; enabled: themeState.activeThemeIsCustom; disabledReason: "Create a custom theme before editing colors."; onClicked: appearanceSettings.editingColors = true }
-                                ThemeActionButton { objectName: "themeRenameButton"; text: "Rename"; enabled: themeState.activeThemeIsCustom; disabledReason: "Built-in themes cannot be renamed. Create a custom theme first."; onClicked: { themeNameDialog.renameMode = true; themeNameField.text = themeState.activeThemeName; themeNameDialog.open() } }
-                                ThemeActionButton { objectName: "themeDeleteButton"; text: "Delete"; enabled: themeState.activeThemeIsCustom; disabledReason: "Built-in themes cannot be deleted. Create a custom theme first."; onClicked: deleteThemeDialog.open() }
-                                ThemeActionButton { objectName: "themeExportButton"; text: "Export Current Theme"; enabled: themeState.activeThemeIsCustom; disabledReason: "Only custom themes can be exported. Create a custom theme first."; onClicked: themeExportDialog.open() }
+                                AppButton { objectName: "themeEditColorsButton"; text: "Edit Colors"; enabled: themeState.activeThemeIsCustom; disabledReason: "Create a custom theme before editing colors."; onClicked: appearanceSettings.editingColors = true }
+                                AppButton { objectName: "themeRenameButton"; text: "Rename"; enabled: themeState.activeThemeIsCustom; disabledReason: "Built-in themes cannot be renamed. Create a custom theme first."; onClicked: { themeNameDialog.renameMode = true; themeNameField.text = themeState.activeThemeName; themeNameDialog.open() } }
+                                AppButton { objectName: "themeDeleteButton"; text: "Delete"; enabled: themeState.activeThemeIsCustom; disabledReason: "Built-in themes cannot be deleted. Create a custom theme first."; onClicked: deleteThemeDialog.open() }
+                                AppButton { objectName: "themeExportButton"; text: "Export Current Theme"; enabled: themeState.activeThemeIsCustom; disabledReason: "Only custom themes can be exported. Create a custom theme first."; onClicked: themeExportDialog.open() }
                             }
                             Label { text: "Display & Accessibility"; color: themeState.secondary; font.pixelSize: Theme.textSmall; font.bold: true; Layout.topMargin: 16 }
                             RowLayout {
@@ -96,7 +96,7 @@ SettingsPage {
                                     textFromValue: function(value) { return value + "%" }
                                     onValueModified: appState.setUiScale(value)
                                 }
-                                ThemeActionButton { text: "Reset"; enabled: appState.uiScale !== 100; onClicked: appState.setUiScale(100) }
+                                AppButton { text: "Reset"; enabled: appState.uiScale !== 100; onClicked: appState.setUiScale(100) }
                             }
                             SettingsCheckBox { objectName: "reducedMotionControl"; text: "Reduce Motion"; checked: appState.reducedMotion; onToggled: appState.setReducedMotion(checked) }
                             SettingsCheckBox { objectName: "artworkBackgroundControl"; text: "Artwork Backgrounds"; checked: appState.artworkBackground; onToggled: appState.setArtworkBackground(checked) }
@@ -156,7 +156,7 @@ SettingsPage {
                     RowLayout {
                         Layout.fillWidth: true
                         Label { Layout.fillWidth: true; text: themeState.message; textFormat: Text.PlainText; visible: text.length > 0; color: themeState.secondary; font.pixelSize: 11; wrapMode: Text.Wrap; maximumLineCount: 2 }
-                        ThemeActionButton { text: "View Config"; onClicked: themeState.openConfigFile() }
+                        AppButton { text: "View Config"; onClicked: themeState.openConfigFile() }
                     }
                 }
             }
@@ -227,9 +227,9 @@ SettingsPage {
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                ThemeActionButton { text: "Cancel"; onClicked: themeNameDialog.close() }
-                ThemeActionButton {
-                    id: themeNameSave; text: themeNameDialog.renameMode ? "Save" : "Create"; primary: true
+                AppButton { text: "Cancel"; onClicked: themeNameDialog.close() }
+                AppButton {
+                    id: themeNameSave; text: themeNameDialog.renameMode ? "Save" : "Create"; variant: "primary"
                     onClicked: {
                         var ok = themeNameDialog.renameMode
                             ? themeState.renameCustomTheme(themeState.activeThemeId, themeNameField.text)
@@ -251,8 +251,8 @@ SettingsPage {
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                ThemeActionButton { text: "Cancel"; onClicked: deleteThemeDialog.close() }
-                ThemeActionButton { text: "Delete"; primary: true; onClicked: { themeState.deleteCustomTheme(themeState.activeThemeId); deleteThemeDialog.close() } }
+                AppButton { text: "Cancel"; onClicked: deleteThemeDialog.close() }
+                AppButton { text: "Delete"; variant: "primary"; onClicked: { themeState.deleteCustomTheme(themeState.activeThemeId); deleteThemeDialog.close() } }
             }
         }
     }
@@ -269,9 +269,9 @@ SettingsPage {
             Label { Layout.fillWidth: true; text: themeState.message; visible: text.length > 0; color: themeState.error; wrapMode: Text.Wrap }
             RowLayout {
                 Layout.fillWidth: true; Item { Layout.fillWidth: true }
-                ThemeActionButton { text: "Cancel"; onClicked: importThemeDialog.close() }
-                ThemeActionButton {
-                    text: importThemeDialog.replaceCustom ? "Replace" : "Import"; primary: true
+                AppButton { text: "Cancel"; onClicked: importThemeDialog.close() }
+                AppButton {
+                    text: importThemeDialog.replaceCustom ? "Replace" : "Import"; variant: "primary"
                     onClicked: {
                         if (themeState.completeImport(importThemeName.text, importThemeDialog.replaceCustom)) {
                             importThemeDialog.close(); appearanceSettings.editingColors = false

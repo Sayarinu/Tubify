@@ -38,7 +38,7 @@ SettingsPage {
             color: themeState.secondary; font.pixelSize: Theme.textSmall; wrapMode: Text.Wrap
             Accessible.role: Accessible.StaticText
         }
-        ThemeActionButton {
+        AppButton {
             objectName: "retrySpeakerFill"
             visible: !!playerState.audioOptions.failed
             text: "Retry Speaker Fill"

@@ -22,8 +22,8 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                ThemeActionButton { text: "Cancel"; enabled: !actionsState.busy; onClicked: editor.close() }
-                ThemeActionButton { id: save; text: "Save"; primary: true; enabled: !!name.text.trim() && !actionsState.busy && (accountState.connected || appState.fixtureMode); onClicked: if (root.operation === "playlist_create") libraryState.create(name.text); else libraryState.rename(root.target.id, name.text) }
+                AppButton { text: "Cancel"; enabled: !actionsState.busy; onClicked: editor.close() }
+                AppButton { id: save; text: "Save"; variant: "primary"; enabled: !!name.text.trim() && !actionsState.busy && (accountState.connected || appState.fixtureMode); onClicked: if (root.operation === "playlist_create") libraryState.create(name.text); else libraryState.rename(root.target.id, name.text) }
             }
         }
         onOpened: { name.forceActiveFocus(); name.selectAll() }
@@ -39,8 +39,8 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                ThemeActionButton { text: "Cancel"; enabled: !actionsState.busy; onClicked: removal.close() }
-                ThemeActionButton { text: "Delete"; primary: true; enabled: !actionsState.busy && (accountState.connected || appState.fixtureMode); onClicked: libraryState.removePlaylist(root.target.id) }
+                AppButton { text: "Cancel"; enabled: !actionsState.busy; onClicked: removal.close() }
+                AppButton { text: "Delete"; variant: "primary"; enabled: !actionsState.busy && (accountState.connected || appState.fixtureMode); onClicked: libraryState.removePlaylist(root.target.id) }
             }
         }
     }
@@ -77,8 +77,8 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                ThemeActionButton { text: "Retry"; visible: !!libraryState.message; onClicked: libraryState.choosePlaylist(root.target) }
-                ThemeActionButton { text: "Cancel"; onClicked: chooser.close() }
+                AppButton { text: "Retry"; visible: !!libraryState.message; onClicked: libraryState.choosePlaylist(root.target) }
+                AppButton { text: "Cancel"; onClicked: chooser.close() }
             }
         }
     }

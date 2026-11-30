@@ -78,10 +78,10 @@ Item {
                     enabled: !localState.scanning && localState.folders.length > 0
                     onClicked: localState.rescan(-1)
                 }
-                FilterChip {
+                AppButton {
                     objectName: "localAddFolder"
-                    choice: false
                     anchors.verticalCenter: parent.verticalCenter
+                    iconName: "folderPlus"
                     text: "Add Folder"
                     onClicked: folderDialog.open()
                 }
@@ -161,10 +161,10 @@ Item {
             anchors.centerIn: parent; width: Math.min(520, parent.width - 80); spacing: Theme.spacingLarge
             Text { width: parent.width; text: "Play Your Own Music"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.textHeading; horizontalAlignment: Text.AlignHCenter }
             Text { width: parent.width; text: "Add a folder with music you already have. Tubify plays the files where they are and never changes them."; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.textTitle }
-            ThemeActionButton {
+            AppButton {
                 objectName: "localAddFirstFolder"
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "Add Music Folder"; primary: true
+                text: "Add Music Folder"; variant: "primary"
                 onClicked: folderDialog.open()
             }
         }
@@ -185,8 +185,8 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                ThemeActionButton { text: "Cancel"; onClicked: removal.reject() }
-                ThemeActionButton { text: "Remove Folder"; primary: true; onClicked: removal.accept() }
+                AppButton { text: "Cancel"; onClicked: removal.reject() }
+                AppButton { text: "Remove Folder"; variant: "primary"; onClicked: removal.accept() }
             }
         }
         onAccepted: localState.removeFolder(root.selectedFolder.id)

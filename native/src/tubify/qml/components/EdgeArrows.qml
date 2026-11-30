@@ -28,16 +28,16 @@ Item {
         delegate: Item {
             required property var modelData
             readonly property bool shown: root.overflowing && (modelData.side < 0 ? !root.target.atXBeginning : !root.target.atXEnd)
-            width: Math.min(32, root.height); height: root.height
+            width: arrow.width; height: root.height
             x: modelData.side < 0 ? 0 : root.width - width
             opacity: shown ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { enabled: !appState.reducedMotion; NumberAnimation { duration: Theme.motionFast } }
             IconButton {
+                id: arrow
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.width; height: width
-                outlined: true; iconName: modelData.icon; tip: modelData.tip
-                background: Rectangle { radius: width / 2; color: parent.hovered ? themeState.hover : themeState.surface; border.width: 1; border.color: themeState.border }
+                size: root.height < Theme.iconButtonMedium ? "sm" : "md"
+                raised: true; iconName: modelData.icon; tip: modelData.tip
                 onClicked: root.scrollBy(modelData.side * root.step)
             }
         }
