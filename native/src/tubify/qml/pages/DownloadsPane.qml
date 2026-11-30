@@ -5,7 +5,7 @@ import "../Theme.js" as Theme
 import "../components"
 import "../settings"
 
-// Laid out like Library: filter chips and a sort menu, playlists and albums as cards,
+// Laid out like Library: the shared toolbar, playlists and albums as cards,
 // and every downloaded song as a row.
 Item {
     id: root
@@ -44,9 +44,7 @@ Item {
     Component {
         id: controls
         Item {
-            id: toolbar
-            // Wide enough for the search beside the sort order; otherwise it takes a row of its own.
-            readonly property bool roomy: width >= 640
+            implicitHeight: toolbar.y + toolbar.height + Theme.space5
             // The page header is the one place on the page that counts failed downloads.
             PageHeader {
                 objectName: "downloadsHeader"
@@ -54,82 +52,64 @@ Item {
                 title: "Downloads"
                 Accessible.name: downloadsState.retryableCount > 0 ? title + ", " + downloadsState.retryableCount + " failed" : title
                 count: downloadsState.retryableCount
-            }
-            ListView {
-                id: filters
-                objectName: "downloadFilters"
-                y: 84; width: (toolbar.roomy ? filterField.x : sortOrder.x) - Theme.space4; height: 36
-                orientation: ListView.Horizontal; spacing: Theme.space3; clip: true
-                model: downloadsState.filters
-                delegate: FilterChip {
-                    required property string modelData
-                    text: modelData
-                    selected: downloadsState.filter === modelData
-                    onClicked: downloadsState.setFilter(modelData)
+                actions: IconButton {
+                    objectName: "refreshDownloads"
+                    iconName: "refresh"; tip: "Refresh Download Status"
+                    onClicked: downloadsState.refresh()
                 }
             }
-            EdgeArrows { target: filters }
-            ThemedComboBox {
-                id: sortOrder
-                objectName: "downloadSortOrder"
-                x: moreActions.x - Theme.space3 - width; y: 84; width: 200; height: 36
-                model: downloadsState.orders; currentIndex: downloadsState.orders.indexOf(downloadsState.order)
-                Accessible.name: "Downloads sort order"
-                onActivated: downloadsState.sort(currentText)
-            }
-            // Filters this page's downloads, beside the sort order; the search at the top still searches YouTube Music.
-            ThemedTextField {
-                id: filterField
-                objectName: "downloadFilterField"
-                x: toolbar.roomy ? sortOrder.x - Theme.space3 - width : 0
-                y: toolbar.roomy ? sortOrder.y + (sortOrder.height - height) / 2 : 132
-                width: toolbar.roomy ? Math.min(260, Math.max(160, parent.width * 0.28)) : parent.width
-                height: 40
-                placeholderText: "Search downloaded " + downloadsState.filter.toLowerCase()
-                text: downloadsState.query
-                Accessible.name: "Search Downloads"
-                onTextEdited: downloadsState.setQuery(text)
-                Keys.onEscapePressed: { text = ""; downloadsState.setQuery("") }
-            }
-            // Every page action lives in this menu, after the sort order.
-            // Where downloads are kept, and the space they use, are in Settings → Downloads.
-            IconButton {
-                id: moreActions
-                objectName: "downloadsMore"
-                x: parent.width - width
-                y: sortOrder.y + (sortOrder.height - height) / 2
-                iconName: "more"
-                tip: "More Download Options"
-                onClicked: moreMenu.popup(moreActions, moreActions.width - moreMenu.implicitWidth, moreActions.height, null)
-                ThemedMenu {
-                    id: moreMenu
-                    implicitWidth: 252
-                    ContextMenuItem {
-                        objectName: "retryFailedDownloads"
-                        text: "Retry Failed (" + downloadsState.retryableCount + ")"
-                        visible: downloadsState.retryableCount > 0; height: visible ? implicitHeight : 0
-                        Accessible.description: "Download every failed song and audio file again"
-                        onTriggered: downloadsState.retryFailed()
-                    }
-                    ContextMenuItem {
-                        objectName: "downloadAllPlaylists"
-                        text: "Download All Playlists"
-                        enabled: (accountState.connected || appState.fixtureMode) && appState.playlists.length > 0
-                        onTriggered: downloadsState.downloadAll(appState.playlists)
-                    }
-                    ContextMenuItem { objectName: "refreshDownloads"; text: "Refresh Download Status"; onTriggered: downloadsState.refresh() }
-                    ThemedMenuSeparator {}
-                    ContextMenuItem { text: "Open Audio Files Folder"; onTriggered: downloadsState.openFilesFolder() }
-                    ContextMenuItem {
-                        objectName: "deleteAllAudioFiles"
-                        text: "Delete Audio Files…"
-                        enabled: downloadsState.savedFileCount > 0
-                        Accessible.description: "Delete every audio file Tubify saved"
-                        onTriggered: downloadsState.requestAllFilesDeletion()
+            PageToolbar {
+                id: toolbar
+                y: 84; width: parent.width
+                filters: downloadsState.filters; filter: downloadsState.filter
+                filtersName: "downloadFilters"
+                onFilterChosen: filter => downloadsState.setFilter(filter)
+                searchName: "downloadFilterField"
+                searchPlaceholder: "Search downloaded " + downloadsState.filter.toLowerCase()
+                searchText: downloadsState.query
+                searchLabel: "Search Downloads"
+                onSearchEdited: text => downloadsState.setQuery(text)
+                orders: downloadsState.orders; order: downloadsState.order
+                sortName: "downloadSortOrder"
+                sortLabel: "Downloads sort order"
+                onSortChosen: order => downloadsState.sort(order)
+                // The rest of the page's actions live in this menu.
+                // Where downloads are kept, and the space they use, are in Settings → Downloads.
+                actions: IconButton {
+                    id: moreActions
+                    objectName: "downloadsMore"
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: "more"
+                    tip: "More Download Options"
+                    onClicked: moreMenu.popup(moreActions, moreActions.width - moreMenu.implicitWidth, moreActions.height, null)
+                    ThemedMenu {
+                        id: moreMenu
+                        implicitWidth: 252
+                        ContextMenuItem {
+                            objectName: "retryFailedDownloads"
+                            text: "Retry Failed (" + downloadsState.retryableCount + ")"
+                            visible: downloadsState.retryableCount > 0; height: visible ? implicitHeight : 0
+                            Accessible.description: "Download every failed song and audio file again"
+                            onTriggered: downloadsState.retryFailed()
+                        }
+                        ContextMenuItem {
+                            objectName: "downloadAllPlaylists"
+                            text: "Download All Playlists"
+                            enabled: (accountState.connected || appState.fixtureMode) && appState.playlists.length > 0
+                            onTriggered: downloadsState.downloadAll(appState.playlists)
+                        }
+                        ThemedMenuSeparator {}
+                        ContextMenuItem { text: "Open Audio Files Folder"; onTriggered: downloadsState.openFilesFolder() }
+                        ContextMenuItem {
+                            objectName: "deleteAllAudioFiles"
+                            text: "Delete Audio Files…"
+                            enabled: downloadsState.savedFileCount > 0
+                            Accessible.description: "Delete every audio file Tubify saved"
+                            onTriggered: downloadsState.requestAllFilesDeletion()
+                        }
                     }
                 }
             }
-            implicitHeight: (toolbar.roomy ? sortOrder.y + sortOrder.height : filterField.y + filterField.height) + 24
         }
     }
     GridView {
@@ -156,6 +136,7 @@ Item {
             onActivated: downloadsState.open(modelData.key)
             onPlayRequested: downloadsState.play(modelData.key, false)
         }
+        footer: LoadingSkeleton { width: grid.width; view: grid; mode: "grid"; minimumCardWidth: Theme.cardWidthFor(root.width); active: !downloadsState.initialized && !populated }
     }
     ListView {
         id: songList
@@ -173,10 +154,11 @@ Item {
             width: songList.width; media: modelData
             onActivated: downloadsState.playSongs(index)
         }
+        footer: LoadingSkeleton { width: songList.width; view: songList; active: !downloadsState.initialized && !populated }
     }
     Column {
         anchors.centerIn: parent; width: parent.width - 80; spacing: Theme.space4
-        visible: downloadsState.count === 0
+        visible: downloadsState.initialized && downloadsState.count === 0
         Text { width: parent.width; visible: !downloadsState.query; text: "Music Wherever You Go"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.page; horizontalAlignment: Text.AlignHCenter }
         Text { width: parent.width; text: downloadsState.query && downloadsState.collections.length ? "No downloaded " + downloadsState.filter.toLowerCase() + " match “" + downloadsState.query + "”." : downloadsState.collections.length ? "No downloaded " + downloadsState.filter.toLowerCase() + " yet." : "Download songs, albums and playlists from their menus.\nCompleted music stays available offline."; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title }
     }

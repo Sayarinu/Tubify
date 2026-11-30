@@ -5,9 +5,9 @@ import QtQuick.Layouts
 import "../Theme.js" as Theme
 import "../components"
 
-// Music already on this computer, laid out like Downloads: filter chips, a sort menu, a filter
-// field, albums, artists and folders as cards, and every song as a row. Files are played where
-// they are; nothing here changes or deletes them.
+// Music already on this computer, laid out like Downloads: the shared toolbar, albums, artists
+// and folders as cards, and every song as a row. Files are played where they are; nothing here
+// changes or deletes them.
 Item {
     id: root
     objectName: "localMusicPane"
@@ -17,6 +17,8 @@ Item {
     readonly property real rightGutter: margins.right
     readonly property bool songs: localState.filter === "Songs"
     readonly property bool empty: localState.initialized && localState.folders.length === 0
+    // Nothing listed yet: the first load, or the first scan of a newly added folder.
+    readonly property bool loading: !localState.initialized || localState.scanning && localState.songCount === 0
     property var selectedFolder: ({})
     property bool blockingShortcuts: removal.opened || folderDialog.visible
     Connections {
@@ -31,67 +33,53 @@ Item {
     Component {
         id: controls
         Item {
-            PageHeader { width: parent.width; height: 52; title: "Local Music" }
-            ListView {
-                id: filters
-                objectName: "localFilters"
-                y: 84; width: parent.width - 216; height: 36
-                orientation: ListView.Horizontal; spacing: Theme.space3; clip: true
-                model: localState.filters
-                delegate: FilterChip {
-                    required property string modelData
-                    text: modelData
-                    selected: localState.filter === modelData
-                    onClicked: localState.setFilter(modelData)
-                }
-            }
-            EdgeArrows { target: filters }
-            ThemedComboBox {
-                objectName: "localSortOrder"
-                x: parent.width - width; y: 84; width: 200; height: 36
-                model: localState.orders; currentIndex: localState.orders.indexOf(localState.order)
-                Accessible.name: "Local Music sort order"
-                onActivated: localState.sort(currentText)
-            }
-            ThemedTextField {
-                id: filterField
-                objectName: "localFilterField"
-                y: 132; width: Math.min(280, parent.width * 0.38); height: 40
-                placeholderText: "Filter " + localState.filter.toLowerCase()
-                text: localState.query
-                Accessible.name: "Filter Local Music"
-                onTextEdited: localState.setQuery(text)
-                Keys.onEscapePressed: { text = ""; localState.setQuery("") }
-            }
-            Text {
-                objectName: "localSummary"
-                anchors.left: filterField.right; anchors.leftMargin: Theme.space4
-                anchors.right: folderActions.left; anchors.rightMargin: Theme.space3
-                anchors.verticalCenter: filterField.verticalCenter
-                text: localState.scanning ? localState.scanLabel : localState.summary
-                textFormat: Text.PlainText; color: themeState.secondary; elide: Text.ElideRight; font.pixelSize: Theme.body
-            }
-            Row {
-                id: folderActions
-                anchors.right: parent.right; anchors.verticalCenter: filterField.verticalCenter; spacing: Theme.space2
-                IconButton {
+            implicitHeight: message.y + message.height + Theme.space5
+            PageHeader {
+                width: parent.width; height: 52
+                title: "Local Music"
+                // Refresh rescans every folder.
+                actions: IconButton {
                     objectName: "localRescan"
                     iconName: "refresh"; tip: localState.scanning ? "Scanning Local Music" : "Rescan Local Music"
                     enabled: !localState.scanning && localState.folders.length > 0
                     onClicked: localState.rescan(-1)
                 }
-                AppButton {
+            }
+            PageToolbar {
+                id: toolbar
+                y: 84; width: parent.width
+                filters: localState.filters; filter: localState.filter
+                filtersName: "localFilters"
+                onFilterChosen: filter => localState.setFilter(filter)
+                searchName: "localFilterField"
+                searchPlaceholder: "Filter " + localState.filter.toLowerCase()
+                searchText: localState.query
+                searchLabel: "Filter Local Music"
+                onSearchEdited: text => localState.setQuery(text)
+                orders: localState.orders; order: localState.order
+                sortName: "localSortOrder"
+                sortLabel: "Local Music sort order"
+                onSortChosen: order => localState.sort(order)
+                actions: AppButton {
                     objectName: "localAddFolder"
                     anchors.verticalCenter: parent.verticalCenter
+                    size: "lg"
                     iconName: "folderPlus"
                     text: "Add Folder"
                     onClicked: folderDialog.open()
                 }
             }
+            Text {
+                id: summary
+                objectName: "localSummary"
+                y: toolbar.y + toolbar.height + Theme.space3; width: parent.width
+                text: localState.scanning ? localState.scanLabel : localState.summary
+                textFormat: Text.PlainText; color: themeState.textSecondary; elide: Text.ElideRight; font.pixelSize: Theme.body
+            }
             // Scan progress; it fills in place, so rows below never move.
             Rectangle {
                 objectName: "localScanProgress"
-                y: 180; width: parent.width; height: 3; radius: height / 2
+                y: summary.y + summary.height + Theme.space2; width: parent.width; height: 3; radius: height / 2
                 color: themeState.border
                 opacity: localState.scanning ? 1 : 0
                 Behavior on opacity { enabled: !appState.reducedMotion; NumberAnimation { duration: Theme.motionFast } }
@@ -102,8 +90,9 @@ Item {
                 }
             }
             Text {
+                id: message
                 objectName: "localMessage"
-                y: 190; width: parent.width
+                y: summary.y + summary.height + Theme.space3; width: parent.width
                 visible: !!localState.message
                 text: localState.message
                 textFormat: Text.PlainText; color: themeState.secondary; elide: Text.ElideRight; font.pixelSize: Theme.small
@@ -122,7 +111,7 @@ Item {
         readonly property real cardWidth: Theme.span(width, columns, Theme.cardGap)
         cellWidth: width / columns; cellHeight: Theme.cardHeightFor(cardWidth) + Theme.cardRowGap
         model: localState.cardsModel; ScrollBar.vertical: ScrollBar {}
-        header: Loader { width: grid.width; height: 216; sourceComponent: controls; active: grid.visible }
+        header: Loader { width: grid.width; height: item ? item.implicitHeight : 0; sourceComponent: controls; active: grid.visible }
         delegate: MediaCard {
             required property var modelData
             required property int index
@@ -132,6 +121,7 @@ Item {
             onActivated: localState.open(modelData.key)
             onPlayRequested: localState.play(modelData.key, false)
         }
+        footer: LoadingSkeleton { width: grid.width; view: grid; mode: "grid"; minimumCardWidth: Theme.cardWidthFor(root.width); active: root.loading && !populated }
     }
     ListView {
         id: songList
@@ -142,19 +132,20 @@ Item {
         visible: root.songs && !root.empty; clip: true; bottomMargin: Theme.space6
         model: localState.songsModel
         ScrollBar.vertical: ScrollBar {}
-        header: Loader { width: songList.width; height: 216; sourceComponent: controls; active: songList.visible }
+        header: Loader { width: songList.width; height: item ? item.implicitHeight : 0; sourceComponent: controls; active: songList.visible }
         delegate: SongRow {
             required property var modelData
             required property int index
             width: songList.width; media: modelData
             onActivated: localState.playSongs(index)
         }
+        footer: LoadingSkeleton { width: songList.width; view: songList; active: root.loading && !populated }
     }
     Text {
-        anchors.horizontalCenter: parent.horizontalCenter; y: 260
+        anchors.horizontalCenter: parent.horizontalCenter; y: (root.songs ? songList : grid).headerItem ? (root.songs ? songList : grid).headerItem.height + Theme.space7 : 0
         width: parent.width - 80
-        visible: !root.empty && localState.initialized && localState.count === 0
-        text: localState.query ? "No " + localState.filter.toLowerCase() + " match “" + localState.query + "”." : localState.scanning ? "Looking for music…" : "No " + localState.filter.toLowerCase() + " in your music folders yet."
+        visible: !root.empty && !root.loading && localState.count === 0
+        text: localState.query ? "No " + localState.filter.toLowerCase() + " match “" + localState.query + "”." : "No " + localState.filter.toLowerCase() + " in your music folders yet."
         textFormat: Text.PlainText; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title
     }
     // First run: no folders chosen yet.

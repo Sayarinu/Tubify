@@ -18,44 +18,37 @@ Item {
     Component {
         id: controls
         Item {
-            PageHeader { objectName: root.history ? "historyHeader" : "libraryHeader"; width: parent.width; height: root.history ? 72 : 52; title: root.history ? "History" : "Library"; refreshing: catalogState.refreshing }
-            ListView {
-                // Route views may be replaced immediately; avoid unfinished offscreen delegates.
-                cacheBuffer: 0
-                id: filters
-                y: 84; width: parent.width - (sortOrder.visible ? 216 : 0); height: 36
-                visible: !root.history; orientation: ListView.Horizontal; spacing: Theme.space3; clip: true
-                model: libraryState.sections
-                delegate: FilterChip {
-                    required property string modelData
-                    text: modelData
-                    selected: libraryState.selectedSection === modelData
-                    onClicked: libraryState.choose(modelData)
+            implicitHeight: root.history ? 96 : toolbar.y + toolbar.height + Theme.space5
+            PageHeader {
+                objectName: root.history ? "historyHeader" : "libraryHeader"
+                width: parent.width; height: root.history ? 72 : 52
+                title: root.history ? "History" : "Library"
+                refreshing: catalogState.refreshing
+                actions: IconButton {
+                    objectName: "libraryRefresh"
+                    iconName: "refresh"; tip: root.history ? "Refresh History" : "Refresh Library"
+                    enabled: !catalogState.busy
+                    onClicked: catalogState.refresh()
                 }
             }
-            EdgeArrows { target: filters; visible: filters.visible }
-            ThemedComboBox {
-                id: sortOrder
-                x: parent.width - width; y: 84; width: 200; height: 36
+            PageToolbar {
+                id: toolbar
+                y: 84; width: parent.width
                 visible: !root.history
-                model: libraryState.orders; currentIndex: libraryState.orders.indexOf(libraryState.selectedOrder)
-                Accessible.name: "Library sort order"
-                onActivated: libraryState.sort(currentText)
-            }
-            // Filters the section on this page; the search at the top still searches YouTube Music.
-            ThemedTextField {
-                objectName: "libraryFilterField"
-                y: 132; width: Math.min(280, Math.max(160, parent.width * 0.38)); height: 40
-                visible: !root.history
-                placeholderText: "Search your " + libraryState.selectedSection.toLowerCase()
-                text: catalogState.query
-                Accessible.name: "Search Library"
-                onTextEdited: catalogState.setQuery(text)
-                Keys.onEscapePressed: { text = ""; catalogState.setQuery("") }
+                filters: libraryState.sections; filter: libraryState.selectedSection
+                onFilterChosen: filter => libraryState.choose(filter)
+                searchName: "libraryFilterField"
+                searchPlaceholder: "Search your " + libraryState.selectedSection.toLowerCase()
+                searchText: catalogState.query
+                searchLabel: "Search Library"
+                onSearchEdited: text => catalogState.setQuery(text)
+                orders: libraryState.orders; order: libraryState.selectedOrder
+                sortLabel: "Library sort order"
+                onSortChosen: order => libraryState.sort(order)
             }
         }
     }
-    readonly property real headerHeight: history ? 96 : 196
+    readonly property real headerHeight: (rows ? songs : grid).headerItem ? (rows ? songs : grid).headerItem.height : 0
     property list<QtObject> pagers: [
         AutoPager { view: grid; active: root.current; cursor: root.result.cursor },
         AutoPager { view: songs; active: root.current; cursor: root.result.cursor }
@@ -73,7 +66,7 @@ Item {
         readonly property real cardWidth: Theme.span(width, columns, Theme.cardGap)
         cellWidth: width / columns; cellHeight: Theme.cardHeightFor(cardWidth) + Theme.cardRowGap
         model: root.current ? catalogState.itemsModel : null; ScrollBar.vertical: ScrollBar {}
-        header: Loader { width: grid.width; height: root.headerHeight; sourceComponent: controls }
+        header: Loader { width: grid.width; height: item ? item.implicitHeight : 0; sourceComponent: controls }
         delegate: MediaCard {
             required property var modelData
             required property int index
@@ -100,7 +93,7 @@ Item {
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
         visible: root.rows; clip: true; bottomMargin: Theme.space6; model: root.current ? catalogState.itemsModel : null
         ScrollBar.vertical: ScrollBar {}
-        header: Loader { width: songs.width; height: root.headerHeight; sourceComponent: controls }
+        header: Loader { width: songs.width; height: item ? item.implicitHeight : 0; sourceComponent: controls }
         delegate: SongRow {
             required property var modelData
             width: songs.width; media: modelData
