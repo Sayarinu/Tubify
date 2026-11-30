@@ -25,19 +25,29 @@ Item {
     property real panelRevealed: 0
     height: collapsed ? 0 : fullHeight
     visible: !collapsed
-    Rectangle { objectName: "mainHeaderDivider"; anchors.left: parent.left; anchors.right: parent.right; anchors.rightMargin: -header.dividerExtension; anchors.bottom: parent.bottom; height: 1; color: themeState.border }
-    IconButton { id: navigationToggle; objectName: "navigationToggle"; visible: header.compactNavigation; x: 8; y: 12; iconName: "menu"; tip: "Open Navigation"; Keys.onShortcutOverride: function(event) { if (event.key === Qt.Key_Space || event.key === Qt.Key_Return) event.accepted = true }; Keys.onReturnPressed: header.navigationRequested(); onClicked: header.navigationRequested() }
-    IconButton { id: backButton; objectName: "backButton"; x: header.compactNavigation ? 52 : header.width < 480 ? 8 : 40; y: 12; iconName: "back"; tip: "Back"; outlined: true; enabled: browseState.canGoBack; onClicked: { appState.setExpanded(false); browseState.back() } }
+    // The controls line up with the page's content column: its gutters, and its centre past the maximum width.
+    // While the side panel slides in, its gap takes over from the right gutter, as it does on the page.
+    readonly property var closedMargins: Theme.pageMargins(width, false)
+    readonly property var openMargins: Theme.pageMargins(width, true)
+    readonly property real leftInset: closedMargins.left + (openMargins.left - closedMargins.left) * panelRevealed
+    readonly property real rightInset: closedMargins.right + (openMargins.right - closedMargins.right) * panelRevealed
+    readonly property real contentCentre: leftInset + (width - leftInset - rightInset) / 2
+    Rectangle { objectName: "mainHeaderDivider"; anchors.left: parent.left; anchors.right: parent.right; anchors.rightMargin: -header.dividerExtension; anchors.bottom: parent.bottom; height: 1; color: themeState.borderSubtle }
+    IconButton { id: navigationToggle; objectName: "navigationToggle"; visible: header.compactNavigation; x: header.leftInset; anchors.verticalCenter: parent.verticalCenter; iconName: "menu"; tip: "Open Navigation"; Keys.onShortcutOverride: function(event) { if (event.key === Qt.Key_Space || event.key === Qt.Key_Return) event.accepted = true }; Keys.onReturnPressed: header.navigationRequested(); onClicked: header.navigationRequested() }
+    IconButton { id: backButton; objectName: "backButton"; x: navigationToggle.visible ? navigationToggle.x + navigationToggle.width + Theme.space2 : header.leftInset; anchors.verticalCenter: parent.verticalCenter; iconName: "back"; tip: "Back"; enabled: browseState.canGoBack; onClicked: { appState.setExpanded(false); browseState.back() } }
     // Returns to the page Back left; there is nothing to return to after opening a new page.
     // A narrow header keeps its room for search; Alt+Right still goes forward.
-    IconButton { id: forwardButton; objectName: "forwardButton"; visible: header.width >= 560; x: backButton.x + backButton.width + Theme.space2; y: 12; iconName: "forward"; tip: "Forward"; outlined: true; enabled: browseState.canGoForward; onClicked: { appState.setExpanded(false); browseState.forward() } }
+    IconButton { id: forwardButton; objectName: "forwardButton"; visible: header.width >= 560; x: backButton.x + backButton.width + Theme.space2; anchors.verticalCenter: parent.verticalCenter; iconName: "forward"; tip: "Forward"; enabled: browseState.canGoForward; onClicked: { appState.setExpanded(false); browseState.forward() } }
     ThemedTextField {
         id: search
         objectName: "searchField"
-        x: (forwardButton.visible ? forwardButton.x + forwardButton.width : backButton.x + backButton.width) + (header.width < 480 ? 4 : 8)
-        y: 11
-        width: Math.max(80, Math.min(480, (updateButton.visible ? updateButton.x : historyButton.visible ? historyButton.x : settingsButton.x) - x - 12))
-        height: 42
+        // Centred on the content column when the buttons on either side leave room, otherwise between them.
+        readonly property real start: (forwardButton.visible ? forwardButton.x + forwardButton.width : backButton.x + backButton.width) + Theme.space3
+        readonly property real end: (updateButton.visible ? updateButton.x : historyButton.visible ? historyButton.x : settingsButton.x) - Theme.space3
+        width: Math.max(80, Math.min(480, end - start))
+        x: Math.max(start, Math.min(end - width, header.contentCentre - width / 2))
+        anchors.verticalCenter: parent.verticalCenter
+        height: Theme.buttonLarge
         leftPadding: header.width < 400 ? Theme.space2 + Theme.iconMedium + Theme.space1 : Theme.space4 + Theme.iconMedium + Theme.space4
         rightPadding: text.length > 0 ? Theme.space7 : Theme.space4
         radius: Theme.radiusControl
@@ -81,8 +91,8 @@ Item {
         id: profileButton
         objectName: "profileButton"
         anchors.right: parent.right
-        anchors.rightMargin: (1 - header.panelRevealed) * (header.width < 480 ? Theme.space2 : Theme.space6)
-        y: 12
+        anchors.rightMargin: header.rightInset
+        anchors.verticalCenter: parent.verticalCenter
         iconName: "profile"
         tip: accountState.profile.name || "Account"
         onClicked: {
@@ -97,15 +107,15 @@ Item {
             }
         }
     }
-    IconButton { id: settingsButton; objectName: "settingsButton"; anchors.right: profileButton.left; anchors.rightMargin: Theme.space3; y: 12; iconName: "settings"; tip: "Settings"; onClicked: header.settingsRequested() }
-    IconButton { id: historyButton; objectName: "historyButton"; visible: header.width >= 640; anchors.right: settingsButton.left; anchors.rightMargin: Theme.space3; y: 12; iconName: "history"; tip: "Listening History"; onClicked: libraryState.history() }
+    IconButton { id: settingsButton; objectName: "settingsButton"; anchors.right: profileButton.left; anchors.rightMargin: Theme.space2; anchors.verticalCenter: parent.verticalCenter; iconName: "settings"; tip: "Settings"; onClicked: header.settingsRequested() }
+    IconButton { id: historyButton; objectName: "historyButton"; visible: header.width >= 640; anchors.right: settingsButton.left; anchors.rightMargin: Theme.space2; anchors.verticalCenter: parent.verticalCenter; iconName: "history"; tip: "Listening History"; onClicked: libraryState.history() }
     IconButton {
         id: updateButton
         objectName: "updateButton"
         // Shown only while a newer stable release is waiting or downloading.
         visible: maintenanceState.updateAvailable || maintenanceState.downloading
-        anchors.right: historyButton.visible ? historyButton.left : settingsButton.left; anchors.rightMargin: Theme.space3
-        y: 12
+        anchors.right: historyButton.visible ? historyButton.left : settingsButton.left; anchors.rightMargin: Theme.space2
+        anchors.verticalCenter: parent.verticalCenter
         iconName: "update"; iconColor: themeState.accent
         tip: maintenanceState.downloading ? "Downloading update " + maintenanceState.progress + "%" : maintenanceState.latestName + " is available"
         Accessible.name: "Update available"

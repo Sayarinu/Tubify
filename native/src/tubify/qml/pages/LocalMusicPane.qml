@@ -31,7 +31,7 @@ Item {
     Component {
         id: controls
         Item {
-            LibraryTabs { width: parent.width; current: "Local Music" }
+            PageHeader { width: parent.width; height: 52; title: "Local Music" }
             ListView {
                 id: filters
                 objectName: "localFilters"
@@ -161,7 +161,7 @@ Item {
     Item {
         anchors.fill: parent
         visible: root.empty
-        LibraryTabs { x: root.gutter; width: parent.width - root.gutter - root.rightGutter; current: "Local Music" }
+        PageHeader { x: root.gutter; width: parent.width - root.gutter - root.rightGutter; height: 52; title: "Local Music" }
         Column {
             objectName: "localEmptyState"
             anchors.centerIn: parent; width: Math.min(520, parent.width - 80); spacing: Theme.space4

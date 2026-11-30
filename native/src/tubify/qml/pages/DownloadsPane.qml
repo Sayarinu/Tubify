@@ -47,7 +47,14 @@ Item {
             id: toolbar
             // Wide enough for the search beside the sort order; otherwise it takes a row of its own.
             readonly property bool roomy: width >= 640
-            LibraryTabs { width: parent.width; current: "Downloads" }
+            // The page header is the one place on the page that counts failed downloads.
+            PageHeader {
+                objectName: "downloadsHeader"
+                width: parent.width; height: 52
+                title: "Downloads"
+                Accessible.name: downloadsState.retryableCount > 0 ? title + ", " + downloadsState.retryableCount + " failed" : title
+                count: downloadsState.retryableCount
+            }
             ListView {
                 id: filters
                 objectName: "downloadFilters"
@@ -84,7 +91,7 @@ Item {
                 onTextEdited: downloadsState.setQuery(text)
                 Keys.onEscapePressed: { text = ""; downloadsState.setQuery("") }
             }
-            // Every page action lives in this menu, after the sort order; its badge counts the downloads that failed.
+            // Every page action lives in this menu, after the sort order.
             // Where downloads are kept, and the space they use, are in Settings → Downloads.
             IconButton {
                 id: moreActions
@@ -92,10 +99,8 @@ Item {
                 x: parent.width - width
                 y: sortOrder.y + (sortOrder.height - height) / 2
                 iconName: "more"
-                tip: downloadsState.retryableCount > 0 ? "More Download Options · " + downloadsState.retryableCount + " failed" : "More Download Options"
+                tip: "More Download Options"
                 onClicked: moreMenu.popup(moreActions, moreActions.width - moreMenu.implicitWidth, moreActions.height, null)
-                // Inside the button's right edge: the page clips there, right beside an open panel.
-                CountBadge { objectName: "downloadsMoreBadge"; x: parent.width - width; y: -2; count: downloadsState.retryableCount }
                 ThemedMenu {
                     id: moreMenu
                     implicitWidth: 252

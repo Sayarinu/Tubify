@@ -324,6 +324,14 @@ class ThemeState(QObject):
         # Text on it stays as readable as the 4.5:1 minimum, or as the surface, whichever is lower.
         return raised if self._contrast(raised, ink) >= min(4.5, self._contrast(self.surface, ink)) else self.surface
 
+    @Property(str, notify=paletteChanged)
+    def surfaceSunken(self):
+        # A step dimmer than the app background, for the sidebar: darker on dark themes, a faint grey on light ones.
+        light = self._is_light(self._colors)
+        ink = self._ink()
+        sunken = self._blend(self.background, ink if light else "#000000", 0.04 if light else 0.35)
+        return sunken if self._contrast(sunken, ink) >= min(4.5, self._contrast(self.background, ink)) else self.background
+
     @Property(str, notify=artTintChanged)
     def artTint(self):
         """The playing artwork's dominant colour, moved toward the surface until text on it reaches 4.5:1."""

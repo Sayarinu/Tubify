@@ -18,10 +18,7 @@ Item {
     Component {
         id: controls
         Item {
-            LibraryTabs { id: tabs; width: parent.width; current: "Library"; visible: !root.history }
-            // The tabs head the Library sections, so a background refresh runs along their bottom edge.
-            RefreshBar { objectName: "libraryRefreshBar"; y: tabs.height; width: parent.width; height: 2; running: !root.history && catalogState.refreshing }
-            PageHeader { objectName: "historyHeader"; visible: root.history; width: parent.width; height: 72; title: "History"; refreshing: catalogState.refreshing }
+            PageHeader { objectName: root.history ? "historyHeader" : "libraryHeader"; width: parent.width; height: root.history ? 72 : 52; title: root.history ? "History" : "Library"; refreshing: catalogState.refreshing }
             ListView {
                 // Route views may be replaced immediately; avoid unfinished offscreen delegates.
                 cacheBuffer: 0
