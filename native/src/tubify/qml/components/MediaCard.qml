@@ -46,6 +46,8 @@ FocusScope {
     implicitWidth: Theme.cardWidths.wide
     implicitHeight: Theme.cardHeightFor(width)
     HoverHandler { id: cardHover }
+    // Prepare what Play starts once the pointer or keyboard focus rests here.
+    Timer { interval: 200; running: root.engaged && root.playable && !root.currentSong && !root.currentAlbum; onTriggered: browseState.warm(root.media) }
     // The whole card, artwork included, opens an album, playlist or artist like its title does; only the play button plays it.
     MouseArea {
         anchors.fill: parent

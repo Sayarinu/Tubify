@@ -752,7 +752,7 @@ def test_prefetch_for_the_clicked_song_starts_it_before_the_click_resolve(tmp_pa
     player.close()
 
 
-def test_rapid_clicks_let_a_recent_resolve_finish_but_restart_a_stuck_one(tmp_path, monkeypatch):
+def test_rapid_clicks_let_even_a_slow_resolve_finish_instead_of_restarting_its_worker(tmp_path, monkeypatch):
     app = QCoreApplication.instance() or QCoreApplication([])
     from tubify.playback import playback
 
@@ -767,7 +767,7 @@ def test_rapid_clicks_let_a_recent_resolve_finish_but_restart_a_stuck_one(tmp_pa
     assert queued == [1] and not worker.cancelled
     now[0] += 10
     player.play(QUEUE[2])
-    assert worker.cancelled == [2]
+    assert queued == [1, 2] and not worker.cancelled
     worker.succeeded.emit(1, remote(QUEUE[0]["videoId"]))  # A superseded answer is cached, not played.
     assert not player.playing and QUEUE[0]["videoId"] in player._prepared
     player.close()
@@ -900,6 +900,36 @@ def test_new_click_does_not_wait_behind_an_earlier_click_still_resolving(tmp_pat
     assert worker.requests[-1][1]["videoId"] == QUEUE[4]["videoId"]
     worker.succeeded.emit(3, remote(QUEUE[4]["videoId"]))
     assert player.audio.loads[-1][0]["videoId"] == QUEUE[4]["videoId"]
+    player.close()
+
+
+class TimedLaneWorker(LaneWorker):
+    def __init__(self):
+        super().__init__()
+        self.busy = 0.
+
+    def busySeconds(self):
+        return self.busy if self.pending else 0.
+
+
+def test_a_slow_click_keeps_its_warm_worker_and_the_next_click_queues_where_it_is_answered_sooner(tmp_path, monkeypatch):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker, prefetch = TimedLaneWorker(), TimedLaneWorker()
+    player = Playback(tmp_path, worker, audio_factory=FakeAudio, prefetch_worker=prefetch)
+    now = [1000.]
+    monkeypatch.setattr(playback_module.time, "monotonic", lambda: now[0])
+    player.play(QUEUE[0])
+    prefetch.request("resolve", {"videoId": QUEUE[5]["videoId"]})
+    # The first click has been resolving far longer than usual; the prefetch only just began.
+    now[0] += 30
+    worker.busy, prefetch.busy = 30., 1.
+    player.play(QUEUE[1])
+    assert not worker.cancelled and not prefetch.cancelled
+    assert prefetch.requests[-1][1]["videoId"] == QUEUE[1]["videoId"] and len(worker.requests) == 1
+    # Both still normal: the one running longer answers first.
+    worker.busy, prefetch.busy = 3., 1.
+    player.play(QUEUE[2])
+    assert worker.requests[-1][1]["videoId"] == QUEUE[2]["videoId"] and not worker.cancelled
     player.close()
 
 

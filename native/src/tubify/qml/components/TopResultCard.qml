@@ -17,6 +17,8 @@ FocusScope {
     Keys.onReturnPressed: browseState.open(root.media)
     Keys.onPressed: event => { if (event.key === Qt.Key_Menu || event.key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier) { appState.showMenu(root.media, {}); event.accepted = true } }
     HoverHandler { id: hover }
+    // Prepare what Play starts once the pointer or keyboard focus rests here.
+    Timer { interval: 200; running: (hover.hovered || root.activeFocus) && root.playable && !!(root.media.videoId || root.media.id); onTriggered: browseState.warm(root.media) }
     Rectangle {
         anchors.fill: parent; radius: Theme.radiusSurface
         color: hover.hovered ? themeState.hover : themeState.surface

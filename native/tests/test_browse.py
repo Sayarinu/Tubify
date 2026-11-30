@@ -372,22 +372,24 @@ class Downloads(QObject):
         pass
 
 
-def test_rest_of_playlist_loads_once_on_its_own_lane_and_new_click_stops_it(tmp_path):
+def test_collection_plays_from_its_own_lane_and_new_click_stops_the_rest(tmp_path):
     app, browse, worker, account, view, played, queued, resets = setup(tmp_path)
     pages = PagesWorker()
     browse = Browse(browse.shell, account, view, browse.player, tmp_path / "metadata.sqlite3", pages=pages)
+    before = len(worker.requests)
     browse.play({"kind": "playlist", "id": "PLlong"})
-    first = len(worker.requests)
-    assert worker.requests[-1][1]["offset"] == 0
-    worker.succeeded.emit(first, {"items": [{"kind": "song", "title": "First"}], "cursor": 40})
+    # The first page skips the shared account worker, where page loads queue.
+    assert len(worker.requests) == before and pages.requests[0][1]["offset"] == 0
+    pages.succeeded.emit(1, {"items": [{"kind": "song", "title": "First"}], "cursor": 40})
+    assert played[-1][0]["title"] == "First"
     # One request for everything after the first page, not one per 40 tracks.
-    assert pages.requests == [("catalog", {**pages.requests[0][1], "offset": 40, "page_size": 100000})]
+    assert pages.requests[1] == ("catalog", {**pages.requests[1][1], "offset": 40, "page_size": 100000})
     # A provider-worker answer that reuses the same number is not the rest of the playlist.
-    worker.succeeded.emit(1, {"items": [{"kind": "song", "title": "Wrong lane"}]})
+    worker.succeeded.emit(2, {"items": [{"kind": "song", "title": "Wrong lane"}]})
     assert not queued
     browse.play({"kind": "playlist", "id": "PLother"})
     assert pages.resets == 1
-    pages.succeeded.emit(1, {"items": [{"kind": "song", "title": "Old tail"}], "cursor": None})
+    pages.succeeded.emit(2, {"items": [{"kind": "song", "title": "Old tail"}], "cursor": None})
     assert not queued
 
 
@@ -396,9 +398,94 @@ def test_rest_of_playlist_appends_after_the_first_page(tmp_path):
     pages = PagesWorker()
     browse = Browse(browse.shell, account, view, browse.player, tmp_path / "metadata.sqlite3", pages=pages)
     browse.play({"kind": "playlist", "id": "PLlong"})
-    worker.succeeded.emit(len(worker.requests), {"items": [{"kind": "song", "title": "First"}], "cursor": 40})
-    pages.succeeded.emit(1, {"items": [{"kind": "song", "title": "Rest"}, {"kind": "video", "title": "Skip"}], "cursor": None})
+    pages.succeeded.emit(1, {"items": [{"kind": "song", "title": "First"}], "cursor": 40})
+    pages.succeeded.emit(2, {"items": [{"kind": "song", "title": "Rest"}, {"kind": "video", "title": "Skip"}], "cursor": None})
     assert [track["title"] for track in queued[0]] == ["Rest"] and pages.resets == 0
+
+
+class ReadyWorker(Worker):
+    def __init__(self, ready):
+        super().__init__()
+        self.free = ready
+
+    def ready(self):
+        return self.free
+
+
+def test_collection_uses_a_free_warm_account_worker_while_the_pages_lane_is_cold(tmp_path):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    shell, worker, pages = ShellController(tmp_path / "settings.ini"), ReadyWorker(True), ReadyWorker(False)
+    account = Account(worker)
+    played = []
+    player = SimpleNamespace(play=played.append, playTracks=lambda values, index=0, source_label="": played.append(values), resetSession=lambda: None, manualQueueCleared=account.sessionChanged)
+    browse = Browse(shell, account, CatalogView(worker, tmp_path / "metadata.sqlite3", account), player, tmp_path / "metadata.sqlite3", pages=pages)
+    browse.play({"kind": "album", "id": "MPREalbum"})
+    assert not pages.requests and worker.requests[-1][1]["params"] == {"id": "MPREalbum", "allTracks": True}
+    pages.succeeded.emit(len(worker.requests), {"items": [{"kind": "song", "title": "Wrong lane"}]})
+    assert not played
+    worker.succeeded.emit(len(worker.requests), {"items": [{"kind": "song", "title": "First"}]})
+    assert played[-1][0]["title"] == "First"
+
+
+def warm_setup(tmp_path, downloads=None):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    shell, worker, pages = ShellController(tmp_path / "settings.ini"), Worker(), PagesWorker()
+    account = Account(worker)
+    played, warmed = [], []
+    player = SimpleNamespace(play=played.append, playTracks=lambda values, index=0, source_label="": played.append(values),
+                             resetSession=lambda: None, warm=warmed.append, manualQueueCleared=account.sessionChanged)
+    browse = Browse(shell, account, CatalogView(worker, tmp_path / "metadata.sqlite3", account), player, tmp_path / "metadata.sqlite3",
+                    downloads=downloads, pages=pages)
+    return browse, worker, pages, played, warmed
+
+
+def test_hovered_album_prepares_its_first_song_and_play_uses_that_page(tmp_path):
+    browse, worker, pages, played, warmed = warm_setup(tmp_path)
+    before = len(worker.requests)
+    album = {"kind": "album", "id": "MPREalbum", "title": "Album"}
+    browse.warm(album)
+    browse.warm(album)  # Already fetching.
+    assert len(pages.requests) == 1 and len(worker.requests) == before
+    assert pages.requests[0][1]["params"] == {"id": "MPREalbum", "allTracks": True}
+    first = {"kind": "song", "videoId": "firstsong01", "title": "First"}
+    pages.succeeded.emit(1, {"items": [{"kind": "video", "title": "Clip"}, first], "cursor": None})
+    assert warmed == [first]
+    browse.play(album)
+    # Play starts from the fetched page at once, without another request.
+    assert played[-1] == [first] and len(pages.requests) == 1
+    # The page is used once; playing again later asks for a fresh one.
+    browse.play(album)
+    assert len(pages.requests) == 2
+
+
+def test_play_adopts_a_hover_fetch_still_under_way(tmp_path):
+    browse, worker, pages, played, warmed = warm_setup(tmp_path)
+    browse.warm({"kind": "playlist", "id": "PLhovered"})
+    browse.play({"kind": "playlist", "id": "PLhovered"})
+    assert len(pages.requests) == 1
+    pages.succeeded.emit(1, {"items": [{"kind": "song", "videoId": "firstsong01"}], "cursor": None})
+    assert played[-1][0]["videoId"] == "firstsong01"
+
+
+def test_hover_fetches_are_rate_limited_and_skip_downloads_local_and_songs(tmp_path, monkeypatch):
+    from tubify.catalog import browse as browse_module
+
+    browse, worker, pages, played, warmed = warm_setup(tmp_path, downloads=Downloads({"album:MPREsaved"}))
+    song = {"kind": "song", "videoId": "songsong001"}
+    browse.warm(song)
+    assert warmed == [song] and not pages.requests
+    browse.warm({"kind": "album", "id": "MPREsaved"})
+    browse.warm({"kind": "album", "id": "MPRElocal", "local": True})
+    browse.warm({"kind": "artist", "id": "UCartist"})
+    assert not pages.requests
+    now = [100.]
+    monkeypatch.setattr(browse_module.time, "monotonic", lambda: now[0])
+    for index in range(4):
+        browse.warm({"kind": "playlist", "id": "PL" + str(index)})
+    assert [payload["params"]["id"] for _, payload in pages.requests] == ["PL0", "PL1"]
+    now[0] += browse_module.WARM_PAGE_WINDOW + 1
+    browse.warm({"kind": "playlist", "id": "PL3"})
+    assert pages.requests[-1][1]["params"]["id"] == "PL3"
 
 
 def test_play_skips_the_downloads_lookup_for_collections_never_downloaded(tmp_path):
@@ -488,3 +575,25 @@ def test_forward_reloads_a_page_left_before_it_loaded_and_sidebar_navigation_cle
     browse.back()
     browse.navigate("Downloads")
     assert not browse.canGoBack and not browse.canGoForward
+
+
+def test_hovering_an_album_card_lets_its_play_button_start_without_any_request(tmp_path):
+    from tubify.playback.playback import Playback
+    from test_playback import FakeAudio, LaneWorker, remote
+
+    app = QCoreApplication.instance() or QCoreApplication([])
+    shell, worker, pages, click, prefetch = ShellController(tmp_path / "settings.ini"), Worker(), PagesWorker(), LaneWorker(), LaneWorker()
+    account = Account(worker)
+    player = Playback(tmp_path, click, audio_factory=FakeAudio, prefetch_worker=prefetch)
+    browse = Browse(shell, account, CatalogView(worker, tmp_path / "metadata.sqlite3", account), player, tmp_path / "metadata.sqlite3", pages=pages)
+    album = {"kind": "album", "id": "MPREalbum", "title": "Album"}
+    browse.warm(album)
+    pages.succeeded.emit(1, {"items": [{"kind": "song", "videoId": "firstsong01", "title": "First"}], "cursor": None})
+    assert prefetch.requests[-1][1]["videoId"] == "firstsong01"
+    prefetch.succeeded.emit(1, remote("firstsong01"))
+    sent = (len(pages.requests), len(click.requests), len(prefetch.requests))
+    browse.play(album)
+    app.processEvents()
+    assert player.playing and player.audio.loads[-1][0]["videoId"] == "firstsong01"
+    assert (len(pages.requests), len(click.requests), len(prefetch.requests)) == sent
+    player.close()

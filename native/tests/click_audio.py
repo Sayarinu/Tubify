@@ -1,4 +1,4 @@
-"""Click-to-audio timings for the three ways a song starts: Next, a hovered song and a cold click.
+"""Click-to-audio timings for the ways a song starts: Next, a hovered song, a hovered album card and a cold click.
 
 Each sample runs from the call a click makes (Playback.next or Playback.playTracks) until
 libmpv starts playing the new song: its playback-restart event after the song's loadfile,
@@ -75,6 +75,10 @@ class FixtureResolver(QObject):
 
     cancelQueued = cancel
 
+    @property
+    def requests(self):
+        return self._counter
+
     def ready(self):
         return not self._pending
 
@@ -140,6 +144,32 @@ def use_fixture_resolvers(player, url, delay_ms=0, audio_output="null"):
     player.audio_factory = lambda **options: Audio(output=audio_output, **options)
 
 
+class FixturePages(FixtureResolver):
+    """Stands in for the pages worker: answers a collection's first page from the given albums."""
+
+    def __init__(self, albums, delay_ms=0, parent=None):
+        super().__init__("", delay_ms, parent)
+        self.albums = albums
+
+    def _answer(self, identifier, payload):
+        if identifier not in self._pending:
+            return
+        self._pending.discard(identifier)
+        album = self.albums[payload["params"]["id"]]
+        self.succeeded.emit(identifier, {"title": album["title"], "items": album["items"], "cursor": None})
+
+
+def use_fixture_pages(browse, tracks, delay_ms=0):
+    """Give a --fixture Browse a pages lane serving one single-song album per track; returns the albums."""
+    albums = {"MPREclk" + str(index).zfill(6): {"kind": "album", "id": "MPREclk" + str(index).zfill(6), "title": "Card fixture " + str(index), "items": [track]}
+              for index, track in enumerate(tracks)}
+    pages = FixturePages(albums, delay_ms, browse)
+    browse.fixture, browse.pages, browse._play_lane = None, pages, pages
+    pages.succeeded.connect(browse._page_result)
+    pages.failed.connect(browse._page_failed)
+    return [{key: value for key, value in album.items() if key != "items"} for album in albums.values()]
+
+
 def fixture_tracks(count):
     return [{"kind": "song", "videoId": "clk" + str(index).zfill(8), "title": "Click fixture " + str(index), "artist": "Fixture", "duration": 30} for index in range(count)]
 
@@ -147,8 +177,8 @@ def fixture_tracks(count):
 class ClickAudio:
     """Drives one player through cold, Next and hovered samples; blocks while pumping Qt events."""
 
-    def __init__(self, player):
-        self.player = player
+    def __init__(self, player, browse=None):
+        self.player, self.browse = player, browse
         self._target, self._loaded_at, self._started, self._progress = None, None, None, None
         player.prepareAudio()
         audio = player.audio
@@ -201,11 +231,18 @@ class ClickAudio:
         self._wait(lambda: self.player.position >= LISTEN_SECONDS, LISTEN_SECONDS + 10)
         return values
 
-    def run(self, tracks, samples):
-        """Needs 3 * samples + 1 distinct tracks; returns timings and how many samples failed."""
+    def _requests(self):
+        lanes = (self.player.worker, self.player.prefetch_worker, getattr(self.browse, "pages", None))
+        return sum(getattr(lane, "requests", 0) for lane in lanes)
+
+    def run(self, tracks, samples, albums=()):
+        """Needs 3 * samples + 1 distinct tracks, and samples albums for the card case; returns timings and failures."""
         assert len(tracks) >= 3 * samples + 1, "Not enough distinct songs for the requested samples"
         player, failures = self.player, {"cold": 0, "next": 0, "hovered": 0}
+        if albums:
+            failures["card"] = 0
         cold, upcoming, hovered = tracks[:samples], tracks[samples:2 * samples + 1], tracks[2 * samples + 1:3 * samples + 1]
+        unprepared = 0
         results = {name: [] for name in failures}
         progress = {name: [] for name in failures}
         loads = {name: [] for name in failures}
@@ -237,15 +274,27 @@ class ClickAudio:
                     failures["hovered"] += 1
                     continue
                 record("hovered", self._time(track["videoId"], lambda: player.playTracks([track], 0)))
+            browse = self.browse
+            for album, track in zip(albums, tracks[3 * samples + 1:]):
+                # Resting on the card fetches its first page and prepares the first song; a
+                # rate-limited hover is retried as the window passes, as the pointer would.
+                if not self._wait(lambda: browse.warm(album) or self._prepared(track["videoId"])):
+                    failures["card"] += 1
+                    continue
+                before = self._requests()
+                record("card", self._time(track["videoId"], lambda: browse.play(album)))
+                # The click found the page and the song ready: it sent no request at all.
+                unprepared += self._requests() != before
         finally:
             player.setAutoplay(autoplay)
-        warmed = results["next"] + results["hovered"]
+        warmed = results["next"] + results["hovered"] + results.get("card", [])
         report = {"click_audio_" + name: summary(values) for name, values in results.items()}
         report.update({"click_first_progress_" + name: summary(values) for name, values in progress.items()})
         # The app's own share: from the click until libmpv is told to load the song.
         report.update({"click_to_loadfile_" + name: summary(values) for name, values in loads.items()})
         report.update({"click_audio_samples_ms": {name: [round(value, 3) for value in values] for name, values in results.items()},
                        "click_audio_failures": failures,
+                       **({"click_card_unprepared": unprepared} if albums else {}),
                        "warmed_click_audio_p95_ms": round(p95(warmed), 3) if warmed else None,
                        "cold_click_audio_p95_ms": round(p95(results["cold"]), 3) if results["cold"] else None})
         return report

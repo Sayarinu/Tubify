@@ -4,6 +4,7 @@ from collections import deque
 import json
 import os
 import signal
+import time
 
 from PySide6.QtCore import QObject, QProcess, QTimer, Signal
 
@@ -42,7 +43,7 @@ class Worker(QObject):
         self.idle_timer.timeout.connect(self._hibernate)
         self._idle_ms, self._hibernating, self._held = idle_ms, False, False
         self._queue = deque()
-        self._active = None
+        self._active, self._active_started = None, 0.
         self._buffer = b""
         self._counter = 0
         self._closed = False
@@ -90,6 +91,10 @@ class Worker(QObject):
         return (not self._closed and not self._hibernating and not self._active and not self._queue
                 and self.process.state() == QProcess.ProcessState.Running)
 
+    def busySeconds(self):
+        """How long the running request has taken so far; 0 when none is running."""
+        return time.monotonic() - self._active_started if self._active else 0.
+
     def _enqueue_warmup(self):
         self._counter += 1
         self._internal.add(self._counter)
@@ -120,7 +125,7 @@ class Worker(QObject):
                 self._enqueue_warmup()
             self.process.start()
         elif self.process.state() == QProcess.ProcessState.Running:
-            self._active = self._queue.popleft()
+            self._active, self._active_started = self._queue.popleft(), time.monotonic()
             self.process.write((json.dumps(self._active) + "\n").encode("utf-8"))
             self.timer.start(60000)
 

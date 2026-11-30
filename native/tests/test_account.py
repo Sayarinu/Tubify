@@ -124,6 +124,24 @@ def test_cancelling_an_active_job_preserves_later_queued_work():
     assert results == [second, 3] and not failures
 
 
+def test_worker_reports_how_long_its_running_request_has_taken():
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker = Worker()
+    worker.process.setProgram(sys.executable)
+    worker.process.setArguments(["-u", "-c", "import json,sys,time\nfor line in sys.stdin:\n r=json.loads(line)\n time.sleep(0.3)\n print(json.dumps({'id':r['id'],'ok':True,'result':{}}),flush=True)"])
+    loop = QEventLoop()
+    seen = []
+    worker.succeeded.connect(lambda identifier, value: loop.quit())
+    assert worker.busySeconds() == 0
+    worker.request("slow")
+    QTimer.singleShot(200, lambda: seen.append(worker.busySeconds()))
+    QTimer.singleShot(5000, loop.quit)
+    loop.exec()
+    after = worker.busySeconds()
+    worker.close()
+    assert seen and 0 < seen[0] < 5 and after == 0
+
+
 def scripted_worker(**options):
     worker = Worker(**options)
     worker.process.setProgram(sys.executable)
