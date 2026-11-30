@@ -18,7 +18,7 @@ FocusScope {
     Keys.onPressed: event => { if (event.key === Qt.Key_Menu || event.key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier) { appState.showMenu(root.media, {}); event.accepted = true } }
     HoverHandler { id: hover }
     Rectangle {
-        anchors.fill: parent; radius: Theme.radiusMedium
+        anchors.fill: parent; radius: Theme.radiusSurface
         color: hover.hovered ? themeState.hover : themeState.surface
         border.width: root.activeFocus ? 2 : 0; border.color: themeState.accent
         Behavior on color { enabled: !appState.reducedMotion; ColorAnimation { duration: Theme.motionFast } }
@@ -29,29 +29,29 @@ FocusScope {
         onClicked: mouse => { if (mouse.button === Qt.RightButton) appState.showMenu(root.media, {}); else { root.forceActiveFocus(); browseState.open(root.media) } }
     }
     Column {
-        x: 24; y: 24; width: parent.width - 48; spacing: Theme.spacingLarge
+        x: 24; y: 24; width: parent.width - 48; spacing: Theme.space4
         Cover {
             width: 104; height: 104
-            radius: root.artist ? width / 2 : 8
+            radius: root.artist ? width / 2 : Theme.radiusArt
             placeholder: root.artist ? "profile" : "music"
             source: root.media.thumbnail || ""
             accent: themeState.selected
         }
         Text {
             width: parent.width; text: root.media.title || ""; textFormat: Text.PlainText; elide: Text.ElideRight
-            color: themeState.foreground; font.pixelSize: 32; font.bold: true
+            color: themeState.foreground; font.pixelSize: Theme.page; font.bold: true
         }
         Row {
-            spacing: Theme.spacingSmall
+            spacing: Theme.space2
             Rectangle {
-                width: kind.implicitWidth + 20; height: 26; radius: 13; color: themeState.background
-                Text { id: kind; anchors.centerIn: parent; text: root.kindLabel; color: themeState.foreground; font.pixelSize: Theme.textSmall; font.bold: true }
+                width: kind.implicitWidth + 20; height: 26; radius: height / 2; color: themeState.background
+                Text { id: kind; anchors.centerIn: parent; text: root.kindLabel; color: themeState.foreground; font.pixelSize: Theme.small; font.bold: true }
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, root.width - kind.implicitWidth - 96)
                 text: root.artist ? (root.media.subscribers ? root.media.subscribers + " subscribers" : "") : (root.media.artist || "")
-                textFormat: Text.PlainText; elide: Text.ElideRight; color: themeState.secondary; font.pixelSize: Theme.textBody
+                textFormat: Text.PlainText; elide: Text.ElideRight; color: themeState.secondary; font.pixelSize: Theme.body
             }
         }
     }

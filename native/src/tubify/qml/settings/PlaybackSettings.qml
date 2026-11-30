@@ -18,7 +18,7 @@ SettingsPage {
         ColumnLayout {
         id: options
         width: optionsScroll.availableWidth
-        spacing: Theme.spacingLarge
+        spacing: Theme.space4
         SettingsCheckBox {
             objectName: "nonlinearVolumeOption"
             text: "Finer Volume at Low Levels"
@@ -35,7 +35,7 @@ SettingsPage {
         Text {
             Layout.fillWidth: true
             text: playerState.audioOptions.message || "Play a stereo song on a 5.1 or 7.1 output to use speaker fill."
-            color: themeState.secondary; font.pixelSize: Theme.textSmall; wrapMode: Text.Wrap
+            color: themeState.secondary; font.pixelSize: Theme.small; wrapMode: Text.Wrap
             Accessible.role: Accessible.StaticText
         }
         AppButton {
@@ -53,7 +53,7 @@ SettingsPage {
         Text {
             Layout.fillWidth: true
             text: "Changing skip behavior leaves the current song playing. Previous remains available."
-            color: themeState.secondary; font.pixelSize: Theme.textSmall; wrapMode: Text.Wrap
+            color: themeState.secondary; font.pixelSize: Theme.small; wrapMode: Text.Wrap
         }
     }
     }

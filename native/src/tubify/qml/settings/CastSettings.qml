@@ -17,7 +17,7 @@ SettingsPage {
         ColumnLayout {
             id: body
             width: scroll.availableWidth
-            spacing: Theme.spacingMedium
+            spacing: Theme.space3
             SettingsCheckBox { objectName: "castEnabledOption"; text: "Enable Mobile Sync"; checked: castState.enabled; onClicked: castState.setEnabled(checked) }
             Label {
                 Layout.fillWidth: true; wrapMode: Text.Wrap; color: themeState.secondary
@@ -34,7 +34,7 @@ SettingsPage {
                 onEditingFinished: castState.setName(text)
             }
             Label {
-                Layout.fillWidth: true; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.textSmall
+                Layout.fillWidth: true; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.small
                 text: "Tubify listens on your local network only while this is on. Your computer may ask you to allow Tubify on private networks. No Google sign-in is shared with phones."
             }
             AppButton {
@@ -44,7 +44,7 @@ SettingsPage {
                 onClicked: castState.forgetPairings()
             }
             Label {
-                Layout.fillWidth: true; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.textSmall
+                Layout.fillWidth: true; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.small
                 text: "Turning this off stops Tubify listening on your network. Paired phones stay paired until you choose Forget Paired Phones."
             }
             Label { objectName: "castStatus"; Layout.fillWidth: true; wrapMode: Text.Wrap; text: castState.status; color: themeState.foreground }

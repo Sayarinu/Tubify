@@ -116,7 +116,7 @@ def main():
                 library.choosePlaylist(track)
                 QTest.qWait(50)
                 chooser = window.findChild(QObject, "playlistChooser")
-                assert chooser.property("opened") and chooser.property("background").property("radius") == 16
+                assert chooser.property("opened") and chooser.property("background").property("radius") == 12
                 assert window.findChild(QObject, "playlistChooserFind").property("activeFocus")
                 # Each choice shows its playlist cover beside the title.
                 cover_path = Path(tempfile.mkdtemp(prefix="youtube-music-chooser-")) / "cover.png"

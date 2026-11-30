@@ -168,7 +168,7 @@ def main(argv=None):
     for font in (PACKAGE / "assets").glob("*.ttf"):
         QFontDatabase.addApplicationFont(str(font))
     default_font = QFont("Roboto")
-    default_font.setPixelSize(14)
+    default_font.setPixelSize(13)  # Theme.body
     app.setFont(default_font)
     if args.data_dir:
         data = args.data_dir

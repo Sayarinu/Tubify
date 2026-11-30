@@ -30,8 +30,8 @@ SettingsPage {
         ColumnLayout {
             id: options
             width: optionsScroll.availableWidth
-            spacing: Theme.spacingLarge
-            Text { Layout.fillWidth: true; text: "Download To"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.textTitle }
+            spacing: Theme.space4
+            Text { Layout.fillWidth: true; text: "Download To"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.title }
             DownloadStyleChoice {}
             Text {
                 objectName: "downloadStyleDescription"
@@ -43,7 +43,7 @@ SettingsPage {
             }
             Rectangle { Layout.fillWidth: true; height: 1; color: themeState.border }
             // The space downloads take in the chosen style, then anything still on its way between the two.
-            Text { Layout.fillWidth: true; text: "Storage"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.textTitle }
+            Text { Layout.fillWidth: true; text: "Storage"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.title }
             Text {
                 objectName: "downloadStorageUsed"
                 Layout.fillWidth: true
@@ -77,11 +77,11 @@ SettingsPage {
             SettingsCheckBox { objectName: "downloadVideosOption"; text: "Also Download Music Videos"; checked: downloadsState.downloadVideos; onToggled: downloadsState.setDownloadVideos(checked) }
             Text { Layout.fillWidth: true; text: "Songs that have a music video download it too, at up to 720p, so the Video switch works offline. A video takes about ten times the space of its song. Applies to new downloads; choose Refresh Download to add videos to one you have."; color: themeState.secondary; wrapMode: Text.Wrap }
             Rectangle { Layout.fillWidth: true; height: 1; color: themeState.border }
-            Text { Layout.fillWidth: true; text: "Audio Files Folder"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.textTitle }
+            Text { Layout.fillWidth: true; text: "Audio Files Folder"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.title }
             Text { Layout.fillWidth: true; text: "Where audio files are saved. In either style, choose Save as Audio Files from a song, album or playlist's menu to save it here too."; color: themeState.secondary; wrapMode: Text.Wrap }
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacingMedium
+                spacing: Theme.space3
                 Text { objectName: "audioFilesFolder"; Layout.fillWidth: true; text: downloadsState.filesFolder; textFormat: Text.PlainText; color: themeState.foreground; elide: Text.ElideMiddle }
                 AppButton { objectName: "audioFilesFolderChange"; text: "Change…"; onClicked: folderDialog.open() }
                 AppButton { text: "Open"; onClicked: downloadsState.openFilesFolder() }

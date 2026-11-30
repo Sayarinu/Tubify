@@ -38,11 +38,11 @@ Item {
         y: 11
         width: Math.max(80, Math.min(480, (updateButton.visible ? updateButton.x : historyButton.visible ? historyButton.x : settingsButton.x) - x - 12))
         height: 42
-        leftPadding: header.width < 400 ? 34 : 52
-        rightPadding: text.length > 0 ? 48 : 16
-        radius: Theme.radiusMedium
+        leftPadding: header.width < 400 ? Theme.space2 + Theme.iconMedium + Theme.space1 : Theme.space4 + Theme.iconMedium + Theme.space4
+        rightPadding: text.length > 0 ? Theme.space7 : Theme.space4
+        radius: Theme.radiusControl
         placeholderText: header.width < 400 ? "Search" : "Search songs, albums, artists"
-        font.pixelSize: 16
+        font.pixelSize: Theme.title
         Accessible.name: "Search Tubify"
         Symbol { x: header.width < 400 ? 8 : 16; anchors.verticalCenter: parent.verticalCenter; name: "search"; width: 20; height: 20; color: themeState.secondary }
         IconButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; size: "md"; visible: search.text.length > 0; iconName: "close"; tip: "Clear Search"; onClicked: { search.clear(); searchState.clearSuggestions(); search.forceActiveFocus() } }
@@ -59,9 +59,9 @@ Item {
             id: suggestionPopup
             y: search.height + 4; width: search.width
             height: Math.min(360, searchState.suggestions.length * 44 + 16)
-            padding: 8; focus: false
+            padding: Theme.space2; focus: false
             visible: search.activeFocus && searchState.suggestions.length > 0
-            background: Rectangle { color: themeState.hover; radius: Theme.radiusSmall }
+            background: Rectangle { color: themeState.hover; radius: Theme.radiusControl }
             contentItem: ListView {
                 id: suggestions
                 clip: true; currentIndex: -1; model: searchState.suggestions
@@ -70,8 +70,8 @@ Item {
                     required property int index
                     width: suggestions.width; height: 44
                     highlighted: index === suggestions.currentIndex
-                    background: Rectangle { color: parent.highlighted ? themeState.selected : parent.hovered ? themeState.hover : "transparent"; radius: 4 }
-                    contentItem: Text { text: modelData; textFormat: Text.PlainText; color: themeState.foreground; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; font.pixelSize: Theme.textTitle }
+                    background: Rectangle { color: parent.highlighted ? themeState.selected : parent.hovered ? themeState.hover : "transparent"; radius: Theme.radiusControl }
+                    contentItem: Text { text: modelData; textFormat: Text.PlainText; color: themeState.foreground; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; font.pixelSize: Theme.title }
                     onClicked: { search.text = modelData; appState.search(modelData) }
                 }
             }
@@ -81,7 +81,7 @@ Item {
         id: profileButton
         objectName: "profileButton"
         anchors.right: parent.right
-        anchors.rightMargin: (1 - header.panelRevealed) * (header.width < 480 ? 8 : 32)
+        anchors.rightMargin: (1 - header.panelRevealed) * (header.width < 480 ? Theme.space2 : Theme.space6)
         y: 12
         iconName: "profile"
         tip: accountState.profile.name || "Account"
@@ -97,14 +97,14 @@ Item {
             }
         }
     }
-    IconButton { id: settingsButton; objectName: "settingsButton"; anchors.right: profileButton.left; anchors.rightMargin: 12; y: 12; iconName: "settings"; tip: "Settings"; onClicked: header.settingsRequested() }
-    IconButton { id: historyButton; objectName: "historyButton"; visible: header.width >= 640; anchors.right: settingsButton.left; anchors.rightMargin: 12; y: 12; iconName: "history"; tip: "Listening History"; onClicked: libraryState.history() }
+    IconButton { id: settingsButton; objectName: "settingsButton"; anchors.right: profileButton.left; anchors.rightMargin: Theme.space3; y: 12; iconName: "settings"; tip: "Settings"; onClicked: header.settingsRequested() }
+    IconButton { id: historyButton; objectName: "historyButton"; visible: header.width >= 640; anchors.right: settingsButton.left; anchors.rightMargin: Theme.space3; y: 12; iconName: "history"; tip: "Listening History"; onClicked: libraryState.history() }
     IconButton {
         id: updateButton
         objectName: "updateButton"
         // Shown only while a newer stable release is waiting or downloading.
         visible: maintenanceState.updateAvailable || maintenanceState.downloading
-        anchors.right: historyButton.visible ? historyButton.left : settingsButton.left; anchors.rightMargin: 12
+        anchors.right: historyButton.visible ? historyButton.left : settingsButton.left; anchors.rightMargin: Theme.space3
         y: 12
         iconName: "update"; iconColor: themeState.accent
         tip: maintenanceState.downloading ? "Downloading update " + maintenanceState.progress + "%" : maintenanceState.latestName + " is available"
@@ -112,7 +112,7 @@ Item {
         onClicked: header.updateRequested()
         Rectangle {
             objectName: "updateBadge"
-            width: 10; height: 10; radius: 5
+            width: 10; height: 10; radius: width / 2
             x: parent.width - width - 8; y: 8
             color: themeState.accent
             border.width: 2; border.color: themeState.background
@@ -138,7 +138,7 @@ Item {
                     verticalAlignment: Text.AlignVCenter
                     text: accountState.profile.name || "YouTube Music Account"
                     color: themeState.foreground
-                    font.pixelSize: Theme.textBody
+                    font.pixelSize: Theme.body
                     font.bold: true
                     elide: Text.ElideRight
                 }

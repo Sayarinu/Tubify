@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import "../components"
+import "../Theme.js" as Theme
 
 // The queue panel's second tab: songs played earlier this session, newest first.
 Item {
@@ -11,8 +12,8 @@ Item {
         objectName: "recentlyPlayedList"
         WheelScroll { view: list }
         anchors.fill: parent
-        anchors.topMargin: 8
-        anchors.leftMargin: 16; anchors.rightMargin: 16
+        anchors.topMargin: Theme.space2
+        anchors.leftMargin: Theme.space4; anchors.rightMargin: Theme.space4
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         // Avoid pending offscreen delegates when the side panel unloads the pane.
@@ -26,7 +27,7 @@ Item {
             width: list.width
             height: 64
             HoverHandler { id: rowHover }
-            Rectangle { anchors.fill: parent; radius: 6; color: rowHover.hovered || song.activeFocus ? themeState.hover : "transparent" }
+            RowHighlight { anchors.fill: parent; hovered: rowHover.hovered || song.activeFocus }
             SongRow {
                 id: song
                 objectName: "recentlyPlayedSong-" + entry.index
@@ -39,12 +40,12 @@ Item {
     }
     Text {
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.margins: 16; y: 24
+        anchors.margins: Theme.space4; y: 24
         visible: list.count === 0
         text: "Songs you play will show up here"
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         color: themeState.secondary
-        font.pixelSize: 13
+        font.pixelSize: Theme.body
     }
 }

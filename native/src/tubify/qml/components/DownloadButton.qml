@@ -97,7 +97,7 @@ IconButton {
         Rectangle {
             objectName: "downloadStopMark"
             anchors.centerIn: parent
-            width: Math.round(ring.width * 0.3); height: width; radius: 2
+            width: Math.round(ring.width * 0.3); height: width; radius: Theme.radiusArtSmall / 2
             color: root.iconColor
             visible: root.active && !root.finishing
         }

@@ -21,21 +21,21 @@ Item {
         reuseItems: true
         WheelScroll { view: sections; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        clip: true; spacing: 36; bottomMargin: 48
+        clip: true; spacing: Theme.space6; bottomMargin: Theme.space7
         model: root.artist.shelves || []; ScrollBar.vertical: ScrollBar {}
         header: Item {
             width: sections.width; height: summary.y + summary.height + 48
             Column {
                 id: summary
                 y: 224; width: parent.width
-                Text { width: parent.width; text: root.artist.title || "Artist"; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.foreground; font.pixelSize: root.width > 900 ? 48 : 36; font.bold: true }
-                Text { text: root.artist.monthlyListeners ? root.artist.monthlyListeners + " monthly audience" : ""; textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: Theme.textBody; height: 17 }
+                Text { width: parent.width; text: root.artist.title || "Artist"; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.foreground; font.pixelSize: Theme.hero; font.bold: true }
+                Text { text: root.artist.monthlyListeners ? root.artist.monthlyListeners + " monthly audience" : ""; textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: Theme.body; height: 17 }
                 Item { width: 1; height: 16 }
-                Text { width: Math.min(parent.width, 700); text: root.artist.subtitle || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: root.descriptionExpanded ? 1000 : 2; elide: Text.ElideRight; color: themeState.foreground; font.pixelSize: Theme.textBody; lineHeight: 1.25 }
+                Text { width: Math.min(parent.width, 700); text: root.artist.subtitle || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: root.descriptionExpanded ? 1000 : 2; elide: Text.ElideRight; color: themeState.foreground; font.pixelSize: Theme.body; lineHeight: 1.25 }
                 Link { objectName: "artistDescriptionToggle"; text: root.descriptionExpanded ? "Less" : "More"; restColor: themeState.foreground; font.weight: Font.DemiBold; height: 28; verticalAlignment: Text.AlignVCenter; visible: !!root.artist.subtitle; Accessible.role: Accessible.Button; onActivated: root.descriptionExpanded = !root.descriptionExpanded }
                 Item { width: 1; height: 20 }
                 Row {
-                    spacing: Theme.spacingSmall
+                    spacing: Theme.space2
                     AppButton { id: shuffle; objectName: "artistShuffle"; text: "Shuffle"; variant: "primary"; size: "lg"; iconName: "shuffle"; enabled: !!root.artist.shuffleId; onClicked: browseState.startRadio(root.artist.shuffleId, true) }
                     AppButton { id: mix; objectName: "artistMix"; text: "Mix"; size: "lg"; enabled: !!root.artist.radioId; onClicked: browseState.startRadio(root.artist.radioId, false) }
                     AppButton {

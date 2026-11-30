@@ -58,7 +58,7 @@ Switch {
                 objectName: root.objectName + "Thumb"
                 x: 3 + root.visualPosition * (parent.width - width - 6)
                 y: 3
-                width: 18; height: 18; radius: 9
+                width: 18; height: 18; radius: width / 2
                 Behavior on x { enabled: !appState.reducedMotion && !root.pressed; NumberAnimation { duration: Theme.motionMedium; easing.type: Easing.OutCubic } }
                 color: root.checked ? themeState.onAccent : themeState.foreground
                 Behavior on color { enabled: !appState.reducedMotion; ColorAnimation { duration: Theme.motionMedium } }

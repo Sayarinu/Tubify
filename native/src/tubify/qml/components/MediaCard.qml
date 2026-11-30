@@ -55,8 +55,8 @@ FocusScope {
     }
     // Keyboard focus rings the artwork rather than a frame around the whole card.
     Rectangle {
-        anchors.fill: cover; anchors.margins: -4
-        radius: cover.radius + 4
+        anchors.fill: cover; anchors.margins: -Theme.space1
+        radius: cover.radius + Theme.space1
         color: "transparent"; border.width: 2; border.color: themeState.accent
         visible: root.keyboardFocus
     }
@@ -64,7 +64,7 @@ FocusScope {
         id: cover
         width: root.width
         height: width
-        radius: root.artist ? width / 2 : Theme.radiusMedium
+        radius: root.artist ? width / 2 : Theme.radiusArt
         placeholder: root.artist ? "profile" : "music"
         source: root.media.thumbnail || ""
         mediaKey: root.album || root.media.kind === "playlist" ? root.media.kind + ":" + root.media.id : root.media.videoId || root.media.id || ""
@@ -86,7 +86,7 @@ FocusScope {
             onClicked: root.activateArtwork()
         }
         IconButton {
-            anchors.right: parent.right; anchors.top: parent.top; anchors.margins: root.artist ? parent.width * 0.1 : 6
+            anchors.right: parent.right; anchors.top: parent.top; anchors.margins: root.artist ? parent.width * 0.1 : Theme.space2
             size: "md"; onArtwork: true
             iconName: "more"; iconColor: "white"
             tip: "More options for " + (root.media.title || "music")
@@ -96,7 +96,7 @@ FocusScope {
         // Download status is a badge on the artwork: always shown once saved or saving, otherwise on hover.
         DownloadButton {
             id: downloadButton
-            anchors.left: parent.left; anchors.top: parent.top; anchors.margins: 6
+            anchors.left: parent.left; anchors.top: parent.top; anchors.margins: Theme.space2
             size: "md"; onArtwork: true
             visible: !root.artist && !root.media.local && (root.engaged || downloadButton.activeFocus || ["complete", "ready", "downloading", "queued", "damaged"].indexOf(downloadButton.status) >= 0)
             iconColor: status === "complete" || status === "ready" ? themeState.accent : status === "damaged" ? themeState.error : "white"
@@ -105,12 +105,12 @@ FocusScope {
     }
     Link {
         id: title
-        anchors.top: cover.bottom; anchors.topMargin: 10
+        anchors.top: cover.bottom; anchors.topMargin: Theme.space2
         width: parent.width
         horizontalAlignment: root.artist ? Text.AlignHCenter : Text.AlignLeft
         text: root.media.title || ""
         restColor: themeState.foreground
-        font.pixelSize: Theme.textBody
+        font.pixelSize: Theme.body
         font.weight: Font.DemiBold
         maximumLineCount: 1
         // The card itself is the keyboard stop, and Return on it opens the same page.
@@ -120,18 +120,18 @@ FocusScope {
     }
     Row {
         id: subtitle
-        anchors.top: title.bottom; anchors.topMargin: 3
+        anchors.top: title.bottom; anchors.topMargin: Theme.space1
         x: root.artist ? Math.max(0, (parent.width - implicitWidth) / 2) : 0
         Text {
             id: kind
             text: root.kindLabel + (root.kindLabel && artistName.visible ? " • " : "")
             visible: text.length > 0
-            color: themeState.secondary; font.pixelSize: 13
+            color: themeState.secondary; font.pixelSize: Theme.body
         }
         Link {
             id: artistName
             objectName: "cardArtist"
-            text: root.artist ? "" : root.media.artist || root.primaryArtist.name || ""; elide: Text.ElideRight; font.pixelSize: 13; visible: text.length > 0
+            text: root.artist ? "" : root.media.artist || root.primaryArtist.name || ""; elide: Text.ElideRight; font.pixelSize: Theme.body; visible: text.length > 0
             width: Math.min(implicitWidth, Math.max(0, root.width - (kind.visible ? kind.implicitWidth : 0)))
             linked: !!root.primaryArtist.id
             onActivated: browseState.open({kind: "artist", id: root.primaryArtist.id, title: root.primaryArtist.name})

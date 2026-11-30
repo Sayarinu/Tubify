@@ -9,7 +9,7 @@ Rectangle {
     function focusPanelToggle(name) { (name === "Lyrics" ? lyricsToggle : name === "NowPlaying" ? nowPlayingToggle : queueToggle).forceActiveFocus() }
     function focusImmersiveToggle() { immersiveToggle.forceActiveFocus() }
     height: 92
-    radius: Theme.radiusMedium
+    radius: Theme.radiusSurface
     color: themeState.surface
     border.color: themeState.border
     readonly property bool sleepMenuOpen: sleepMenu.opened
@@ -38,9 +38,9 @@ Rectangle {
     Item {
         id: track
         x: 16; width: root.dense ? root.width * 0.28 : Math.min(380, root.width * 0.34); height: parent.height
-        Cover { id: cover; objectName: "playerBarCover"; sampleTint: true; anchors.verticalCenter: parent.verticalCenter; width: root.coverSize; height: width; radius: Theme.radiusSmall; source: playerState.currentTrack.thumbnail || ""; mediaKey: playerState.currentTrack.videoId || playerState.currentTrack.id || ""; accent: themeState.selected }
+        Cover { id: cover; objectName: "playerBarCover"; sampleTint: true; anchors.verticalCenter: parent.verticalCenter; width: root.coverSize; height: width; radius: Theme.radiusControl; source: playerState.currentTrack.thumbnail || ""; mediaKey: playerState.currentTrack.videoId || playerState.currentTrack.id || ""; accent: themeState.selected }
         Column {
-            x: root.dense ? 56 : 80; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; spacing: 5
+            x: root.dense ? 56 : 80; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; spacing: Theme.space1
             Item {
                 id: titleViewport
                 width: parent.width
@@ -59,7 +59,7 @@ Rectangle {
                     Accessible.name: text
                     width: appState.reducedMotion ? parent.width : implicitWidth; elide: Text.ElideRight; height: parent.height
                     text: playerState.currentTrack.title || "Nothing Playing"
-                    textFormat: Text.PlainText; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.textBody
+                    textFormat: Text.PlainText; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.body
                     onImplicitWidthChanged: titleViewport.updateScroll()
                 }
                 SequentialAnimation {
@@ -95,20 +95,20 @@ Rectangle {
                                 id: artistName
                                 width: implicitWidth; height: parent.height
                                 text: modelData.name || ""
-                                font.pixelSize: 11
+                                font.pixelSize: Theme.caption
                                 linked: !!modelData.name
                                 onActivated: {
                                     var artistId = modelData.id || modelData.browseId || modelData.channelId
                                     browseState.openArtist({id: artistId, browseId: modelData.browseId, channelId: modelData.channelId, name: modelData.name})
                                 }
                             }
-                            Text { id: separator; x: artistName.implicitWidth; visible: index < playerState.currentTrack.artists.length - 1; height: parent.height; text: " • "; color: themeState.secondary; font.pixelSize: 11 }
+                            Text { id: separator; x: artistName.implicitWidth; visible: index < playerState.currentTrack.artists.length - 1; height: parent.height; text: " • "; color: themeState.secondary; font.pixelSize: Theme.caption }
                         }
                     }
                     Text {
                         visible: !playerState.currentTrack.artists || !playerState.currentTrack.artists.length
                         text: playerState.currentTrack.artist || (playerState.currentTrack.title ? "" : "Choose a Song")
-                        textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: 11
+                        textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: Theme.caption
                     }
                 }
                 SequentialAnimation {
@@ -128,7 +128,7 @@ Rectangle {
                 Link {
                     width: Math.min(implicitWidth, parent.width); height: parent.height
                     text: typeof playerState.currentTrack.album === "string" ? playerState.currentTrack.album : playerState.currentTrack.album && playerState.currentTrack.album.name || playerState.currentTrack.albumName || playerState.currentTrack.albumTitle || ""
-                    elide: Text.ElideRight; font.pixelSize: 11
+                    elide: Text.ElideRight; font.pixelSize: Theme.caption
                     linked: !!(playerState.currentTrack.album && (playerState.currentTrack.album.id || playerState.currentTrack.album.browseId))
                     onActivated: {
                         var album = playerState.currentTrack.album
@@ -139,8 +139,8 @@ Rectangle {
         }
     }
     Item {
-        anchors.left: track.right; anchors.leftMargin: 8
-        anchors.right: tools.left; anchors.rightMargin: 12
+        anchors.left: track.right; anchors.leftMargin: Theme.space2
+        anchors.right: tools.left; anchors.rightMargin: Theme.space3
         height: parent.height
         AccentSlider {
             id: progress
@@ -163,20 +163,20 @@ Rectangle {
         Row {
             id: transport
             objectName: "playerTransport"
-            anchors.horizontalCenter: parent.horizontalCenter; y: 8; spacing: 4
+            anchors.horizontalCenter: parent.horizontalCenter; y: 8; spacing: Theme.space1
             IconButton { size: root.controlSize; iconName: "shuffle"; iconColor: playerState.shuffled ? themeState.accent : themeState.secondary; tip: "Shuffle"; enabled: playerState.hasTrack; onClicked: appState.requestAction("shuffle") }
             IconButton { size: root.controlSize; iconName: "previous"; tip: "Previous"; enabled: playerState.hasTrack; onClicked: playerState.previous() }
             PlayButton { objectName: "playerPlayPause"; anchors.verticalCenter: parent.verticalCenter; size: root.dense ? "card" : "bar"; playing: playerState.playing; enabled: playerState.hasTrack; onClicked: playerState.togglePlayback() }
             IconButton { size: root.controlSize; iconName: "next"; tip: "Next"; enabled: playerState.hasTrack; onClicked: playerState.next() }
             IconButton { size: root.controlSize; iconName: playerState.repeat === "one" ? "repeatOne" : "repeat"; iconColor: playerState.repeat !== "off" ? themeState.accent : themeState.secondary; tip: "Repeat: " + playerState.repeat; enabled: playerState.hasTrack; onClicked: appState.requestAction("repeat") }
         }
-        Text { objectName: "playbackElapsed"; x: progress.x + progress.leftPadding; y: progress.y + progress.height + 2; text: Theme.timeLabel(playerState.position); color: themeState.secondary; font.pixelSize: 11 }
-        Text { objectName: "playbackDuration"; x: progress.x + progress.width - progress.rightPadding - width; y: progress.y + progress.height + 2; text: Theme.timeLabel(playerState.duration); color: themeState.secondary; font.pixelSize: 11 }
+        Text { objectName: "playbackElapsed"; x: progress.x + progress.leftPadding; y: progress.y + progress.height + 2; text: Theme.timeLabel(playerState.position); color: themeState.secondary; font.pixelSize: Theme.caption }
+        Text { objectName: "playbackDuration"; x: progress.x + progress.width - progress.rightPadding - width; y: progress.y + progress.height + 2; text: Theme.timeLabel(playerState.duration); color: themeState.secondary; font.pixelSize: Theme.caption }
         BusyIndicator { anchors.right: parent.right; y: 10; width: 28; height: 28; visible: playerState.busy; running: visible }
     }
     Row {
         id: tools
-        anchors.right: parent.right; anchors.rightMargin: 12
+        anchors.right: parent.right; anchors.rightMargin: Theme.space3
         anchors.verticalCenter: parent.verticalCenter
         AppButton {
             objectName: "listenAlongStop"
@@ -235,8 +235,8 @@ Rectangle {
     }
     Popup {
         id: volumePopup
-        x: root.width - width - 12; y: -height - 8; width: 220; height: 64; padding: 8
-        background: Rectangle { color: themeState.surface; radius: Theme.radiusMedium; border.color: themeState.border }
+        x: root.width - width - 12; y: -height - 8; width: 220; height: 64; padding: Theme.space2
+        background: Rectangle { color: themeState.surface; radius: Theme.radiusSurface; border.color: themeState.border }
         contentItem: Row {
             IconButton { size: "transport"; iconName: appState.volume ? "volume" : "muted"; tip: appState.volume ? "Mute" : "Unmute"; onClicked: appState.toggleMute() }
             AccentSlider { width: 156; height: 44; from: 0; to: 100; value: appState.volume; Accessible.name: "Volume"; onMoved: appState.setVolume(Math.round(value)) }

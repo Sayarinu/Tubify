@@ -76,27 +76,27 @@ Rectangle {
                 background: Rectangle {
                     objectName: "navigationBackground-" + nav.text
                     anchors.fill: parent
-                    radius: Theme.radiusSmall
+                    radius: Theme.radiusControl
                     color: nav.selected ? themeState.selected : nav.hovered ? themeState.hover : "transparent"
                     border.width: nav.visualFocus ? 2 : 0
                     border.color: themeState.accent
-                    Rectangle { objectName: "navigationMarker-" + nav.text; x: 4; anchors.verticalCenter: parent.verticalCenter; width: 3; height: 24; radius: 2; color: themeState.accent; visible: nav.selected }
+                    Rectangle { objectName: "navigationMarker-" + nav.text; x: 4; anchors.verticalCenter: parent.verticalCenter; width: 3; height: 24; radius: width / 2; color: themeState.accent; visible: nav.selected }
                 }
                 readonly property int failed: modelData.label === "Downloads" ? downloadsState.retryableCount : 0
                 // The count sits after the name when both fit, and as a dot on the icon otherwise.
-                readonly property bool badgeBeside: sidebar.wide && width >= 60 + navLabel.implicitWidth + navBadge.width + 28
+                readonly property bool badgeBeside: sidebar.wide && width >= Theme.space4 + Theme.iconLarge + Theme.space5 + navLabel.implicitWidth + navBadge.width + 28
                 Accessible.name: failed > 0 ? text + ", " + failed + " failed" : text
                 contentItem: Row {
-                    leftPadding: 16; spacing: 20
+                    leftPadding: Theme.space4; spacing: Theme.space5
                     Symbol {
                         anchors.verticalCenter: parent.verticalCenter; name: nav.modelData.icon; color: nav.selected ? themeState.accent : themeState.secondary
                         // A narrow sidebar has no room beside the name, so a dot on the icon stands in for the count.
-                        Rectangle { objectName: "navigationFailedDot-" + nav.text; visible: !nav.badgeBeside && nav.failed > 0; width: 9; height: 9; radius: 5; x: parent.width - 5; y: -2; color: themeState.accent; border.width: 1.5; border.color: themeState.background }
+                        Rectangle { objectName: "navigationFailedDot-" + nav.text; visible: !nav.badgeBeside && nav.failed > 0; width: 9; height: 9; radius: width / 2; x: parent.width - 5; y: -2; color: themeState.accent; border.width: 1.5; border.color: themeState.background }
                     }
-                    Text { id: navLabel; anchors.verticalCenter: parent.verticalCenter; visible: sidebar.wide; text: nav.text; color: themeState.foreground; font.pixelSize: 16 }
+                    Text { id: navLabel; anchors.verticalCenter: parent.verticalCenter; visible: sidebar.wide; text: nav.text; color: themeState.foreground; font.pixelSize: Theme.title }
                 }
                 // How many downloads failed, at the end of the Downloads entry.
-                CountBadge { id: navBadge; objectName: "navigationBadge-" + nav.text; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; visible: nav.badgeBeside && count > 0; count: nav.failed }
+                CountBadge { id: navBadge; objectName: "navigationBadge-" + nav.text; anchors.right: parent.right; anchors.rightMargin: Theme.space3; anchors.verticalCenter: parent.verticalCenter; visible: nav.badgeBeside && count > 0; count: nav.failed }
                 ToolTip.text: Accessible.name
                 ToolTip.visible: !sidebar.wide && hovered
             }
@@ -123,7 +123,7 @@ Rectangle {
         objectName: "sidebarPlaylists"
         WheelScroll { view: sidebarPlaylists }
         anchors.top: newPlaylist.bottom
-        anchors.topMargin: 12
+        anchors.topMargin: Theme.space3
         anchors.bottom: parent.bottom
         // Inset like the navigation items so hover highlights never cover the sidebar border.
         x: 8; width: parent.width - 16
@@ -139,7 +139,7 @@ Rectangle {
             ToolTip.visible: hovered && !sidebar.wide
             contentItem: Item {
                 Cover {
-                    x: 8; anchors.verticalCenter: parent.verticalCenter; width: 40; height: 40; radius: Theme.radiusSmall; source: modelData.thumbnail || ""; mediaKey: "playlist:" + modelData.id; accent: themeState.selected
+                    x: 8; anchors.verticalCenter: parent.verticalCenter; width: 40; height: 40; radius: Theme.radiusArtSmall; source: modelData.thumbnail || ""; mediaKey: "playlist:" + modelData.id; accent: themeState.selected
                     // The artwork plays the playlist; the rest of the row opens it.
                     Rectangle {
                         anchors.fill: parent; radius: parent.radius
@@ -157,13 +157,13 @@ Rectangle {
                     }
                 }
                 Column {
-                    x: 60; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 72; spacing: 4
+                    x: 60; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 72; spacing: Theme.space1
                     visible: sidebar.wide
-                    Text { width: parent.width; text: modelData.title; textFormat: Text.PlainText; color: themeState.foreground; font.pixelSize: Theme.textBody; elide: Text.ElideRight }
-                    Text { width: parent.width; text: modelData.owner || ""; textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: Theme.textSmall; elide: Text.ElideRight }
+                    Text { width: parent.width; text: modelData.title; textFormat: Text.PlainText; color: themeState.foreground; font.pixelSize: Theme.body; elide: Text.ElideRight }
+                    Text { width: parent.width; text: modelData.owner || ""; textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: Theme.small; elide: Text.ElideRight }
                 }
             }
-            background: Rectangle { radius: Theme.radiusSmall; color: parent.hovered ? themeState.hover : "transparent"; border.color: parent.visualFocus ? themeState.accent : "transparent" }
+            background: Rectangle { radius: Theme.radiusControl; color: parent.hovered ? themeState.hover : "transparent"; border.color: parent.visualFocus ? themeState.accent : "transparent" }
             onClicked: { appState.requestAction("playlist:" + modelData.id); sidebar.navigated() }
         }
     }

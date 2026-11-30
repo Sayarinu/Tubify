@@ -34,7 +34,7 @@ Item {
                 id: filters
                 objectName: "localFilters"
                 y: 84; width: parent.width - 216; height: 36
-                orientation: ListView.Horizontal; spacing: Theme.spacingMedium; clip: true
+                orientation: ListView.Horizontal; spacing: Theme.space3; clip: true
                 model: localState.filters
                 delegate: FilterChip {
                     required property string modelData
@@ -63,15 +63,15 @@ Item {
             }
             Text {
                 objectName: "localSummary"
-                anchors.left: filterField.right; anchors.leftMargin: Theme.spacingLarge
-                anchors.right: folderActions.left; anchors.rightMargin: Theme.spacingMedium
+                anchors.left: filterField.right; anchors.leftMargin: Theme.space4
+                anchors.right: folderActions.left; anchors.rightMargin: Theme.space3
                 anchors.verticalCenter: filterField.verticalCenter
                 text: localState.scanning ? localState.scanLabel : localState.summary
-                textFormat: Text.PlainText; color: themeState.secondary; elide: Text.ElideRight; font.pixelSize: Theme.textBody
+                textFormat: Text.PlainText; color: themeState.secondary; elide: Text.ElideRight; font.pixelSize: Theme.body
             }
             Row {
                 id: folderActions
-                anchors.right: parent.right; anchors.verticalCenter: filterField.verticalCenter; spacing: Theme.spacingSmall
+                anchors.right: parent.right; anchors.verticalCenter: filterField.verticalCenter; spacing: Theme.space2
                 IconButton {
                     objectName: "localRescan"
                     iconName: "refresh"; tip: localState.scanning ? "Scanning Local Music" : "Rescan Local Music"
@@ -89,7 +89,7 @@ Item {
             // Scan progress; it fills in place, so rows below never move.
             Rectangle {
                 objectName: "localScanProgress"
-                y: 180; width: parent.width; height: 3; radius: 2
+                y: 180; width: parent.width; height: 3; radius: height / 2
                 color: themeState.border
                 opacity: localState.scanning ? 1 : 0
                 Behavior on opacity { enabled: !appState.reducedMotion; NumberAnimation { duration: Theme.motionFast } }
@@ -104,7 +104,7 @@ Item {
                 y: 190; width: parent.width
                 visible: !!localState.message
                 text: localState.message
-                textFormat: Text.PlainText; color: themeState.secondary; elide: Text.ElideRight; font.pixelSize: Theme.textSmall
+                textFormat: Text.PlainText; color: themeState.secondary; elide: Text.ElideRight; font.pixelSize: Theme.small
             }
         }
     }
@@ -114,7 +114,7 @@ Item {
         objectName: "localGrid"
         WheelScroll { view: grid }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        visible: !root.songs && !root.empty; clip: true; bottomMargin: 32
+        visible: !root.songs && !root.empty; clip: true; bottomMargin: Theme.space6
         property int columns: Math.max(1, Math.floor((width + 24) / (Theme.cardWidth + 24)))
         cellWidth: width / columns; cellHeight: cellWidth + 84
         model: localState.cardsModel; ScrollBar.vertical: ScrollBar {}
@@ -133,7 +133,7 @@ Item {
         objectName: "localSongs"
         WheelScroll { view: songList }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        visible: root.songs && !root.empty; clip: true; bottomMargin: 32
+        visible: root.songs && !root.empty; clip: true; bottomMargin: Theme.space6
         model: localState.songsModel
         ScrollBar.vertical: ScrollBar {}
         header: Loader { width: songList.width; height: 216; sourceComponent: controls; active: songList.visible }
@@ -149,7 +149,7 @@ Item {
         width: parent.width - 80
         visible: !root.empty && localState.initialized && localState.count === 0
         text: localState.query ? "No " + localState.filter.toLowerCase() + " match “" + localState.query + "”." : localState.scanning ? "Looking for music…" : "No " + localState.filter.toLowerCase() + " in your music folders yet."
-        textFormat: Text.PlainText; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.textTitle
+        textFormat: Text.PlainText; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title
     }
     // First run: no folders chosen yet.
     Item {
@@ -158,9 +158,9 @@ Item {
         LibraryTabs { x: root.gutter; width: parent.width - root.gutter - root.rightGutter; current: "Local Music" }
         Column {
             objectName: "localEmptyState"
-            anchors.centerIn: parent; width: Math.min(520, parent.width - 80); spacing: Theme.spacingLarge
-            Text { width: parent.width; text: "Play Your Own Music"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.textHeading; horizontalAlignment: Text.AlignHCenter }
-            Text { width: parent.width; text: "Add a folder with music you already have. Tubify plays the files where they are and never changes them."; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.textTitle }
+            anchors.centerIn: parent; width: Math.min(520, parent.width - 80); spacing: Theme.space4
+            Text { width: parent.width; text: "Play Your Own Music"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.page; horizontalAlignment: Text.AlignHCenter }
+            Text { width: parent.width; text: "Add a folder with music you already have. Tubify plays the files where they are and never changes them."; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title }
             AppButton {
                 objectName: "localAddFirstFolder"
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -176,7 +176,7 @@ Item {
         width: Math.min(460, root.width - 48)
         title: "Remove Folder?"
         contentItem: ColumnLayout {
-            spacing: Theme.spacingLarge
+            spacing: Theme.space4
             Label {
                 Layout.fillWidth: true
                 text: "Stop listing “" + (root.selectedFolder.name || "this folder") + "” in Local Music? " + (root.selectedFolder.songs || 0).toLocaleString() + " songs will disappear from Tubify. The files stay where they are and aren't changed."

@@ -721,7 +721,7 @@ def main():
                                 named = lambda name: next(item for item in visual_items(window.contentItem()) if item.objectName() == name)
                                 sidebar_badge = "navigationBadge-Downloads" if named("navigationButton-Downloads").property("badgeBeside") else None
                                 assert sidebar_badge or named("navigationFailedDot-Downloads").isVisible()
-                                for badge in ("downloadsMoreBadge", "downloadsTabBadge") + ((sidebar_badge,) if sidebar_badge else ()):
+                                for badge in ("downloadsMoreBadge", "libraryTab-Badge-Downloads") + ((sidebar_badge,) if sidebar_badge else ()):
                                     found = [item for item in visual_items(window.contentItem()) if item.objectName() == badge and item.isVisible()]
                                     assert found and found[0].property("count") == downloads.retryableCount == 1, badge
                                 # The More menu's badge is never cut off by the page's right edge, panel open or not.

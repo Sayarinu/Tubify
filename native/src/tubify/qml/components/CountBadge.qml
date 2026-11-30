@@ -1,4 +1,5 @@
 import QtQuick
+import "../Theme.js" as Theme
 
 // A small count on a button or tab, such as how many downloads failed; hidden at zero.
 // Screen readers hear the count through the owner's accessible name instead.
@@ -17,7 +18,7 @@ Rectangle {
         text: root.count > 99 ? "99+" : String(root.count)
         textFormat: Text.PlainText
         color: themeState.onAccent
-        font.pixelSize: 11
+        font.pixelSize: Theme.caption
         font.bold: true
     }
 }

@@ -3,76 +3,56 @@ import QtQuick.Controls
 import "../components"
 import "../Theme.js" as Theme
 
-// A panel's header: its title, or tabs when it has more than one view, and a close button.
+// A panel's header: its title, or tabs when it has more than one view, then the panel's
+// actions and a close button.
 Item {
     id: root
     required property string title
     property var tabs: []
     property string currentTab: ""
+    // Buttons and switches for the panel shown, placed just left of the close button.
+    property alias actions: actionRow.data
     // The title and tabs fade with the panel's content; the divider and close button stay put.
     property real labelOpacity: 1
     signal tabSelected(string tab)
     signal closeRequested()
     function focusControl() {
-        var index = tabs.indexOf(currentTab)
-        if (index >= 0) tabButtons.itemAt(index).forceActiveFocus()
-        else closeButton.forceActiveFocus()
+        if (!(tabs.length > 0 && tabRow.focusCurrent())) closeButton.forceActiveFocus()
     }
     width: parent.width
     height: 48
     Rectangle { objectName: "panelHeaderDivider"; anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: themeState.border }
     Text {
-        anchors.left: parent.left; anchors.leftMargin: 16; anchors.verticalCenter: parent.verticalCenter
-        anchors.right: closeButton.left; anchors.rightMargin: 8
+        anchors.left: parent.left; anchors.leftMargin: Theme.space4; anchors.verticalCenter: parent.verticalCenter
+        anchors.right: actionRow.left; anchors.rightMargin: Theme.space2
         visible: root.tabs.length === 0
         opacity: root.labelOpacity
         text: root.title
         elide: Text.ElideRight
-        font.bold: true; font.pixelSize: 16; color: themeState.foreground
+        font.pixelSize: Theme.title; font.weight: Font.DemiBold; color: themeState.foreground
     }
-    Row {
-        x: 16; height: parent.height; spacing: 20
+    Tabs {
+        id: tabRow
+        x: Theme.space4; height: parent.height
         visible: root.tabs.length > 0
         opacity: root.labelOpacity
-        Repeater {
-            id: tabButtons
-            model: root.tabs
-            Button {
-                id: tab
-                required property string modelData
-                readonly property bool selected: root.currentTab === modelData
-                objectName: "dockTab-" + modelData
-                height: parent.height
-                padding: 0
-                text: modelData
-                Accessible.name: modelData + " tab"
-                onClicked: root.tabSelected(modelData)
-                contentItem: Text {
-                    text: tab.text
-                    color: tab.selected || tab.hovered ? themeState.foreground : themeState.secondary
-                    font.bold: true; font.pixelSize: Theme.textBody
-                    verticalAlignment: Text.AlignVCenter
-                }
-                background: Rectangle {
-                    color: "transparent"
-                    border.width: tab.visualFocus ? 2 : 0
-                    border.color: themeState.accent
-                    radius: 4
-                    Rectangle {
-                        objectName: "dockTabUnderline-" + tab.modelData
-                        visible: tab.selected
-                        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                        height: 2; radius: 1
-                        color: themeState.accent
-                    }
-                }
-            }
-        }
+        objectPrefix: "dockTab-"
+        tabs: root.tabs
+        current: root.currentTab
+        onSelected: tab => root.tabSelected(tab)
+    }
+    Row {
+        id: actionRow
+        objectName: "dockHeaderActions"
+        anchors.right: closeButton.left; anchors.rightMargin: children.length > 0 ? Theme.space1 : 0
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Theme.space1
+        opacity: root.labelOpacity
     }
     IconButton {
         id: closeButton
         objectName: "dockClose"
-        anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
+        anchors.right: parent.right; anchors.rightMargin: Theme.space2; anchors.verticalCenter: parent.verticalCenter
         size: "md"; iconName: "close"; tip: "Close " + root.title
         onClicked: root.closeRequested()
     }

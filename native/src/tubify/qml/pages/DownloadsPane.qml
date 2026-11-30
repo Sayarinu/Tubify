@@ -50,8 +50,8 @@ Item {
             ListView {
                 id: filters
                 objectName: "downloadFilters"
-                y: 84; width: (toolbar.roomy ? filterField.x : sortOrder.x) - Theme.spacingLarge; height: 36
-                orientation: ListView.Horizontal; spacing: Theme.spacingMedium; clip: true
+                y: 84; width: (toolbar.roomy ? filterField.x : sortOrder.x) - Theme.space4; height: 36
+                orientation: ListView.Horizontal; spacing: Theme.space3; clip: true
                 model: downloadsState.filters
                 delegate: FilterChip {
                     required property string modelData
@@ -64,7 +64,7 @@ Item {
             ThemedComboBox {
                 id: sortOrder
                 objectName: "downloadSortOrder"
-                x: moreActions.x - Theme.spacingMedium - width; y: 84; width: 200; height: 36
+                x: moreActions.x - Theme.space3 - width; y: 84; width: 200; height: 36
                 model: downloadsState.orders; currentIndex: downloadsState.orders.indexOf(downloadsState.order)
                 Accessible.name: "Downloads sort order"
                 onActivated: downloadsState.sort(currentText)
@@ -73,7 +73,7 @@ Item {
             ThemedTextField {
                 id: filterField
                 objectName: "downloadFilterField"
-                x: toolbar.roomy ? sortOrder.x - Theme.spacingMedium - width : 0
+                x: toolbar.roomy ? sortOrder.x - Theme.space3 - width : 0
                 y: toolbar.roomy ? sortOrder.y + (sortOrder.height - height) / 2 : 132
                 width: toolbar.roomy ? Math.min(260, Math.max(160, parent.width * 0.28)) : parent.width
                 height: 40
@@ -132,7 +132,7 @@ Item {
         objectName: "downloadsGrid"
         WheelScroll { view: grid }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        visible: !root.songs; clip: true; bottomMargin: 32
+        visible: !root.songs; clip: true; bottomMargin: Theme.space6
         property int columns: Math.max(1, Math.floor((width + 24) / (Theme.cardWidth + 24)))
         cellWidth: width / columns; cellHeight: cellWidth + 84
         model: downloadsState.collectionsModel; ScrollBar.vertical: ScrollBar {}
@@ -153,7 +153,7 @@ Item {
         objectName: "downloadsSongs"
         WheelScroll { view: songList }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        visible: root.songs; clip: true; bottomMargin: 32
+        visible: root.songs; clip: true; bottomMargin: Theme.space6
         model: downloadsState.songsModel
         ScrollBar.vertical: ScrollBar {}
         header: Loader { width: songList.width; height: item ? item.implicitHeight : 220; sourceComponent: controls; active: songList.visible }
@@ -165,10 +165,10 @@ Item {
         }
     }
     Column {
-        anchors.centerIn: parent; width: parent.width - 80; spacing: Theme.spacingLarge
+        anchors.centerIn: parent; width: parent.width - 80; spacing: Theme.space4
         visible: downloadsState.count === 0
-        Text { width: parent.width; visible: !downloadsState.query; text: "Music Wherever You Go"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.textHeading; horizontalAlignment: Text.AlignHCenter }
-        Text { width: parent.width; text: downloadsState.query && downloadsState.collections.length ? "No downloaded " + downloadsState.filter.toLowerCase() + " match “" + downloadsState.query + "”." : downloadsState.collections.length ? "No downloaded " + downloadsState.filter.toLowerCase() + " yet." : "Download songs, albums and playlists from their menus.\nCompleted music stays available offline."; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.textTitle }
+        Text { width: parent.width; visible: !downloadsState.query; text: "Music Wherever You Go"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.page; horizontalAlignment: Text.AlignHCenter }
+        Text { width: parent.width; text: downloadsState.query && downloadsState.collections.length ? "No downloaded " + downloadsState.filter.toLowerCase() + " match “" + downloadsState.query + "”." : downloadsState.collections.length ? "No downloaded " + downloadsState.filter.toLowerCase() + " yet." : "Download songs, albums and playlists from their menus.\nCompleted music stays available offline."; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title }
     }
     ThemedDialog {
         id: removal
@@ -177,7 +177,7 @@ Item {
         width: Math.min(460, root.width - 48)
         title: "Remove Download?"
         contentItem: ColumnLayout {
-            spacing: Theme.spacingLarge
+            spacing: Theme.space4
             Label { Layout.fillWidth: true; text: "Remove “" + (root.selectedEntry.title || "this music") + "” from this device? Songs used by another download will stay."; textFormat: Text.PlainText; color: themeState.foreground; wrapMode: Text.Wrap }
             // Saved audio files stay unless the person chooses to delete them too.
             SettingsCheckBox {
