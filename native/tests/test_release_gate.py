@@ -50,6 +50,7 @@ def test_current_measurements_must_be_present_and_valid(name):
 def test_current_targets_block_release_only_once_enforced(monkeypatch):
     report = passing_report()
     report["current"]["measurements"].update(steady_pss_mib=251, warmed_click_audio_p95_ms=101)
+    monkeypatch.setattr(module, "ENFORCED", set())
     lines = module.verify(report)
     assert any("steady_pss_mib: 251 (target 250, not yet met or enforced)" == line for line in lines)
     monkeypatch.setattr(module, "ENFORCED", {"steady_pss_mib", "warmed_click_audio_p95_ms"})
@@ -63,6 +64,13 @@ def test_cold_clicks_are_reported_but_never_gated():
     report = passing_report()
     report["current"]["measurements"]["cold_click_audio_p95_ms"] = 60000
     assert any("cold_click_audio_p95_ms: 60000 (reported, not gated)" == line for line in module.verify(report))
+
+
+def test_warmed_click_to_audio_is_enforced():
+    report = passing_report()
+    report["current"]["measurements"]["warmed_click_audio_p95_ms"] = 101
+    with pytest.raises(ValueError):
+        module.verify(report)
 
 
 def test_committed_evidence_passes_the_gate():

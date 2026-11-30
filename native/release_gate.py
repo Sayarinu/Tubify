@@ -11,7 +11,7 @@ LIMITS = {"scroll_p95_frame_ms": 16.7, "local_input_p95_ms": 100, "cold_shell_ma
 TARGETS = {"steady_pss_mib": 250, "warmed_click_audio_p95_ms": 100}
 # Targets that block a release. A target joins this set in the change whose committed evidence
 # meets it; until then the gate reports it as not yet enforced.
-ENFORCED = set()
+ENFORCED = {"warmed_click_audio_p95_ms"}
 # Reported for every release, never gated: a cold click waits for stream extraction.
 REPORTED = ("cold_click_audio_p95_ms",)
 

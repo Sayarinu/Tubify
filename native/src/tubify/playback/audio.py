@@ -35,7 +35,8 @@ class Audio(QObject):
         import mpv
 
         # mc lets a video added to playing audio reach it within a second; mpv's default takes several.
-        options = dict(vid="no", vo="null", mc=1, ytdl=False, load_scripts=False, config=False, terminal=False, msg_level="all=no", idle=True, audio_client_name="Tubify", hwdec="no", **NETWORK_OPTIONS, **AUDIO_CACHE)
+        # prefetch_playlist opens the preloaded next song as soon as the current one is fully read.
+        options = dict(vid="no", vo="null", mc=1, ytdl=False, load_scripts=False, config=False, terminal=False, msg_level="all=no", idle=True, audio_client_name="Tubify", hwdec="no", prefetch_playlist=True, **NETWORK_OPTIONS, **AUDIO_CACHE)
         if output:
             options["ao"] = output
         self.player = mpv.MPV(**options)
@@ -45,6 +46,7 @@ class Audio(QObject):
         self._video_token = 0
         self._speaker_fill = SpeakerFill(self.player)
         self._fill_requested, self._ready = False, False
+        self._next, self._next_id, self._headers, self._streaming = "", None, [], False
         self.outputChanged.connect(self._refresh_options)
         self.fileLoaded.connect(self._file_loaded)
         self.fileEnded.connect(self._reset_options)
@@ -98,11 +100,50 @@ class Audio(QObject):
             setattr(self.player, name, value)
 
     def load(self, source, position=0, paused=False):
-        self._reset_options()
+        url, headers = source["source"], source.get("headers", [])
+        preloaded, self._next = url == self._next and not position, ""
+        self._streaming = url.startswith("http")
         self._cache(AUDIO_CACHE)
-        self.player.http_header_fields = source.get("headers", [])
         self.player.pause = paused
-        self.player.loadfile(source["source"], start=str(max(0, position)))
+        if preloaded:
+            index, already_playing = self._preloaded_entry()
+            if already_playing:
+                return
+            if index is not None:
+                self._reset_options()
+                self.player.command("playlist-play-index", index)
+                return
+        self._reset_options()
+        self.player.http_header_fields = self._headers = headers
+        self.player.loadfile(url, start=str(max(0, position)))
+
+    def _preloaded_entry(self):
+        """The preloaded entry's playlist index, found by id since a repeat has the same URL, and whether libmpv moved on to it."""
+        for index, entry in enumerate(self.player.playlist or []):
+            if entry.get("id") == self._next_id:
+                return index, bool(entry.get("current"))
+        return None, False
+
+    def preload(self, source):
+        """Open the next song's stream ahead, or forget the preloaded one with None.
+
+        libmpv plays it on when the current song ends, and load() of the same source
+        switches to it at once. libmpv opens it with the current HTTP headers, so a stream
+        that needs other headers than the playing stream loads normally instead.
+        """
+        url, headers = (source["source"], source.get("headers", [])) if source else ("", [])
+        if url and headers != self._headers:
+            if self._streaming:
+                url = ""
+            else:
+                self.player.http_header_fields = self._headers = headers
+        if url == self._next:
+            return
+        self._next = ""
+        self.player.command("playlist-clear")
+        if url:
+            self.player.command("loadfile", url, "append")
+            self._next, self._next_id = url, (self.player.playlist or [{}])[-1].get("id")
 
     def _ensure_renderer(self):
         if self.frames is None and self.videoCapable:
@@ -142,7 +183,7 @@ class Audio(QObject):
         self.frames.start()
         self._video_token += 1
         token = self._video_token
-        self.player.http_header_fields = source.get("headers", [])
+        self.player.http_header_fields = self._headers = source.get("headers", [])
         self.player.command_async("video-add", source["source"], "select", callback=lambda error, result: self.videoAttached.emit(token, error is None))
         return token
 
@@ -157,6 +198,7 @@ class Audio(QObject):
 
     def stop(self):
         self._reset_options()
+        self._next = ""
         self.player.stop()
 
     def close(self):

@@ -552,7 +552,10 @@ class Playback(QObject):
         self._position, self._duration = float(position), track_duration(self.currentTrack)
         self._source_kind, self._message = "", ""
         self._start_position, self._want_paused = float(position), paused
-        if self.audio:
+        from_prepared = (self.worker is not None and not self._fixture and adopt is None and not force and not damaged
+                   and self._usable(self._prepared.get(video_id), video_id))
+        if self.audio and not from_prepared:
+            # Stopping would also drop the song libmpv preloaded.
             self.audio.stop()
         if not force:
             self._retried_source = False
@@ -571,7 +574,7 @@ class Playback(QObject):
             self._request_started = time.monotonic()
             if adopt is not None:
                 self._request = adopt
-            elif not force and not damaged and self._usable(prepared, video_id):
+            elif from_prepared:
                 # A prefetched signed URL plays immediately without a worker round trip.
                 self._local_request_id -= 1
                 self._request = identifier = self._local_request_id
@@ -1211,6 +1214,7 @@ class Playback(QObject):
 
     def _prepare_next(self):
         upcoming = self.queue.peek(automatic=True)
+        self._preload(upcoming)
         if upcoming is None and self._loaded and self._radio_request is None and self._continues_with_radio():
             # Fetch the continuation radio while the last song plays, not after it ends.
             self._radio_prefetch = True
@@ -1232,6 +1236,16 @@ class Playback(QObject):
             self._preparing_video = wanted[0]
             self._preparing_warm = wanted[0] == self._warm_target
             self._prepare_request = self.prefetch_worker.request("resolve", {"data_dir": str(self.data_dir), "videoId": wanted[0]})
+
+    def _preload(self, entry):
+        if not self.audio or not self._loaded:
+            return
+        track = entry["track"] if entry else {}
+        video_id = track.get("videoId", "")
+        source = self._prepared.get(video_id)
+        eligible = (self._fresh(source, video_id) and track.get("available", True) is not False
+                    and not (self._skip_disliked and track.get("rating") == "DISLIKE"))
+        self.audio.preload(source if eligible else None)
 
     def _warm_aside(self, wanted):
         """Resolve a hovered song on the idle click worker while a queue prefetch is busy.

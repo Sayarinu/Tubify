@@ -237,15 +237,15 @@
     "source": "fixture",
     "measurements": {
       "steady_pss_mib": 322.248,
-      "warmed_click_audio_p95_ms": 158.219,
-      "cold_click_audio_p95_ms": 147.369
+      "warmed_click_audio_p95_ms": 79.1,
+      "cold_click_audio_p95_ms": 80.752
     },
     "targets": {
       "steady_pss_mib": 250,
       "warmed_click_audio_p95_ms": 100,
       "cold_click_audio_p95_ms": "reported, not gated"
     },
-    "enforced": "Neither new target is enforced yet: the current head misses both. The change whose evidence meets a target adds it to ENFORCED in release_gate.py. The LUNE-349 limits, including 300 MiB PSS on that run, stay enforced.",
+    "enforced": "warmed_click_audio_p95_ms is enforced from LUNE-984, whose fixture evidence meets it. steady_pss_mib is not enforced yet: the current head misses it. The LUNE-349 limits, including 300 MiB PSS on that run, stay enforced.",
     "memory": {
       "command": "measure_resources.py --seconds 2100 --output <file> -- python native/tests/smoke_visual.py --soak-seconds 1800",
       "content": "Fixture views cycled every second while a generated silent WAV plays through the real source worker and libmpv null output",
@@ -274,147 +274,192 @@
       "passed": true
     },
     "click_audio": {
+      "ticket": "LUNE-984",
       "command": "QT_QPA_PLATFORM=offscreen benchmark_interaction.py --click-audio --samples 20 --output <file>",
-      "content": "Fixture: silent WAV over local HTTPS through two in-process resolve lanes",
-      "extraction": "none; fixture resolve delay 0 ms",
+      "content": "Fixture: silent WAV over local HTTPS through two in-process resolve lanes and a fixture pages lane",
+      "server": "The fixture HTTPS server runs in its own process from LUNE-984. In the app's process it waited on Python's interpreter lock while the app worked, which added about 55 ms to every stream open (LUNE-978 to LUNE-983 numbers include it).",
+      "extraction": "none; fixture resolve and page delay 0 ms",
       "audio_output": "libmpv null",
       "endpoint": "From the Playback call a click makes (next or playTracks) to libmpv's playback-restart for the new song",
       "click_audio": {
         "next": {
           "count": 20,
-          "median_ms": 148.519,
-          "p95_ms": 160.468,
-          "max_ms": 160.847
+          "median_ms": 1.669,
+          "p95_ms": 1.94,
+          "max_ms": 2.123
         },
         "hovered": {
           "count": 20,
-          "median_ms": 130.688,
-          "p95_ms": 139.749,
-          "max_ms": 141.188
+          "median_ms": 75.911,
+          "p95_ms": 79.128,
+          "max_ms": 79.346
+        },
+        "card": {
+          "count": 20,
+          "median_ms": 73.792,
+          "p95_ms": 79.042,
+          "max_ms": 79.859
         },
         "cold": {
           "count": 20,
-          "median_ms": 134.745,
-          "p95_ms": 147.369,
-          "max_ms": 179.775
+          "median_ms": 78.085,
+          "p95_ms": 80.752,
+          "max_ms": 92.73
         }
       },
       "first_progress": {
         "next": {
           "count": 20,
-          "median_ms": 226.679,
-          "p95_ms": 246.021,
-          "max_ms": 247.863
+          "median_ms": 48.803,
+          "p95_ms": 49.716,
+          "max_ms": 49.754
         },
         "hovered": {
           "count": 20,
-          "median_ms": 195.021,
-          "p95_ms": 228.079,
-          "max_ms": 235.932
+          "median_ms": 97.608,
+          "p95_ms": 98.491,
+          "max_ms": 98.679
+        },
+        "card": {
+          "count": 20,
+          "median_ms": 88.397,
+          "p95_ms": 107.572,
+          "max_ms": 107.64
         },
         "cold": {
           "count": 20,
-          "median_ms": 217.835,
-          "p95_ms": 229.208,
-          "max_ms": 282.531
+          "median_ms": 98.868,
+          "p95_ms": 99.851,
+          "max_ms": 101.933
         }
       },
       "click_to_loadfile": {
         "next": {
           "count": 20,
-          "median_ms": 18.779,
-          "p95_ms": 20.392,
-          "max_ms": 20.56
+          "median_ms": 0.801,
+          "p95_ms": 0.991,
+          "max_ms": 1.024
         },
         "hovered": {
           "count": 20,
-          "median_ms": 1.751,
-          "p95_ms": 2.116,
-          "max_ms": 5.201
+          "median_ms": 0.778,
+          "p95_ms": 0.991,
+          "max_ms": 1.049
+        },
+        "card": {
+          "count": 20,
+          "median_ms": 0.825,
+          "p95_ms": 1.143,
+          "max_ms": 1.36
         },
         "cold": {
           "count": 20,
-          "median_ms": 1.764,
-          "p95_ms": 5.481,
-          "max_ms": 7.417
+          "median_ms": 1.066,
+          "p95_ms": 1.275,
+          "max_ms": 1.318
         }
       },
       "samples_ms": {
         "cold": [
-          179.775,
-          125.248,
-          130.488,
-          129.724,
-          141.562,
-          132.733,
-          109.423,
-          136.98,
-          147.369,
-          136.459,
-          125.101,
-          141.189,
-          129.779,
-          136.081,
-          140.427,
-          141.114,
-          130.733,
-          131.228,
-          141.531,
-          133.408
+          92.73,
+          78.911,
+          79.66,
+          80.752,
+          78.403,
+          79.311,
+          79.083,
+          78.129,
+          78.042,
+          73.602,
+          73.764,
+          73.787,
+          72.534,
+          73.651,
+          74.534,
+          80.347,
+          72.168,
+          78.8,
+          73.255,
+          77.724
         ],
         "next": [
-          152.187,
-          148.212,
-          142.016,
-          147.611,
-          155.306,
-          158.219,
-          154.54,
-          160.468,
-          147.286,
-          148.827,
-          137.284,
-          149.915,
-          160.847,
-          149.135,
-          154.367,
-          137.564,
-          136.005,
-          145.336,
-          136.592,
-          130.448
+          1.681,
+          1.94,
+          1.597,
+          1.478,
+          1.561,
+          1.489,
+          1.899,
+          1.569,
+          1.753,
+          1.527,
+          1.806,
+          1.657,
+          1.643,
+          1.54,
+          1.739,
+          1.855,
+          1.771,
+          2.123,
+          1.73,
+          1.442
         ],
         "hovered": [
-          124.732,
-          130.297,
-          130.006,
-          125.385,
-          132.462,
-          139.749,
-          136.111,
-          124.98,
-          135.232,
-          125.961,
-          130.405,
-          136.4,
-          132.04,
-          136.755,
-          120.684,
-          117.724,
-          141.188,
-          130.97,
-          113.496,
-          135.118
+          72.674,
+          78.926,
+          78.337,
+          79.1,
+          72.499,
+          77.989,
+          79.346,
+          72.785,
+          78.787,
+          77.789,
+          78.714,
+          79.128,
+          73.64,
+          72.757,
+          72.352,
+          72.759,
+          74.034,
+          73.654,
+          73.579,
+          78.934
+        ],
+        "card": [
+          78.92,
+          73.508,
+          72.851,
+          74.478,
+          73.524,
+          79.042,
+          78.35,
+          73.809,
+          73.206,
+          72.739,
+          73.775,
+          73.952,
+          79.859,
+          72.667,
+          72.24,
+          77.768,
+          78.996,
+          73.633,
+          78.946,
+          72.324
         ]
       },
       "failures": {
         "cold": 0,
         "next": 0,
-        "hovered": 0
+        "hovered": 0,
+        "card": 0
       },
+      "card_unprepared": 0,
       "renderer": "Offscreen software",
-      "qml_clean": true,
-      "finding": "The app reaches loadfile within about 2 ms for clicks and 19 ms for Next; most of the time is libmpv opening the stream and starting audio. First time-pos above zero arrives one null-output period (about 90 ms) after playback starts."
+      "same_harness_before": "Before LUNE-984's player change, with the same out-of-process server: warmed p95 79.7 ms, Next median 73.6 ms (null output); 80.3 ms and 74.8 ms with PulseAudio.",
+      "pulse_output": "With --audio-output pulse after the change: warmed p95 79.3 ms, Next median 2.1 ms, cold p95 80.3 ms. Opening the real output costs no measurable time.",
+      "finding": "libmpv now opens the prepared Next song while the current one plays, so Next starts in about 2 ms. Hovered and card clicks still open their stream on click: about 75 ms here, almost all the TLS handshake with the local server and libavformat probing the WAV fixture (about 30 ms; the opus and m4a fixtures probe in under 1 ms)."
     },
     "real_account": {
       "status": "pending",

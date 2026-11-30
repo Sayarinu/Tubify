@@ -46,6 +46,7 @@ class FakeAudio(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.loads = []
+        self.preloads = []
         self.stops = 0
         self.paused = False
         self.video, self.attached = [], []
@@ -60,6 +61,9 @@ class FakeAudio(QObject):
 
     def load(self, source, position, paused):
         self.loads.append((source, position, paused))
+
+    def preload(self, source):
+        self.preloads.append(source)
 
     def setSpeakerFill(self, value):
         self.speaker_fill = value
@@ -678,6 +682,41 @@ def test_prefetch_worker_resolves_next_songs_one_at_a_time(tmp_path):
     player.next()
     app.processEvents()
     assert prefetch.requests[-1][1]["videoId"] == QUEUE[5]["videoId"] and len(prefetch.requests) == 5
+    player.close()
+
+
+def test_the_prepared_next_song_is_preloaded_and_starts_without_a_stop(tmp_path):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker, prefetch = FakeWorker(), FakeWorker()
+    player = Playback(tmp_path, worker, audio_factory=FakeAudio, prefetch_worker=prefetch)
+    player.playTracks(QUEUE)
+    worker.succeeded.emit(1, remote(QUEUE[0]["videoId"]))
+    assert player.audio.preloads[-1] is None
+    prefetch.succeeded.emit(1, remote(QUEUE[1]["videoId"]))
+    assert player.audio.preloads[-1]["videoId"] == QUEUE[1]["videoId"]
+    stops = player.audio.stops
+    player.next()
+    app.processEvents()
+    assert player.audio.loads[-1][0]["videoId"] == QUEUE[1]["videoId"] and player.audio.stops == stops
+    assert player.audio.preloads[-1] is None
+    prefetch.succeeded.emit(2, remote(QUEUE[3]["videoId"]))
+    player.moveToManual(player.queue.source[3]["key"])
+    assert player.audio.preloads[-1]["videoId"] == QUEUE[3]["videoId"]
+    player.play({"videoId": "otherclick1", "title": "Clicked", "duration": 90})
+    assert player.audio.stops == stops + 1
+    player.close()
+
+
+def test_unplayable_or_disliked_next_songs_are_not_preloaded(tmp_path):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker, prefetch = FakeWorker(), FakeWorker()
+    player = Playback(tmp_path, worker, audio_factory=FakeAudio, prefetch_worker=prefetch)
+    tracks = [QUEUE[0], {**QUEUE[1], "rating": "DISLIKE"}]
+    player._remember_source(remote(QUEUE[1]["videoId"]))
+    player.setSkipDisliked(True)
+    player.playTracks(tracks)
+    worker.succeeded.emit(1, remote(QUEUE[0]["videoId"]))
+    assert player.audio.preloads and player.audio.preloads[-1] is None
     player.close()
 
 
