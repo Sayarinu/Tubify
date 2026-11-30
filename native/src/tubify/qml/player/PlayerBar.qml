@@ -15,6 +15,8 @@ Rectangle {
     readonly property bool sleepMenuOpen: sleepMenu.opened
     property bool compact: width < 1100
     readonly property bool dense: width < 850
+    // The cover's side; the next song's artwork is preloaded at this size.
+    readonly property int coverSize: dense ? 48 : 68
     Connections {
         target: appState
         function onAppearanceChanged() { titleViewport.updateScroll(); artistViewport.updateScroll() }
@@ -34,7 +36,7 @@ Rectangle {
     Item {
         id: track
         x: 16; width: root.dense ? root.width * 0.28 : Math.min(380, root.width * 0.34); height: parent.height
-        Cover { id: cover; anchors.verticalCenter: parent.verticalCenter; width: root.dense ? 48 : 68; height: width; radius: Theme.radiusSmall; source: playerState.currentTrack.thumbnail || ""; mediaKey: playerState.currentTrack.videoId || playerState.currentTrack.id || ""; accent: themeState.selected }
+        Cover { id: cover; anchors.verticalCenter: parent.verticalCenter; width: root.coverSize; height: width; radius: Theme.radiusSmall; source: playerState.currentTrack.thumbnail || ""; mediaKey: playerState.currentTrack.videoId || playerState.currentTrack.id || ""; accent: themeState.selected }
         Column {
             x: root.dense ? 56 : 80; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; spacing: 5
             Item {

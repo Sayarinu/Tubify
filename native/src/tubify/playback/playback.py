@@ -12,6 +12,7 @@ from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
 
 from .audio import Audio
 from .queue import Queue
+from .queue_model import QueueModel
 from ..util import atomic_write, needs_reconnect, parse_duration
 from .video import has_video
 
@@ -144,6 +145,7 @@ class Playback(QObject):
             radio_worker.succeeded.connect(self._radio_result)
             radio_worker.failed.connect(self._radio_failed)
         self.changed.connect(self._check_entries)
+        self._queue_model = QueueModel(self, self)
         self.save_timer = QTimer(self)
         self.save_timer.setInterval(10000)
         self.save_timer.timeout.connect(self.save)
@@ -217,6 +219,10 @@ class Playback(QObject):
             self._entries = [{**entry["track"], "key": entry["key"], "current": group == "Now playing", "group": group,
                               "movable": group != "Now playing"} for group, entries in groups for entry in entries]
         return self._entries
+
+    @Property(QObject, constant=True)
+    def queueModel(self):
+        return self._queue_model
 
     def _check_entries(self):
         if self._signature(self._entry_groups()) != self._entries_signature:

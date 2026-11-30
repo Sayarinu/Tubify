@@ -38,20 +38,22 @@ ApplicationWindow {
     palette.light: themeState.border
     palette.dark: themeState.background
     palette.link: themeState.accent
-    // Warm the artwork caches for the next songs so track changes never show a blank cover.
-    Repeater {
-        model: (playerState.upcomingTracks || []).filter(track => !!track.videoId).reduce((items, track) => items.concat([
-            { url: track.thumbnail || "", size: 136 },
-            { url: downloadsState.artworkSource(track, Math.ceil(720 * Screen.devicePixelRatio * appState.uiScaleFactor)), size: Math.ceil(720 * Screen.devicePixelRatio * appState.uiScaleFactor) }
-        ]), [])
-        delegate: Image {
-            required property var modelData
-            visible: false
-            asynchronous: true
-            source: modelData.url
-            sourceSize.width: modelData.size
-            sourceSize.height: modelData.size
+    // Warm the image cache with the next song's cover at the player bar's size, so a track change never shows a blank cover.
+    Image {
+        objectName: "nextArtworkPreload"
+        readonly property var track: (playerState.upcomingTracks || [])[0] || ({})
+        readonly property string key: track.videoId || ""
+        readonly property int size: Math.ceil(player.coverSize * Screen.devicePixelRatio * appState.uiScaleFactor)
+        visible: false
+        asynchronous: true
+        // The same source the bar's cover picks: a saved cover first, then the song's thumbnail.
+        source: {
+            if (!key || !downloadsState.initialized) return ""
+            downloadsState.artworkRevision
+            return downloadsState.artworkFor(key) || track.thumbnail || ""
         }
+        sourceSize.width: size
+        sourceSize.height: size
     }
     property bool wideNavigation: true
     readonly property bool compactNavigation: !window.chromeHidden && window.panelOpen && uiRoot.width < 780
@@ -334,8 +336,8 @@ ApplicationWindow {
             // The player reaches the bar; pages keep their gap above it.
             height: covering ? coverArea.height : parent.height + content.anchors.bottomMargin
             z: 1
-            // Stays loaded between opens, so its artwork is already on screen when it slides in.
-            active: playerState.hasTrack || appState.expanded || window.immersiveClosing
+            // Loaded only while open or sliding; the page beneath keeps its route, scroll and focus.
+            active: appState.expanded || window.immersiveOpening || window.immersiveClosing
             visible: appState.expanded || covering
             // The closing pane only animates; input and focus belong to the pages beneath it.
             enabled: appState.expanded
@@ -445,10 +447,11 @@ ApplicationWindow {
                 anchors.fill: parent
                 anchors.topMargin: panelHeader.height
                 transform: Translate { x: panelPages.shift }
-                LyricsPane { visible: sidePanel.shownPage === "Lyrics"; anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16 }
-                QueuePane { visible: sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Queue"; anchors.fill: parent; showCloseButton: false }
-                RecentlyPlayedPane { visible: sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Recently played"; anchors.fill: parent }
-                NowPlayingPane { visible: sidePanel.shownPage === "NowPlaying"; anchors.fill: parent }
+                // Each pane is built only while the panel shows it, including its slide out.
+                Loader { active: sidePanel.visible && sidePanel.shownPage === "Lyrics"; anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; sourceComponent: LyricsPane {} }
+                Loader { active: sidePanel.visible && sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Queue"; anchors.fill: parent; sourceComponent: QueuePane { showCloseButton: false } }
+                Loader { active: sidePanel.visible && sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Recently played"; anchors.fill: parent; sourceComponent: RecentlyPlayedPane {} }
+                Loader { active: sidePanel.visible && sidePanel.shownPage === "NowPlaying"; anchors.fill: parent; sourceComponent: NowPlayingPane {} }
             }
         }
         DockHeader {
