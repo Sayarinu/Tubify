@@ -40,7 +40,7 @@ class Worker(QObject):
         self.idle_timer.setSingleShot(True)
         self.idle_timer.setInterval(idle_ms)
         self.idle_timer.timeout.connect(self._hibernate)
-        self._idle_ms, self._hibernating = idle_ms, False
+        self._idle_ms, self._hibernating, self._held = idle_ms, False, False
         self._queue = deque()
         self._active = None
         self._buffer = b""
@@ -71,10 +71,19 @@ class Worker(QObject):
             # An idle stop already under way comes straight back warm once the process exits.
             self._idle_stop = False
         elif self.process.state() == QProcess.ProcessState.Running:
-            if self._idle_ms and not self._active and not self._queue:
+            if self._idle_ms and not self._held and not self._active and not self._queue:
                 self.idle_timer.start()
         else:
             self.prestart()
+
+    def hold(self, held):
+        """While held, a process stays up instead of idling out, starting warm again if it had idled out."""
+        self._held = bool(held)
+        if self._held:
+            self.idle_timer.stop()
+            self.keepWarm()
+        elif self._idle_ms and not self._active and not self._queue and self.process.state() == QProcess.ProcessState.Running:
+            self.idle_timer.start()
 
     def ready(self):
         """True when a running process has nothing to do, so a request starts at once."""
@@ -147,7 +156,7 @@ class Worker(QObject):
                 else:
                     self.failed.emit(identifier, response["error"])
                 QTimer.singleShot(0, self._pump)
-                if self._idle_ms:
+                if self._idle_ms and not self._held:
                     self.idle_timer.start()
             except (ValueError, TypeError, AttributeError):
                 self._protocol_error()
@@ -225,7 +234,7 @@ class Worker(QObject):
             self._pump()
 
     def _hibernate(self):
-        if not self._active and not self._queue and self.process.state() == QProcess.ProcessState.Running:
+        if not self._held and not self._active and not self._queue and self.process.state() == QProcess.ProcessState.Running:
             self._hibernating, self._idle_stop = True, True
             self._signal_process()
             QTimer.singleShot(1000, self._kill_idle)

@@ -22,7 +22,14 @@ ORDER_SORTS = {"a_to_z": ("title", False), "z_to_a": ("title", True), **NUMBER_O
 MEMORY_ROUTES = set(SECTIONS.values()) | {"history", "home", "explore"}
 MEMORY_TTL = 300
 MEMORY_LIMIT = 48
+MEMORY_ROWS = 5000
 ALWAYS_REVALIDATE = {"history"}
+
+
+def _rows(data):
+    shelves = data.get("shelves")
+    shelves = shelves if isinstance(shelves, list) else []
+    return len(data.get("items") or []) + sum(len(shelf.get("items") or []) for shelf in shelves if isinstance(shelf, dict))
 
 
 def _without_positions(data):
@@ -316,8 +323,11 @@ class CatalogView(QObject):
             return
         self._memory.pop(key, None)
         self._memory[key] = {"data": {**self._data, "items": list(self._data["items"])}, "saved": time.monotonic(), "dirty": False}
-        while len(self._memory) > MEMORY_LIMIT:
+        while len(self._memory) > 1 and self._over_budget():
             self._memory.popitem(last=False)
+
+    def _over_budget(self):
+        return len(self._memory) > MEMORY_LIMIT or sum(_rows(entry["data"]) for entry in self._memory.values()) > MEMORY_ROWS
 
     @Slot()
     @Slot("QStringList")

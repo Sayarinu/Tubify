@@ -3,27 +3,16 @@
 import json
 import os
 from pathlib import Path
-import sqlite3
 import sys
 import time
 
 from .account.auth import AuthError, AuthService
-from .catalog.catalog import STABLE_ROUTES, Catalog, CatalogError
-from .account.credentials import CredentialError, remove_old_entries
-from .account.session import SessionError
-from .catalog.store import MetadataStore
-from .playback.media import MediaFiles
-from .playback.sources import SourceError, Sources
-from .downloads.downloads import DownloadError, Downloads
-from .local.library import LibraryError, LocalLibrary
-from .catalog.mutations import ActionError, perform
-from .catalog.playlist_ops import PlaylistError, perform as playlist_action
-from .lyrics.lyric_data import Lyrics, LyricsError
-from .lyrics.lyric_providers import ProviderUnavailable, provider_key
-from .integrations.lastfm_service import LastFmService, LastFmError
 from .util import session_rejected
 
-
+SAFE_ERRORS = {"account.auth": "AuthError", "account.credentials": "CredentialError", "account.session": "SessionError",
+               "catalog.catalog": "CatalogError", "playback.sources": "SourceError", "downloads.downloads": "DownloadError",
+               "local.library": "LibraryError", "catalog.mutations": "ActionError", "catalog.playlist_ops": "PlaylistError",
+               "lyrics.lyric_data": "LyricsError", "lyrics.lyric_providers": "ProviderUnavailable"}
 PLAYLIST_ACTIONS = {"playlist_create", "playlist_rename", "playlist_delete", "playlist_add", "playlist_remove", "playlist_move"}
 # Edits that delayed catalog reads must not undo (see _catalog).
 REMEMBERED_CHANGES = {"playlist_rename", "playlist_remove", "playlist_move", "playlist_delete"}
@@ -44,6 +33,8 @@ def _maintenance(service, payload, resources, progress):
 
 
 def _lastfm(service, payload, resources, progress):
+    from .integrations.lastfm_service import LastFmService, LastFmError
+
     lastfm = _shared(resources, "lastfm", payload, LastFmService)
     try:
         return lastfm.perform(payload.get("action"), payload)
@@ -59,10 +50,14 @@ def _artwork(service, payload, resources, progress):
 
 
 def _lyrics_key(service, payload, resources, progress):
+    from .lyrics.lyric_providers import provider_key
+
     return provider_key(payload.get("action"), payload.get("value", ""))
 
 
 def _lyrics(service, payload, resources, progress):
+    from .lyrics.lyric_data import Lyrics
+
     lyrics = _shared(resources, "lyrics", payload, lambda root: Lyrics(service, root))
     return lyrics.fetch(payload["videoId"], bool(payload.get("refresh")), payload.get("track"), payload.get("options"))
 
@@ -81,6 +76,8 @@ def _schedule(downloads, payload, progress):
 
 
 def _schedule_all(downloads, payload, progress):
+    from .downloads.downloads import DownloadError
+
     playlists = payload.get("playlists")
     if not isinstance(playlists, list) or len(playlists) > 10000:
         raise DownloadError("Choose playlists to download.")
@@ -125,6 +122,8 @@ DOWNLOAD_OPERATIONS = {
 
 
 def _downloads(operation, service, payload, resources, progress):
+    from .downloads.downloads import DownloadError, Downloads
+
     downloads = _shared(resources, "downloads", payload, lambda root: Downloads(service, root))
     action = DOWNLOAD_OPERATIONS.get(operation)
     if action is None:
@@ -144,6 +143,8 @@ LOCAL_OPERATIONS = {
 
 def _local(operation, service, payload, resources, progress):
     """Local music works without an account: these operations never touch the session."""
+    from .local.library import LibraryError, LocalLibrary
+
     library = _shared(resources, "local", payload, LocalLibrary)
     action = LOCAL_OPERATIONS.get(operation)
     if action is None:
@@ -161,6 +162,8 @@ def _account_change(change):
 
 
 def _restore(service, payload, resources, progress):
+    from .account.credentials import CredentialError, remove_old_entries
+
     result = service.restore()
     if (payload or {}).get("removeOldEntries"):
         try:
@@ -172,7 +175,25 @@ def _restore(service, payload, resources, progress):
     return result
 
 
+def _account_warmup(service, payload, resources, progress):
+    try:
+        from .catalog.catalog import Catalog  # noqa: F401
+        from .catalog.store import MetadataStore  # noqa: F401
+        from ytmusicapi import YTMusic  # noqa: F401
+
+        # A keychain read can ask for approval on macOS, so there the first real request makes it.
+        if service.session is None and sys.platform != "darwin":
+            service.restore()
+        if service.session is not None:
+            service.catalog()
+    except Exception:
+        pass
+    return {"ready": service.session is not None}
+
+
 def _account_history(service, payload, resources, progress):
+    from .catalog.mutations import ActionError
+
     client = service.catalog()
     response = client.add_history_item(client.get_song(payload["videoId"]))
     if response.status_code != 204:
@@ -183,6 +204,13 @@ def _account_history(service, payload, resources, progress):
 
 
 def _account_action(service, payload, resources, progress):
+    import sqlite3
+
+    from .catalog.catalog import STABLE_ROUTES
+    from .catalog.mutations import perform
+    from .catalog.playlist_ops import perform as playlist_action
+    from .catalog.store import MetadataStore
+
     client = service.catalog()
     if payload["action"] in PLAYLIST_ACTIONS:
         result = playlist_action(client, payload["action"], payload)
@@ -203,6 +231,9 @@ def _account_action(service, payload, resources, progress):
 
 
 def _catalog(service, payload, resources, progress):
+    from .catalog.catalog import Catalog
+    from .catalog.store import MetadataStore
+
     # Keep delayed read responses from undoing confirmed edits or skipping songs.
     changes = [change for change in resources.get("playlist_changes", []) if time.time() - change["saved"] < 30][-100:]
     resources["playlist_changes"] = changes
@@ -214,6 +245,9 @@ def _catalog(service, payload, resources, progress):
 
 
 def _sources(service, payload, resources):
+    from .playback.media import MediaFiles
+    from .playback.sources import Sources
+
     root = str(Path(payload["data_dir"]).resolve())
     if root not in resources:
         resources[root] = Sources(service, MediaFiles(Path(root) / "media"))
@@ -227,6 +261,9 @@ def _warmup(service, payload, resources, progress):
 def _resolve(service, payload, resources, progress):
     identifier = payload.get("videoId")
     if isinstance(identifier, str) and identifier.startswith("local:"):
+        from .local.library import LibraryError, LocalLibrary
+        from .playback.sources import SourceError
+
         # A local file plays without the account or the network.
         library = _shared(resources, "local", payload, LocalLibrary)
         try:
@@ -251,6 +288,7 @@ OPERATIONS = {
     "import_browser": _account_change(lambda service, payload: service.import_browser([name for name in payload.get("browsers", []) if isinstance(name, str)])),
     "sign_out": _account_change(lambda service, payload: service.sign_out()),
     "verify_session": lambda service, payload, resources, progress: service.verify(),
+    "account_warmup": _account_warmup,
     "account_history": _account_history,
     "account_action": _account_action,
     "catalog": _catalog,
@@ -275,14 +313,18 @@ def handle(service, request, resources=None, progress=None):
     return action(service, payload, resources, progress)
 
 
-def safe_error(error):
-    if isinstance(error, LastFmError):
-        return {"code": "lastfm_" + error.code, "message": str(error)}
-    if isinstance(error, (AuthError, CredentialError, SessionError, CatalogError, SourceError, DownloadError, LibraryError, ActionError, PlaylistError, LyricsError, ProviderUnavailable)):
-        return {"code": type(error).__name__, "message": str(error)}
-    import requests
+def _loaded_error_classes(names):
+    modules = ((sys.modules.get(__package__ + "." + module), name) for module, name in names.items())
+    return tuple(getattr(module, name) for module, name in modules if module)
 
-    if isinstance(error, (requests.ConnectionError, requests.Timeout)):
+
+def safe_error(error):
+    if isinstance(error, _loaded_error_classes({"integrations.lastfm_service": "LastFmError"})):
+        return {"code": "lastfm_" + error.code, "message": str(error)}
+    if isinstance(error, _loaded_error_classes(SAFE_ERRORS)):
+        return {"code": type(error).__name__, "message": str(error)}
+    requests = sys.modules.get("requests")
+    if requests and isinstance(error, (requests.ConnectionError, requests.Timeout)):
         return {"code": "offline", "message": "YouTube Music could not be reached. Downloads remain available offline."}
     if session_rejected(error):
         return {"code": "reconnect", "message": "Your session needs reconnecting. Downloaded music remains available."}

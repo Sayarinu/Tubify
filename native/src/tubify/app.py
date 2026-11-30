@@ -251,7 +251,7 @@ def main(argv=None):
     controller.lifecycleState = Lifecycle(data / "settings.ini", player, controller.trayState, parent=controller, startup=startup)
     downloads = DownloadView(media_data, fixture=args.fixture, parent=controller, settings_path=data / "settings.ini")
     downloads.tracksRequested.connect(lambda tracks, index: player.playTracks(tracks, index, "Downloads"))
-    player.trackStarted.connect(lambda track: downloads.refresh())
+    player.trackStarted.connect(downloads.playbackStarted)
     account.connectedChanged.connect(lambda: downloads.setAccountAvailable(account.connected))
     account.sessionChanged.connect(downloads.resetSession)
     # Downloads stay: they are files the person chose to keep.
@@ -283,7 +283,7 @@ def main(argv=None):
     actions.applied.connect(browse.applyAction)
     library = Library(controller, account, catalog, player, browse, actions, cache / "metadata.sqlite3", fixture=fixture, parent=controller)
     controller.lastFm = LastFm(player, data / "settings.ini", media_data, parent=controller, fixture=args.fixture)
-    Listening(account, player, cache / "metadata.sqlite3", parent=controller)  # kept alive by its Qt parent
+    Listening(account, player, cache / "metadata.sqlite3", parent=controller, history_worker=prefetch_worker)  # kept alive by its Qt parent
     lyrics = LyricView(account, player, media_data, fixture=args.fixture, parent=controller, settings_path=data / "settings.ini")
     lyrics.openRequested.connect(lambda: controller.setLyricsOpen(True))
     player.trackStarted.connect(lyrics.playbackStarted)

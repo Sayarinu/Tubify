@@ -53,3 +53,13 @@ def test_history_records_after_progress_once_and_does_not_queue_while_disconnect
     account.connected, account.busy = True, True
     player.positionChanged.emit()
     assert len(worker.requests) == 1
+
+
+def test_history_can_go_through_another_worker(tmp_path):
+    QCoreApplication.instance() or QCoreApplication([])
+    account, player, history = Account(), Player(), Worker()
+    account.worker = Worker()
+    listening = Listening(account, player, tmp_path / "cache.sqlite3", history_worker=history)
+    player.position = 5
+    player.positionChanged.emit()
+    assert [operation for operation, _ in history.requests] == ["account_history"] and not account.worker.requests

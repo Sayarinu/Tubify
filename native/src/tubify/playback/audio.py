@@ -14,6 +14,8 @@ NETWORK_OPTIONS = {
     "network_timeout": 15,
     "stream_lavf_o": "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5",
 }
+AUDIO_CACHE = {"demuxer_max_bytes": "16MiB", "demuxer_max_back_bytes": "8MiB"}
+VIDEO_CACHE = {"demuxer_max_bytes": "64MiB", "demuxer_max_back_bytes": "16MiB"}
 
 
 class Audio(QObject):
@@ -33,7 +35,7 @@ class Audio(QObject):
         import mpv
 
         # mc lets a video added to playing audio reach it within a second; mpv's default takes several.
-        options = dict(vid="no", vo="null", mc=1, ytdl=False, load_scripts=False, config=False, terminal=False, msg_level="all=no", idle=True, audio_client_name="Tubify", hwdec="no", **NETWORK_OPTIONS)
+        options = dict(vid="no", vo="null", mc=1, ytdl=False, load_scripts=False, config=False, terminal=False, msg_level="all=no", idle=True, audio_client_name="Tubify", hwdec="no", **NETWORK_OPTIONS, **AUDIO_CACHE)
         if output:
             options["ao"] = output
         self.player = mpv.MPV(**options)
@@ -91,8 +93,13 @@ class Audio(QObject):
         self._speaker_fill.failed = False
         self._refresh_options()
 
+    def _cache(self, limits):
+        for name, value in limits.items():
+            setattr(self.player, name, value)
+
     def load(self, source, position=0, paused=False):
         self._reset_options()
+        self._cache(AUDIO_CACHE)
         self.player.http_header_fields = source.get("headers", [])
         self.player.pause = paused
         self.player.loadfile(source["source"], start=str(max(0, position)))
@@ -116,6 +123,7 @@ class Audio(QObject):
         """
         enabled = bool(enabled) and self._ensure_renderer()
         if enabled:
+            self._cache(VIDEO_CACHE)
             self.frames.start()
         elif self.frames is not None:
             self.frames.clear()
@@ -130,6 +138,7 @@ class Audio(QObject):
         """
         if not self._ensure_renderer():
             return 0
+        self._cache(VIDEO_CACHE)
         self.frames.start()
         self._video_token += 1
         token = self._video_token

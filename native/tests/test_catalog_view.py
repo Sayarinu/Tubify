@@ -276,3 +276,23 @@ def test_page_keeps_loading_while_the_session_renews_then_reloads(tmp_path):
     worker.failed.emit(2, {"code": "reconnect", "message": "Reconnect"})
     account.renewalFinished.emit(False)
     assert not view.busy and "reconnecting" in view.error and len(worker.requests) == 2
+
+
+def test_large_pages_share_a_row_budget_and_the_latest_page_always_stays(tmp_path, monkeypatch):
+    from tubify.catalog import catalog_view
+
+    monkeypatch.setattr(catalog_view, "MEMORY_ROWS", 5)
+    worker, account, view = memory_view(tmp_path)
+    view.load("library_albums", {})
+    worker.succeeded.emit(1, {"items": songs("a", "b"), "cursor": None})
+    view.load("library_songs", {})
+    worker.succeeded.emit(2, {"items": songs("c", "d", "e", "f", "g", "h"), "cursor": None})
+    view.load("library_songs", {})
+    assert len(worker.requests) == 2 and len(view.data["items"]) == 6
+    view.load("library_albums", {})
+    assert len(worker.requests) == 3 and view.busy
+    worker.succeeded.emit(3, {"items": songs("a", "b"), "cursor": None})
+    view.load("library_artists", {})
+    worker.succeeded.emit(4, {"items": songs("x"), "cursor": None})
+    view.load("library_albums", {})
+    assert len(worker.requests) == 4 and not view.busy
