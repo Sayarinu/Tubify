@@ -10,6 +10,7 @@ import tempfile
 from PySide6.QtCore import QEvent, QStandardPaths, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QIcon, QPalette, QWindow
 from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtQuick import QQuickItem
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtWidgets import QApplication
 
@@ -41,6 +42,7 @@ from .integrations.listen_along import ListenAlongFollower, ListenAlongHost
 from .integrations.handoff import Handoff
 from .system.tray import TrayPlayer
 from .system.lifecycle import Lifecycle
+from .system.memory import MemoryTrim
 from .system.startup import StartupError, StartupRegistration
 from .system.macos import trusts_certificates
 from .system.migration import move_old_data
@@ -198,6 +200,7 @@ def main(argv=None):
     controller.maintenanceState = Maintenance(cache / "native-release.json", controller, parent=controller, fixture=args.fixture, software=args.software_rendering)
     theme = ThemeState(data / "theme.ini")
     color_sampler = ColorSampler()
+    MemoryTrim(parent=controller)  # kept alive by its Qt parent
 
     def apply_theme_palette():
         palette = QPalette()
@@ -374,6 +377,15 @@ def main(argv=None):
     elif args.smoke_test or args.screenshot:
         QTimer.singleShot(700, finish)
     result = app.exec()
+    # Deleting the window leaves released list delegates parented to the application until a later
+    # deferred-delete pass, and deleting those can release more (lists inside delegates). Any still
+    # alive once the engine is gone crash the process on exit, so flush them while the engine lives.
+    for window in engine.rootObjects():
+        window.deleteLater()
+    for _ in range(10):
+        app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        if not any(isinstance(child, QQuickItem) for child in app.children()):
+            break
     # Destroy QML bindings before their Python context disappears.
     engine.deleteLater()
     app.sendPostedEvents(None, QEvent.Type.DeferredDelete)

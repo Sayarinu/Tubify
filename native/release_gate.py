@@ -6,12 +6,13 @@ from pathlib import Path
 import sys
 
 LIMITS = {"scroll_p95_frame_ms": 16.7, "local_input_p95_ms": 100, "cold_shell_max_ms": 2000, "warm_shell_max_ms": 1000, "local_audio_max_ms": 250, "native_steady_pss_mib": 300, "native_minimized_cpu_percent_one_core": 2, "native_stream_start_p95_ms": 250, "native_skip_p95_ms": 250}
-# The current head's targets, read from the "current" section of the evidence. Steady PSS is
+# The current head's targets, read from the "current" section of performance.json. Steady PSS is
 # summed over every app process; warmed click-to-audio covers the Next song and hovered songs.
-TARGETS = {"steady_pss_mib": 250, "warmed_click_audio_p95_ms": 100}
-# Targets that block a release. A target joins this set in the change whose committed evidence
+# The project owner approved 325 MiB for steady PSS on 2026-11-30, in place of the 250 MiB goal.
+TARGETS = {"steady_pss_mib": 325, "warmed_click_audio_p95_ms": 100}
+# Targets that block a release. A target joins this set in the change whose committed measurements
 # meets it; until then the gate reports it as not yet enforced.
-ENFORCED = {"warmed_click_audio_p95_ms"}
+ENFORCED = {"steady_pss_mib", "warmed_click_audio_p95_ms"}
 # Reported for every release, never gated: a cold click waits for stream extraction.
 REPORTED = ("cold_click_audio_p95_ms",)
 
@@ -50,7 +51,7 @@ def verify(report):
 
 def main():
     try:
-        path = Path(sys.argv[1]) if len(sys.argv) == 2 else Path(__file__).parent / "evidence" / "linux-performance.json"
+        path = Path(sys.argv[1]) if len(sys.argv) == 2 else Path(__file__).parent / "performance.json"
         lines = verify(json.loads(path.read_text()))
     except (OSError, ValueError, TypeError, AttributeError) as error:
         print("Native release gate is incomplete: " + str(error), file=sys.stderr)
