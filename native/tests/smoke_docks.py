@@ -259,6 +259,16 @@ def main():
                 shell.setPanel("")
                 assert not panel.isVisible()
                 assert (player.position, player.playing, player.currentTrack, shell.page) == baseline
+                # A new artist's name shows at once, and a skeleton holds the place of the details until they arrive.
+                shell.setPanel("NowPlaying")
+                player.playTracks([{**player.currentTrack, "videoId": "dockskel001", "artists": [{"name": "Skeleton artist", "id": "UCskeleton"}]}])
+                wait(lambda: shown("nowPlayingPane"))
+                skeleton = window.findChild(QObject, "queueArtistSkeleton")
+                assert skeleton.isVisible() and window.findChild(QObject, "queueArtistImageSkeleton").isVisible()
+                assert window.findChild(QObject, "queueArtistName").property("text") == "Skeleton artist"
+                wait(lambda: not skeleton.isVisible())
+                assert not window.findChild(QObject, "queueArtistImageSkeleton").isVisible()
+                assert any(item.property("text") == "1.2M monthly audience" and item.isVisible() for item in window.findChild(QObject, "queueArtistPreview").findChildren(QObject))
                 assert not engine.property("qmlWarnings"), engine.property("qmlWarnings")
                 passed.append(True)
             except Exception:

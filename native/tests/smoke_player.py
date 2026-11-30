@@ -336,6 +336,17 @@ def main():
                 assert find("mediaMenu").property("opened")
                 QMetaObject.invokeMethod(find("mediaMenu"), "close")
                 assert (player.currentTrack, player.position, player.playing) == before
+                # The title and the artwork's right-click are the stage's only ways into the song menu.
+                stage = find("expandedPlayer")
+                assert not [item for item in visual_items(stage) if item.property("iconName") == "more" and item.isVisible()]
+                # The stage is filled with the artwork tint, and its text stays readable on it.
+                background = find("immersiveBackground")
+                settle_tint = time.monotonic() + 2
+                while background.property("color") != QColor(theme.artTint) and time.monotonic() < settle_tint:
+                    QTest.qWait(20)
+                assert background.property("color") == QColor(theme.artTint)
+                for name in ("immersiveTrackTitle", "immersiveAlbum"):
+                    assert ThemeState._contrast(find(name).property("color").name(), theme.artTint) >= 4.5, name
                 album = find("immersiveAlbum")
                 QMetaObject.invokeMethod(album, "activated")
                 settle()

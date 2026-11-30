@@ -17,6 +17,7 @@ class ArtistPreview(QObject):
         self._artist_id = ""
         self._name = self._image = self._audience = self._description = ""
         self._request = None
+        self._loading = False
         self._cache = OrderedDict()
         # Skipping through songs only looks up the one the listener stays on.
         self.settle = QTimer(self)
@@ -46,6 +47,17 @@ class ArtistPreview(QObject):
     def description(self):
         return self._description
 
+    @Property(bool, notify=changed)
+    def loading(self):
+        """The artist's details are still on their way; the name is already shown."""
+        return self._loading
+
+    def _update_loading(self):
+        loading = self.settle.isActive() or self._request is not None
+        if loading != self._loading:
+            self._loading = loading
+            self.changed.emit()
+
     def _current_artist(self):
         track = self.player.currentTrack
         if str(track.get("videoId", "")).startswith("local:"):
@@ -65,6 +77,7 @@ class ArtistPreview(QObject):
     def _refresh(self):
         if not self.shell.nowPlayingOpen:
             self.settle.stop()
+            self._update_loading()
             return
         identifier, name = self._current_artist()
         if identifier == self._artist_id and name == self._name:
@@ -78,12 +91,15 @@ class ArtistPreview(QObject):
             self.settle.stop()
         elif identifier:
             self.settle.start()
+        self._update_loading()
 
     def _load(self):
+        self.settle.stop()
         if self.fixture:
             self._store(self._artist_id, (self._name, "", "1.2M", "A fixture artist description for the now-playing view."))
         elif self.worker and self._artist_id:
             self._request = self.worker.request("catalog", {"cache_path": self.cache_path, "route": "artist", "params": {"id": self._artist_id}})
+        self._update_loading()
 
     def _store(self, identifier, values):
         self._cache[identifier] = values
@@ -99,7 +115,9 @@ class ArtistPreview(QObject):
         self._request = None
         self._store(self._artist_id, (str(result.get("title") or self._name), str(result.get("hero") or result.get("thumbnail") or ""),
                                       str(result.get("monthlyListeners") or ""), str(result.get("subtitle") or "")))
+        self._update_loading()
 
     def _failed(self, identifier, _error):
         if identifier == self._request:
             self._request = None
+            self._update_loading()
