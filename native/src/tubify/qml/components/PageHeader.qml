@@ -3,7 +3,7 @@ import "../Theme.js" as Theme
 
 // The top of every page: its title, an optional subtitle, and the page's actions on the right.
 // Put action buttons in actions. refreshing is true while the page revalidates in the background;
-// the refresh bar sits in refreshSlot, along the header's bottom edge.
+// its RefreshBar sits in refreshSlot, along the header's bottom edge.
 Item {
     id: root
     property string title: ""
@@ -57,5 +57,6 @@ Item {
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.bottom
         height: 2
         visible: root.refreshing
+        RefreshBar { anchors.fill: parent; running: root.refreshing }
     }
 }

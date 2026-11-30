@@ -13,6 +13,10 @@ Item {
     property real gutter: margins.left
     readonly property real rightGutter: margins.right
     property bool descriptionExpanded: false
+    // The first load shows skeleton shapes in place of the hero's placeholder text.
+    readonly property bool loading: catalogState.route === "artist" && catalogState.busy && !artist.title
+    // Subscription results show under the artist's buttons; the toast leaves these alone.
+    readonly property var inlineMessages: actionsState.message ? [actionsState.message] : []
     Image { id: hero; objectName: "artistHero"; y: (sections.headerItem ? sections.headerItem.y : 0) - sections.contentY; width: root.width; height: 400; source: root.artist.hero || ""; visible: !!root.artist.hero; asynchronous: true; fillMode: Image.PreserveAspectCrop; opacity: 0.45 }
     Rectangle { y: hero.y; width: root.width; height: 400; visible: !!root.artist.hero; gradient: Gradient { GradientStop { position: 0; color: "#00000000" } GradientStop { position: 1; color: themeState.background } } }
     ListView {
@@ -29,14 +33,16 @@ Item {
             Column {
                 id: summary
                 y: 224; width: parent.width
-                Text { width: parent.width; text: root.artist.title || "Artist"; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.foreground; font.pixelSize: Theme.hero; font.bold: true }
-                Text { text: root.artist.monthlyListeners ? root.artist.monthlyListeners + " monthly audience" : ""; textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: Theme.body; height: 17 }
+                LoadingSkeleton { width: parent.width; mode: "header"; active: root.loading }
+                Text { width: parent.width; visible: !root.loading; text: root.artist.title || "Artist"; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.foreground; font.pixelSize: Theme.hero; font.bold: true }
+                Text { visible: !root.loading; text: root.artist.monthlyListeners ? root.artist.monthlyListeners + " monthly audience" : ""; textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: Theme.body; height: 17 }
                 Item { width: 1; height: 16 }
                 Text { width: Math.min(parent.width, 700); text: root.artist.subtitle || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: root.descriptionExpanded ? 1000 : 2; elide: Text.ElideRight; color: themeState.foreground; font.pixelSize: Theme.body; lineHeight: 1.25 }
                 Link { objectName: "artistDescriptionToggle"; text: root.descriptionExpanded ? "Less" : "More"; restColor: themeState.foreground; font.weight: Font.DemiBold; height: 28; verticalAlignment: Text.AlignVCenter; visible: !!root.artist.subtitle; Accessible.role: Accessible.Button; onActivated: root.descriptionExpanded = !root.descriptionExpanded }
                 Item { width: 1; height: 20 }
                 Row {
                     spacing: Theme.space2
+                    visible: !root.loading
                     AppButton { id: shuffle; objectName: "artistShuffle"; text: "Shuffle"; variant: "primary"; size: "lg"; iconName: "shuffle"; enabled: !!root.artist.shuffleId; onClicked: browseState.startRadio(root.artist.shuffleId, true) }
                     AppButton { id: mix; objectName: "artistMix"; text: "Mix"; size: "lg"; enabled: !!root.artist.radioId; onClicked: browseState.startRadio(root.artist.radioId, false) }
                     AppButton {
@@ -52,6 +58,8 @@ Item {
                 }
                 Label { text: actionsState.message; visible: text.length > 0; color: themeState.secondary; wrapMode: Text.Wrap; width: parent.width }
             }
+            // Reloading the artist already shown.
+            RefreshBar { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.space5; height: 2; running: catalogState.refreshing }
         }
         delegate: Shelf {
             required property var modelData
@@ -66,10 +74,13 @@ Item {
             onMoreRequested: browseState.openSection(modelData)
             onPlayAllRequested: browseState.playItems(modelData.items)
         }
-        footer: LoadingSkeleton { width: sections.width; view: sections; mode: "shelves"; shelfSpacing: sections.spacing; minimumCardWidth: Theme.cardWidthFor(root.width) }
+        footer: Column {
+            width: sections.width
+            LoadingSkeleton { width: parent.width; view: sections; mode: "shelves"; shelfSpacing: sections.spacing; minimumCardWidth: Theme.cardWidthFor(root.width) }
+            PagingSpinner { width: parent.width }
+        }
         onContentYChanged: if (moving) catalogState.saveScroll(contentY)
     }
-    BusyIndicator { anchors.centerIn: parent; running: catalogState.busy; visible: running && (root.artist.shelves || []).length > 0 }
     RetryBanner { message: catalogState.error; busy: catalogState.busy; onRetry: catalogState.refresh() }
     property int revision: -1
     function restoreScroll() {

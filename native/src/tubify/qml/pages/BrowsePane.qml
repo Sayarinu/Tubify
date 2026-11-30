@@ -96,6 +96,7 @@ Item {
                 }
             }
             RowLayout {
+                id: categories
                 width: parent.width; spacing: Theme.space5; visible: catalogState.route === "explore"
                 Repeater {
                     model: [{title: "New Releases", action: "releases", icon: "music"}, {title: "Charts", action: "charts", icon: "shuffle"}, {title: "Moods & Genres", action: "moods", icon: "explore"}]
@@ -109,7 +110,9 @@ Item {
                     }
                 }
             }
-            PageHeader { width: parent.width; visible: !root.landing; title: root.result.title || ""; refreshing: catalogState.revalidating }
+            PageHeader { width: parent.width; visible: !root.landing; title: root.result.title || ""; refreshing: catalogState.refreshing }
+            // Home and Explore have no page title yet; their bar runs under the chip or category row.
+            RefreshBar { objectName: "landingRefreshBar"; y: (catalogState.route === "home" ? moods.height : categories.height) + Theme.space2; width: parent.width; height: 2; running: root.landing && catalogState.refreshing }
         }
         delegate: Shelf {
             required property var modelData
@@ -125,7 +128,8 @@ Item {
         footer: Column {
             width: sections.width
             LoadingSkeleton { width: parent.width; view: sections; mode: "shelves"; shelfSpacing: sections.spacing; minimumCardWidth: Theme.cardWidthFor(root.width) }
-            Item { width: parent.width; height: 64 }
+            PagingSpinner { width: parent.width }
+            Item { width: parent.width; height: Math.max(64, root.noticeSpace) }
         }
     }
 
@@ -153,7 +157,7 @@ Item {
                 Cover { width: 128; height: 128; source: root.result.thumbnail || ""; visible: source.length > 0 }
                 Column {
                     width: parent.width - (root.result.thumbnail ? 152 : 0); spacing: Theme.space4
-                    PageHeader { width: parent.width; title: root.result.title || "Music"; refreshing: catalogState.revalidating }
+                    PageHeader { width: parent.width; title: root.result.title || "Music"; refreshing: catalogState.refreshing }
                     AppButton { text: "Play All"; variant: "primary"; onClicked: browseState.playView() }
                 }
             }
@@ -163,6 +167,8 @@ Item {
         footer: Column {
             width: songList.width
             LoadingSkeleton { width: parent.width; view: songList; mode: "rows"; textInset: 104 }
+            PagingSpinner { width: parent.width }
+            Item { width: parent.width; height: root.noticeSpace }
         }
     }
 
@@ -187,7 +193,7 @@ Item {
             anchors.top: collectionGrid.top
             anchors.bottom: collectionGrid.bottom
         }
-        header: Column { width: collectionGrid.width; bottomPadding: Theme.space6; PageHeader { width: parent.width; title: root.result.title || "Music"; refreshing: catalogState.revalidating } }
+        header: Column { width: collectionGrid.width; bottomPadding: Theme.space6; PageHeader { width: parent.width; title: root.result.title || "Music"; refreshing: catalogState.refreshing } }
         delegate: MediaCard {
             required property var modelData
             required property int index
@@ -199,6 +205,8 @@ Item {
         footer: Column {
             width: collectionGrid.width
             LoadingSkeleton { width: parent.width; view: collectionGrid; mode: "grid"; minimumCardWidth: Theme.cardWidthFor(root.width) }
+            PagingSpinner { width: parent.width }
+            Item { width: parent.width; height: root.noticeSpace }
         }
     }
 
@@ -217,6 +225,7 @@ Item {
         Text { width: parent.width; text: catalogState.error || (accountState.connected ? "Select Home or Explore again to check for music." : "Connect YouTube Music to browse your music and recommendations."); textFormat: Text.PlainText; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title; color: themeState.secondary }
         AppButton { anchors.horizontalCenter: parent.horizontalCenter; variant: accountState.connected ? "secondary" : "primary"; text: accountState.connected ? "Retry" : "Connect YouTube Music"; onClicked: accountState.connected ? catalogState.refresh() : appState.openAccount() }
     }
-    BusyIndicator { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.space4; running: catalogState.busy; visible: running && !root.loading }
-    Label { anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(600, root.width - 48); padding: Theme.space3; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: browseState.message || catalogState.error || (root.result.stale ? "Showing saved music." : ""); visible: text.length > 0; color: themeState.secondary; background: Rectangle { color: themeState.surface; radius: Theme.radiusControl } }
+    // Lists end with room for the message label, so the footer spinner and last rows stay clear of it.
+    readonly property real noticeSpace: notice.visible ? notice.height : 0
+    Label { id: notice; objectName: "browseNotice"; anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(600, root.width - 48); padding: Theme.space3; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: browseState.message || catalogState.error || (root.result.stale ? "Showing saved music." : ""); visible: text.length > 0; color: themeState.secondary; background: Rectangle { color: themeState.surface; radius: Theme.radiusControl } }
 }

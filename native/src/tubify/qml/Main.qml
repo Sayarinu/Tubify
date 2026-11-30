@@ -490,12 +490,23 @@ ApplicationWindow {
         anchors.margins: Theme.space3
     }
 
-    Rectangle {
+    Toast {
+        id: toast
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: player.top; anchors.bottomMargin: Theme.space4
-        width: Math.min(600, uiRoot.width - 80); height: playbackMessage.implicitHeight + 24
-        radius: Theme.radiusSurface; color: themeState.hover; visible: playbackMessage.text.length > 0
-        Text { id: playbackMessage; anchors.fill: parent; anchors.margins: Theme.space3; text: browseState.queueMessage || actionsState.message || libraryState.message || playerState.message || downloadsState.message; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.foreground; font.pixelSize: Theme.body }
+        inlineMessages: ((pages.item && pages.item.inlineMessages) || []).concat(playlistDialogs.inlineMessages)
+        // Each source posts when its message changes, so an unchanged message is never re-queued.
+        readonly property string queueText: browseState.queueMessage
+        readonly property string actionsText: actionsState.message
+        readonly property string libraryText: libraryState.message
+        readonly property string playerText: playerState.message
+        readonly property string downloadsText: downloadsState.message
+        onQueueTextChanged: post("queue", queueText)
+        onActionsTextChanged: post("actions", actionsText)
+        onLibraryTextChanged: post("library", libraryText)
+        onPlayerTextChanged: post("player", playerText, playerText.indexOf("Press Play to retry") >= 0 ? "Retry" : "", function() { if (!playerState.playing) playerState.togglePlayback() })
+        onDownloadsTextChanged: post("downloads", downloadsText)
+        Component.onCompleted: { post("queue", queueText); post("actions", actionsText); post("library", libraryText); post("player", playerText); post("downloads", downloadsText) }
     }
 
     AccountDialog { id: accountDialog }

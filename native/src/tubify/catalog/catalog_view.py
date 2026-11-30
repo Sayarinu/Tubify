@@ -72,6 +72,7 @@ class CatalogView(QObject):
     changed = Signal()
     navigationStarted = Signal()
     revalidatingChanged = Signal()
+    refreshingChanged = Signal()
     scrollToTopRequested = Signal()
     queryChanged = Signal()
 
@@ -86,6 +87,7 @@ class CatalogView(QObject):
         self._revision, self._scroll = 0, None
         self._loading_all = False
         self._revalidating = False
+        self._refreshing = False
         self._memory, self._request_key = OrderedDict(), None
         self._fresh_route = None
         self._items_model, self._shelves_model = PageModel(self), PageModel(self, snapshots=True)
@@ -96,6 +98,8 @@ class CatalogView(QObject):
         self.query_timer.timeout.connect(self._apply_query)
         # Connected first, so the models are current before anything else hears of a change.
         self.changed.connect(self._sync_models)
+        self.changed.connect(self._update_refreshing)
+        self.revalidatingChanged.connect(self._update_refreshing)
         settings = getattr(account, "settings", None)
         self._settings = settings
         try:
@@ -172,6 +176,26 @@ class CatalogView(QObject):
     def revalidating(self):
         """A background refresh of data that is already on screen."""
         return self._revalidating
+
+    @Property(bool, notify=refreshingChanged)
+    def refreshing(self):
+        """Content already on screen is being reloaded: a revalidation, or a reload of the shown page.
+
+        Separate from busy, which also covers first loads (a skeleton) and further pages (a footer spinner).
+        """
+        return self._refreshing
+
+    @Property(bool, notify=changed)
+    def loadingMore(self):
+        """The next page of the list is loading."""
+        return self._busy and self._append
+
+    def _update_refreshing(self):
+        shown = bool(self._data.get("items") or self._data.get("shelves"))
+        value = self._revalidating or self._busy and not self._append and shown
+        if value != self._refreshing:
+            self._refreshing = value
+            self.refreshingChanged.emit()
 
     @Property(str, notify=changed)
     def error(self):

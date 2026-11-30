@@ -114,6 +114,28 @@ def test_failed_revalidation_keeps_the_remembered_page(tmp_path):
     assert not view.revalidating and not view.error and view.data["items"][0]["videoId"] == "a"
 
 
+def test_refreshing_covers_reloads_of_shown_content_but_not_first_loads_or_more_pages(tmp_path):
+    worker, account, view = memory_view(tmp_path)
+    changes = []
+    view.refreshingChanged.connect(lambda: changes.append(view.refreshing))
+    view.load("history", {})
+    assert view.busy and not view.refreshing and not view.loadingMore
+    worker.succeeded.emit(1, {"items": songs("a"), "cursor": 1})
+    view.more()
+    assert view.loadingMore and not view.refreshing
+    worker.succeeded.emit(2, {"items": songs("b"), "cursor": None})
+    assert not view.loadingMore
+    view.refresh()
+    assert view.busy and view.refreshing
+    worker.succeeded.emit(3, {"items": songs("a", "b"), "cursor": None})
+    assert not view.refreshing
+    view.load("history", {})
+    assert view.revalidating and view.refreshing and not view.busy
+    worker.failed.emit(4, {"code": "offline", "message": "Offline"})
+    assert not view.refreshing
+    assert changes == [True, False, True, False]
+
+
 def test_clear_memory_and_accounts_do_not_share_entries(tmp_path):
     worker, account, view = memory_view(tmp_path)
     view.load("library_songs", {})
