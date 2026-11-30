@@ -886,6 +886,10 @@ def main():
                     name, action = scenarios[state["index"] % len(scenarios)]
                     action()
                     QTest.qWait(50)
+                    # As in the matrix, the expanded player finishes sliding before the check.
+                    deadline = time.monotonic() + 2
+                    while time.monotonic() < deadline and (window.property("immersiveClosing") or window.property("immersiveOpening") or immersive_offset(window)):
+                        QTest.qWait(10)
                     check()
                     state["index"] += 1
                     state["audio_position"] = max(state["audio_position"], player.position)

@@ -9,7 +9,8 @@ spec.loader.exec_module(module)
 
 
 def passing_report():
-    return {"ticket": "LUNE-349", "matched_comparison": True, "soak_stable": True, "measurements": {"scroll_p95_frame_ms": 16, "local_input_p95_ms": 20, "cold_shell_max_ms": 500, "warm_shell_max_ms": 300, "local_audio_max_ms": 200, "native_steady_pss_mib": 250, "native_minimized_cpu_percent_one_core": 1, "native_stream_start_p95_ms": 200, "native_skip_p95_ms": 200, "mixed_use_soak_seconds": 1800}}
+    return {"ticket": "LUNE-349", "matched_comparison": True, "soak_stable": True, "measurements": {"scroll_p95_frame_ms": 16, "local_input_p95_ms": 20, "cold_shell_max_ms": 500, "warm_shell_max_ms": 300, "local_audio_max_ms": 200, "native_steady_pss_mib": 250, "native_minimized_cpu_percent_one_core": 1, "native_stream_start_p95_ms": 200, "native_skip_p95_ms": 200, "mixed_use_soak_seconds": 1800},
+            "current": {"measurements": {"steady_pss_mib": 240, "warmed_click_audio_p95_ms": 90, "cold_click_audio_p95_ms": 3000}}}
 
 
 def test_complete_measurements_pass_and_missing_comparison_cannot_release():
@@ -33,3 +34,37 @@ def test_wrapper_baselines_no_longer_affect_the_gate():
     report["measurements"]["wrapper_steady_pss_mib"] = 1
     report["measurements"]["wrapper_skip_p95_ms"] = None
     module.verify(report)
+
+
+@pytest.mark.parametrize("name", ["steady_pss_mib", "warmed_click_audio_p95_ms", "cold_click_audio_p95_ms"])
+def test_current_measurements_must_be_present_and_valid(name):
+    report = passing_report()
+    del report["current"]["measurements"][name]
+    with pytest.raises(ValueError):
+        module.verify(report)
+    report["current"]["measurements"][name] = float("inf")
+    with pytest.raises(ValueError):
+        module.verify(report)
+
+
+def test_current_targets_block_release_only_once_enforced(monkeypatch):
+    report = passing_report()
+    report["current"]["measurements"].update(steady_pss_mib=251, warmed_click_audio_p95_ms=101)
+    lines = module.verify(report)
+    assert any("steady_pss_mib: 251 (target 250, not yet met or enforced)" == line for line in lines)
+    monkeypatch.setattr(module, "ENFORCED", {"steady_pss_mib", "warmed_click_audio_p95_ms"})
+    with pytest.raises(ValueError):
+        module.verify(report)
+    report["current"]["measurements"].update(steady_pss_mib=250, warmed_click_audio_p95_ms=100)
+    assert all(line.endswith("enforced)") or "not gated" in line for line in module.verify(report))
+
+
+def test_cold_clicks_are_reported_but_never_gated():
+    report = passing_report()
+    report["current"]["measurements"]["cold_click_audio_p95_ms"] = 60000
+    assert any("cold_click_audio_p95_ms: 60000 (reported, not gated)" == line for line in module.verify(report))
+
+
+def test_committed_evidence_passes_the_gate():
+    import json
+    module.verify(json.loads((Path(__file__).parents[1] / "evidence" / "linux-performance.json").read_text()))

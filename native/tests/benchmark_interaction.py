@@ -1,4 +1,9 @@
-"""Measure shell readiness, visible input response and animated long-list scrolling."""
+"""Measure shell readiness, visible input response and animated long-list scrolling.
+
+With --click-audio it measures click-to-audio instead (see click_audio.py): the Next song,
+a hovered song and a cold click. Fixture runs stream a local silent file; --account-data-dir
+runs the real resolvers against a signed-in copy of the app data and reports only timings.
+"""
 
 import argparse
 import json
@@ -19,6 +24,8 @@ from PySide6.QtTest import QTest
 
 from tubify import app
 
+import click_audio
+
 
 def p95(values):
     return sorted(values)[max(0, math.ceil(len(values) * .95) - 1)]
@@ -29,7 +36,14 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--launch-only", action="store_true")
     parser.add_argument("--onscreen", action="store_true")
+    parser.add_argument("--click-audio", action="store_true", help="Measure click-to-audio instead of scrolling and input")
+    parser.add_argument("--samples", type=int, default=10, help="Click-to-audio samples per case")
+    parser.add_argument("--resolve-ms", type=int, default=0, help="Fixture resolve delay; real extraction is only in account runs")
+    parser.add_argument("--audio-output", default="null", help="libmpv audio output, such as null or pulse")
+    parser.add_argument("--account-data-dir", type=Path, help="A disposable signed-in copy of the app data; its queue is replaced")
     args = parser.parse_args()
+    if args.account_data_dir and not args.click_audio:
+        parser.error("--account-data-dir is only for --click-audio")
     if not args.onscreen and os.environ.get("QT_QPA_PLATFORM") != "offscreen":
         parser.error("Set QT_QPA_PLATFORM=offscreen, or explicitly choose --onscreen for a desktop run")
     original = app.load_window
@@ -46,7 +60,10 @@ def main():
         def load(*values, **kwargs):
             engine = original(*values, **kwargs)
             window = engine.rootObjects()[0]
-            shell, view, library = values[0], values[3], values[9]
+            shell, player, view, library = values[0], values[2], values[3], values[9]
+            if args.account_data_dir:
+                from tubify.playback.audio import Audio
+                player.audio_factory = lambda **options: Audio(output=args.audio_output, **options)
             state = {"done": False, "first_frame": False, "input_start": None, "input_values": [], "animation": None}
 
             def finish(success):
@@ -105,6 +122,34 @@ def main():
                     traceback.print_exc()
                     finish(False)
 
+            def measure_click_audio():
+                server = None
+                try:
+                    if args.account_data_dir:
+                        # Clicks find warm resolve workers, as they would after the app settles.
+                        ready = lambda: all(worker is None or worker.ready() for worker in (player.worker, player.prefetch_worker))
+                        deadline = time.monotonic() + 60
+                        while not ready() and time.monotonic() < deadline:
+                            QTest.qWait(50)
+                        # Skip the restored song and the ones a restore may already have prefetched.
+                        tracks = [entry["track"] for entry in player.queue.entries[6:] if entry["track"].get("available", True) is not False]
+                        tracks = list({track.get("videoId"): track for track in tracks if track.get("videoId")}.values())
+                        report.update(click_audio_content="Real-account streaming from the restored queue; timings only", click_audio_extraction="real")
+                    else:
+                        server = click_audio.SilentHttps()
+                        click_audio.use_fixture_resolvers(player, server.url, args.resolve_ms, args.audio_output)
+                        tracks = click_audio.fixture_tracks(3 * args.samples + 1)
+                        report.update(click_audio_content="Fixture: silent WAV over local HTTPS through two in-process resolve lanes", click_audio_extraction="none; fixture resolve delay " + str(args.resolve_ms) + " ms")
+                    report.update(click_audio_output=args.audio_output, **click_audio.ClickAudio(player).run(tracks, args.samples))
+                    failures = sum(report["click_audio_failures"].values())
+                    QTimer.singleShot(0, lambda: finish(failures == 0))
+                except Exception:
+                    traceback.print_exc()
+                    finish(False)
+                finally:
+                    if server:
+                        server.close()
+
             def scroll():
                 try:
                     shell.navigate("Library")
@@ -136,13 +181,15 @@ FrameAnimation {
 
             window.frameSwapped.connect(frame)
             QTimer.singleShot(0, window.update)
-            if not args.launch_only:
+            if args.click_audio:
+                QTimer.singleShot(300, measure_click_audio)
+            elif not args.launch_only:
                 QTimer.singleShot(300, scroll)
-            QTimer.singleShot(20000, lambda: finish(False))
+            QTimer.singleShot(20000 + (args.samples * 3 * 70000 if args.click_audio else 0), lambda: finish(False))
             return engine
 
         app.load_window = load
-        result = app.main(["--fixture", "--data-dir", str(root)])
+        result = app.main(["--data-dir", str(args.account_data_dir)] if args.account_data_dir else ["--fixture", "--data-dir", str(root)])
         app.load_window = original
         assert result == 0 and passed
     print(json.dumps(report))
