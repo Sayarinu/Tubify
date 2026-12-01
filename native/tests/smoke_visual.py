@@ -432,9 +432,8 @@ def main():
                 assert not engine.property("qmlWarnings"), engine.property("qmlWarnings")
                 player_bar = window.findChild(QObject, "playerBar")
                 content = window.findChild(QObject, "pageContent")
-                # The bar floats with a 12 px margin, except under the full-screen player, where it runs edge to edge.
-                margin = 0 if player_bar.property("fullWidth") else 12
-                assert player_bar.property("fullWidth") == bool(shell.expanded)
+                # The bar floats with a 12 px margin in every view, the full-screen player included.
+                margin = 12
                 assert player_bar.x() == margin and player_bar.width() == window.width() - 2 * margin
                 assert player_bar.height() == 92 and player_bar.y() + 92 + margin == window.height()
                 seek = window.findChild(QObject, "playbackSeek")
