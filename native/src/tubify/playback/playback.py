@@ -36,8 +36,8 @@ PREPARED_LIMIT = 50
 SOURCE_MARGIN = 60
 PREFETCH_AHEAD = 3
 QUEUE_SAVE_DELAY_MS = 500
-# An unanswered click older than this is presumed stuck and its worker is restarted.
-STALE_REQUEST_SECONDS = 4
+# A resolve running longer than this is probably stuck, so a click waits behind the other lane instead.
+SLOW_REQUEST_SECONDS = 4
 VIDEO_FIRST_FRAME_MS = 20000
 PREFETCH_RETRY_SECONDS = 120
 # Hover and focus pre-resolution is limited to a few songs per window.
@@ -522,8 +522,9 @@ class Playback(QObject):
         if self.worker:
             self._drop_request(force)
             if self._video_request is not None:
-                # A song's video is worthless once another song plays, so free the worker for it.
-                self._video_worker.cancel(self._video_request)
+                # A song's video is worthless once another song plays. A running resolve
+                # finishes rather than taking a warm worker down with it.
+                self._video_worker.cancelQueued(self._video_request)
             if self._prepare_request is not None and self.prefetch_worker is self.worker:
                 if self._preparing_video == video_id and not force:
                     # The prefetch is already resolving this song; killing it would only
@@ -589,11 +590,21 @@ class Playback(QObject):
         return bool(ready and ready())
 
     def _click_lane(self):
-        """The click worker, unless an earlier resolve still occupies it and the prefetch worker is free."""
-        if self._two_lanes() and not self._lane_ready(self.worker) and self._lane_ready(self.prefetch_worker):
-            # The earlier resolve finishes in the background and its answer is cached.
-            return self.prefetch_worker
-        return self.worker
+        """A free resolve worker, the click worker first; when both are busy, the one likely to answer sooner."""
+        if not self._two_lanes():
+            return self.worker
+        lanes = (self.worker, self.prefetch_worker)
+        for lane in lanes:
+            if self._lane_ready(lane):
+                # An earlier resolve on the other lane finishes in the background and its answer is cached.
+                return lane
+
+        def wait(lane):
+            busy = getattr(lane, "busySeconds", None)
+            seconds = busy() if busy else 0.
+            # A normal resolve that has run longest finishes soonest; a slow one may be stuck.
+            return (seconds > SLOW_REQUEST_SECONDS, -seconds)
+        return min(lanes, key=wait)
 
     @Slot()
     def keepWarm(self):
@@ -606,13 +617,13 @@ class Playback(QObject):
                 keep()
 
     def _drop_request(self, force):
-        """Stop waiting for the previous click without restarting a healthy worker."""
+        """Stop waiting for the previous click without restarting a warm worker."""
         if self._request is None or self._request <= 0 or self._request_worker is None:
             return
-        if force or time.monotonic() - self._request_started > STALE_REQUEST_SECONDS:
+        if force:
             self._request_worker.cancel(self._request)
         else:
-            # A recent resolve finishes in the background and its answer is cached;
+            # Even a slow resolve finishes in the background and its answer is cached;
             # killing it would make the next click pay a cold worker start.
             self._request_worker.cancelQueued(self._request)
 

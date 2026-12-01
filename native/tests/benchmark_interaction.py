@@ -1,7 +1,7 @@
 """Measure shell readiness, visible input response and animated long-list scrolling.
 
 With --click-audio it measures click-to-audio instead (see click_audio.py): the Next song,
-a hovered song and a cold click. Fixture runs stream a local silent file; --account-data-dir
+a hovered song, a hovered album card (fixture only) and a cold click. Fixture runs stream a local silent file; --account-data-dir
 runs the real resolvers against a signed-in copy of the app data and reports only timings.
 """
 
@@ -60,7 +60,7 @@ def main():
         def load(*values, **kwargs):
             engine = original(*values, **kwargs)
             window = engine.rootObjects()[0]
-            shell, player, view, library = values[0], values[2], values[3], values[9]
+            shell, player, view, browse, library = values[0], values[2], values[3], values[5], values[9]
             if args.account_data_dir:
                 from tubify.playback.audio import Audio
                 player.audio_factory = lambda **options: Audio(output=args.audio_output, **options)
@@ -123,7 +123,7 @@ def main():
                     finish(False)
 
             def measure_click_audio():
-                server = None
+                server, albums = None, ()
                 try:
                     if args.account_data_dir:
                         # Clicks find warm resolve workers, as they would after the app settles.
@@ -138,9 +138,10 @@ def main():
                     else:
                         server = click_audio.SilentHttps()
                         click_audio.use_fixture_resolvers(player, server.url, args.resolve_ms, args.audio_output)
-                        tracks = click_audio.fixture_tracks(3 * args.samples + 1)
-                        report.update(click_audio_content="Fixture: silent WAV over local HTTPS through two in-process resolve lanes", click_audio_extraction="none; fixture resolve delay " + str(args.resolve_ms) + " ms")
-                    report.update(click_audio_output=args.audio_output, **click_audio.ClickAudio(player).run(tracks, args.samples))
+                        tracks = click_audio.fixture_tracks(4 * args.samples + 1)
+                        albums = click_audio.use_fixture_pages(browse, tracks[3 * args.samples + 1:], args.resolve_ms)
+                        report.update(click_audio_content="Fixture: silent WAV over local HTTPS through two in-process resolve lanes and a fixture pages lane", click_audio_extraction="none; fixture resolve and page delay " + str(args.resolve_ms) + " ms")
+                    report.update(click_audio_output=args.audio_output, **click_audio.ClickAudio(player, browse).run(tracks, args.samples, albums))
                     failures = sum(report["click_audio_failures"].values())
                     QTimer.singleShot(0, lambda: finish(failures == 0))
                 except Exception:
@@ -185,7 +186,7 @@ FrameAnimation {
                 QTimer.singleShot(300, measure_click_audio)
             elif not args.launch_only:
                 QTimer.singleShot(300, scroll)
-            QTimer.singleShot(20000 + (args.samples * 3 * 70000 if args.click_audio else 0), lambda: finish(False))
+            QTimer.singleShot(20000 + (args.samples * 4 * 70000 if args.click_audio else 0), lambda: finish(False))
             return engine
 
         app.load_window = load
