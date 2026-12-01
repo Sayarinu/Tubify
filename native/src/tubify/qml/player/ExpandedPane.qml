@@ -27,10 +27,11 @@ Item {
     onVisibleChanged: playerState.setVideoSurface(visible)
     function focusStage() { title.forceActiveFocus() }
 
-    ArtworkBackdrop {
+    Rectangle {
+        objectName: "immersiveBackground"
         anchors.fill: parent
-        source: root.track.thumbnail || ""
-        mediaKey: root.track.videoId || root.track.id || ""
+        color: themeState.artTint
+        Behavior on color { enabled: !appState.reducedMotion; ColorAnimation { duration: Theme.motionSlow } }
     }
     Column {
         x: (root.width - root.slidingInset - width) / 2
@@ -83,18 +84,17 @@ Item {
             Rectangle {
                 objectName: "videoLoading"
                 anchors.centerIn: parent
-                width: 72; height: 72; radius: width / 2
-                color: Qt.rgba(0, 0, 0, 0.6)
+                width: Theme.playButtonHero; height: width; radius: width / 2
+                color: themeState.surfaceRaised
                 visible: playerState.videoLoading
                 Accessible.role: Accessible.Indicator
                 Accessible.name: "Loading video"
-                // Drawn here because it must read clearly over any artwork, whatever the theme.
-                Rectangle { anchors.centerIn: parent; width: 36; height: 36; radius: width / 2; color: "transparent"; border.width: 3; border.color: Qt.rgba(1, 1, 1, 0.3) }
-                Item {
+                BusyIndicator {
                     anchors.centerIn: parent
-                    width: 36; height: 36
-                    Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 9; height: 9; radius: width / 2; y: -3; color: "white" }
-                    RotationAnimator on rotation { from: 0; to: 360; duration: 1000; loops: Animation.Infinite; running: playerState.videoLoading && !appState.reducedMotion }
+                    width: Theme.iconButtonLarge; height: width
+                    running: parent.visible
+                    // The Basic style draws the dots in palette.dark, which vanishes on dark themes.
+                    palette.dark: themeState.foreground
                 }
             }
         }
@@ -142,7 +142,7 @@ Item {
                                 font.pixelSize: Theme.title
                                 onActivated: browseState.openArtist(modelData)
                             }
-                            Text { visible: index < root.artists.length - 1; height: parent.height; text: "•"; color: themeState.secondary; font.pixelSize: Theme.title; verticalAlignment: Text.AlignVCenter }
+                            Text { visible: index < root.artists.length - 1; height: parent.height; text: "•"; color: themeState.textTertiaryOnTint; font.pixelSize: Theme.title; verticalAlignment: Text.AlignVCenter }
                         }
                     }
                 }
@@ -155,6 +155,7 @@ Item {
                 verticalAlignment: Text.AlignVCenter
                 visible: !!root.albumName
                 linked: !!root.albumId
+                restColor: themeState.foreground
                 text: root.albumName
                 onActivated: browseState.open({kind: "album", id: root.albumId, title: root.albumName})
             }

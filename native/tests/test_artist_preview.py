@@ -89,3 +89,19 @@ def test_an_artist_without_an_id_is_shown_by_name_without_a_lookup():
     player.currentTrack = {"artist": "Loose Name"}
     player.changed.emit()
     assert preview.name == "Loose Name" and not preview.settle.isActive() and not worker.requests
+
+
+def test_loading_lasts_from_the_song_change_until_the_details_arrive_or_fail():
+    player, _shell, worker, preview = build()
+    play(player, "UCone", "One")
+    assert preview.loading
+    preview._load()
+    assert preview.loading
+    worker.succeeded.emit(1, {"title": "One Band"})
+    assert not preview.loading
+    play(player, "UCtwo", "Two")
+    preview._load()
+    worker.failed.emit(2, {"message": "Unavailable"})
+    assert not preview.loading
+    play(player, "UCone", "One Band")
+    assert not preview.loading and preview.name == "One Band"
