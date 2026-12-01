@@ -3,10 +3,12 @@ import "../Theme.js" as Theme
 
 // The top of every page: its title, an optional subtitle, and the page's actions on the right.
 // Put action buttons in actions. refreshing is true while the page revalidates in the background;
-// its RefreshBar sits in refreshSlot, along the header's bottom edge.
+// its RefreshBar sits in refreshSlot, along the header's bottom edge. count, when above zero,
+// shows as a badge right after the title, such as how many downloads failed.
 Item {
     id: root
     property string title: ""
+    property int count: 0
     property string subtitle: ""
     property bool refreshing: false
     property alias actions: actionRow.data
@@ -23,7 +25,7 @@ Item {
         spacing: Theme.space1
         Text {
             objectName: "pageTitle"
-            width: parent.width
+            width: Math.min(implicitWidth, parent.width - (titleBadge.visible ? titleBadge.width + Theme.space2 : 0))
             text: root.title
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
@@ -32,6 +34,13 @@ Item {
             color: themeState.foreground
             font.pixelSize: Theme.page
             font.weight: Font.Bold
+            CountBadge {
+                id: titleBadge
+                objectName: "pageTitleBadge"
+                x: parent.width + Theme.space2
+                y: (parent.font.pixelSize * 1.2 - height) / 2
+                count: root.count
+            }
         }
         Text {
             objectName: "pageSubtitle"

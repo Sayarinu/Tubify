@@ -450,9 +450,17 @@ def main():
                     assert marker.x() >= 0 and marker.x() + marker.width() <= background.width()
                     assert marker.y() + marker.height() / 2 == background.height() / 2
                     if button.property("selected"):
-                        assert background.property("color").name().upper() == theme_state.selected
+                        assert background.property("selected")
+                        colour = lambda: background.property("color").name(QColor.NameFormat.HexArgb).upper()
+                        # The highlight eases between states; a loaded host can run the animation late.
+                        deadline = time.monotonic() + 2
+                        while colour() != theme_state.selectedOverlay and time.monotonic() < deadline:
+                            QTest.qWait(20)
+                        assert colour() == theme_state.selectedOverlay
                 rail = window.findChild(QObject, "navigationRail")
                 if rail.isVisible():
+                    # The sidebar sits a step dimmer than the page.
+                    assert rail.property("color").name().upper() == theme_state.surfaceSunken != theme_state.background
                     # Sidebar controls share the navigation inset and stay clear of the border.
                     left = rail.mapToScene(QPointF()).x()
                     for name in ("newPlaylistButton", "sidebarPlaylists", "navigationDivider"):
@@ -691,12 +699,14 @@ def main():
                             sections.setProperty("contentY", sections.property("originY") - sections.property("topMargin"))
                             QTest.mouseMove(window, hover_point, delay=20)
                             QTest.qWait(30)
-                        assert library_background.property("color").name().upper() == theme_state.hover
+                        assert library_background.property("hovered")
+                        QTest.qWait(160)
+                        assert library_background.property("color").name(QColor.NameFormat.HexArgb).upper() == theme_state.hoverOverlay
                         # Immersive return may already have restored mouse focus to Library.
                         home.forceActiveFocus()
                         library_button.forceActiveFocus(Qt.FocusReason.TabFocusReason)
                         assert library_button.property("visualFocus")
-                        assert QQmlProperty(library_background, "border.width").read() == 2
+                        assert QQmlProperty(library_background, "focused").read() and QQmlProperty(library_background, "border.width").read() == 2
                         check()
                         QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=hover_point)
                         QTest.qWait(30)
@@ -744,7 +754,7 @@ def main():
                                 if window.findChild(QObject, "downloadsPane").property("width") >= 700:
                                     assert abs(field.property("y") + field.property("height") / 2 - order.property("y") - order.property("height") / 2) < 1
                                     assert field.property("x") + field.property("width") <= order.property("x")
-                                # Page actions live in the More menu, whose badge counts failed downloads like the tab and sidebar do.
+                                # Page actions live in the More menu; the failed count shows only in the sidebar and the page header.
                                 assert window.findChild(QObject, "downloadsMore").isVisible()
                                 # The More menu ends the row, just right of the sort order.
                                 more = window.findChild(QObject, "downloadsMore")
@@ -753,11 +763,13 @@ def main():
                                 named = lambda name: next(item for item in visual_items(window.contentItem()) if item.objectName() == name)
                                 sidebar_badge = "navigationBadge-Downloads" if named("navigationButton-Downloads").property("badgeBeside") else None
                                 assert sidebar_badge or named("navigationFailedDot-Downloads").isVisible()
-                                for badge in ("downloadsMoreBadge", "libraryTab-Badge-Downloads") + ((sidebar_badge,) if sidebar_badge else ()):
+                                for badge in ("pageTitleBadge",) + ((sidebar_badge,) if sidebar_badge else ()):
                                     found = [item for item in visual_items(window.contentItem()) if item.objectName() == badge and item.isVisible()]
                                     assert found and found[0].property("count") == downloads.retryableCount == 1, badge
-                                # The More menu's badge is never cut off by the page's right edge, panel open or not.
-                                badge, grid = named("downloadsMoreBadge"), named("downloadsGrid")
+                                badges = [item.objectName() for item in visual_items(window.contentItem()) if item.metaObject().className().startswith("CountBadge") and item.isVisible()]
+                                assert sorted(badges) == sorted(["pageTitleBadge"] + ([sidebar_badge] if sidebar_badge else [])), badges
+                                # The header's badge is never cut off by the page's right edge, panel open or not.
+                                badge, grid = named("pageTitleBadge"), named("downloadsGrid")
                                 lyrics_open = shell.lyricsOpen
                                 for panel in (lyrics_open, not lyrics_open, lyrics_open):
                                     shell.setLyricsOpen(panel)

@@ -217,7 +217,7 @@ def test_progress_track_handles_low_contrast_custom_themes_and_import(surface, e
 
 
 RUNTIME_ROLES = ("textSecondary", "textTertiary", "hoverOverlay", "pressedOverlay", "selectedOverlay",
-                 "borderSubtle", "surfaceRaised", "artTint", "textTertiaryOnTint")
+                 "borderSubtle", "surfaceRaised", "surfaceSunken", "artTint", "textTertiaryOnTint")
 # Custom themes that push the palette to its limits: one colour everywhere, saturated clashes, near-black.
 EXTREME_PALETTES = [
     {"background": "#000000", "surface": "#000000", "foreground": "#000000"},
@@ -257,6 +257,11 @@ def _assert_role_minimums(theme, preset):
     assert ThemeState._contrast(ink, overlays[2]) >= (4.5 if preset else 3)
     if preset:
         assert ThemeState._contrast(theme.foreground, theme.surfaceRaised) >= 4.5
+        # The sidebar sits a step dimmer than the page and keeps its text readable.
+        assert QColor(theme.surfaceSunken).lightnessF() < QColor(theme.background).lightnessF()
+        assert ThemeState._contrast(theme.foreground, theme.surfaceSunken) >= 4.5
+        assert ThemeState._contrast(theme.textSecondary, theme.surfaceSunken) >= 4.5
+    assert ThemeState._contrast(ink, theme.surfaceSunken) >= min(4.5, ThemeState._contrast(ink, theme.background))
     assert theme.artTint == theme.surface and theme.textTertiaryOnTint == theme.textTertiary
 
 

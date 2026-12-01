@@ -13,7 +13,7 @@ import time
 import traceback
 from typing import NamedTuple
 
-from PySide6.QtCore import QObject, QMetaObject, QRect, QRectF, Qt, QTimer
+from PySide6.QtCore import QObject, QMetaObject, QPointF, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QGuiApplication, QImage
 from PySide6.QtQml import QQmlExpression
 from PySide6.QtTest import QTest
@@ -237,6 +237,30 @@ def check_artwork_size(engine, root, density, active_popup):
     return problems
 
 
+def check_header(everything, active_popup):
+    """The header's controls span the page's content column, and search sits on its centre when there is room."""
+    header = next((item for item in everything if item.objectName() == "mainHeader"), None)
+    named = {item.objectName(): item for item in items(header) if shown(item)} if header is not None else {}
+    page = next((item for item in everything if item.parentItem() is not None and item.parentItem().objectName() == "browseLoader"), None)
+    margins = page.property("margins") if page is not None else None
+    margins = margins.toVariant() if hasattr(margins, "toVariant") else margins
+    if active_popup is not None or header is None or not isinstance(margins, dict):
+        return []
+    box = scene(page)
+    scale = box.width() / page.width() if page.width() > 0 else 1
+    left, right = box.left() + margins["left"] * scale, box.right() - margins["right"] * scale
+    first = named.get("navigationToggle") or named["backButton"]
+    problems = []
+    if abs(scene(first).left() - left) > 1 or abs(scene(named["profileButton"]).right() - right) > 1:
+        problems.append(f"header controls off the content column: {scene(first).left():.0f}-{scene(named['profileButton']).right():.0f} for {left:.0f}-{right:.0f}")
+    search = named["searchField"]
+    room = search.property("x") - search.property("start") > 0.5 and search.property("end") - search.property("x") - search.width() > 0.5
+    centre = search.mapToScene(QPointF(search.width() / 2, 0)).x()
+    if room and abs(centre - (left + right) / 2) > 1:
+        problems.append(f"search off the content centre: {centre:.0f} for {(left + right) / 2:.0f}")
+    return problems
+
+
 def active_popup_of(everything):
     popups = [item for item in everything if item.inherits("QQuickPopupItem")]
     return popups[-1] if popups else None
@@ -249,7 +273,7 @@ def check_layout(engine, window, density):
     active_popup = active_popup_of(everything)
     problems = (check_text(engine, window_rect, everything, active_popup) + check_horizontal_scrolling(engine, everything)
                 + check_cards(engine, everything, active_popup) + check_player_bar(everything, active_popup)
-                + check_artwork_size(engine, root, density, active_popup))
+                + check_artwork_size(engine, root, density, active_popup) + check_header(everything, active_popup))
     return sorted(set(problems))
 
 

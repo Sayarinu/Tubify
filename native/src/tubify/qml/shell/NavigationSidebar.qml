@@ -15,8 +15,9 @@ Rectangle {
     focus: true
     property bool collapsed: false
     visible: !collapsed
-    color: themeState.background
-    Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: themeState.border }
+    // A step dimmer than the page, so the content leads.
+    color: themeState.surfaceSunken
+    Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: themeState.borderSubtle }
     Item {
         id: sidebarResizeHandle
         objectName: "sidebarResizeHandle"
@@ -69,18 +70,18 @@ Rectangle {
                 readonly property bool selected: appState.page === text
                 hoverEnabled: true
                 width: navigation.width
-                height: 48
+                height: Theme.rowCompact
                 padding: 0
                 leftInset: 0; rightInset: 0; topInset: 0; bottomInset: 0
                 text: modelData.label
                 onClicked: { browseState.selectTab(text); sidebar.navigated() }
-                background: Rectangle {
+                // Hover, selection and the focus ring share these bounds, like the playlist rows below.
+                background: RowHighlight {
                     objectName: "navigationBackground-" + nav.text
                     anchors.fill: parent
-                    radius: Theme.radiusControl
-                    color: nav.selected ? themeState.selected : nav.hovered ? themeState.hover : "transparent"
-                    border.width: nav.visualFocus ? 2 : 0
-                    border.color: themeState.accent
+                    hovered: nav.hovered
+                    selected: nav.selected
+                    focused: nav.visualFocus
                     Rectangle { objectName: "navigationMarker-" + nav.text; x: 4; anchors.verticalCenter: parent.verticalCenter; width: 3; height: 24; radius: width / 2; color: themeState.accent; visible: nav.selected }
                 }
                 readonly property int failed: modelData.label === "Downloads" ? downloadsState.retryableCount : 0
@@ -90,11 +91,11 @@ Rectangle {
                 contentItem: Row {
                     leftPadding: Theme.space4; spacing: Theme.space5
                     Symbol {
-                        anchors.verticalCenter: parent.verticalCenter; name: nav.modelData.icon; color: nav.selected ? themeState.accent : themeState.secondary
+                        anchors.verticalCenter: parent.verticalCenter; name: nav.modelData.icon; color: nav.selected ? themeState.accent : themeState.textSecondary
                         // A narrow sidebar has no room beside the name, so a dot on the icon stands in for the count.
-                        Rectangle { objectName: "navigationFailedDot-" + nav.text; visible: !nav.badgeBeside && nav.failed > 0; width: 9; height: 9; radius: width / 2; x: parent.width - 5; y: -2; color: themeState.accent; border.width: 1.5; border.color: themeState.background }
+                        Rectangle { objectName: "navigationFailedDot-" + nav.text; visible: !nav.badgeBeside && nav.failed > 0; width: 9; height: 9; radius: width / 2; x: parent.width - 5; y: -2; color: themeState.accent; border.width: 1.5; border.color: themeState.surfaceSunken }
                     }
-                    Text { id: navLabel; anchors.verticalCenter: parent.verticalCenter; visible: sidebar.wide; text: nav.text; color: themeState.foreground; font.pixelSize: Theme.title }
+                    Text { id: navLabel; anchors.verticalCenter: parent.verticalCenter; visible: sidebar.wide; text: nav.text; color: nav.selected || nav.hovered ? themeState.foreground : themeState.textSecondary; font.pixelSize: Theme.body; font.weight: nav.selected ? Theme.weightStrong : Theme.weightRegular }
                 }
                 // How many downloads failed, at the end of the Downloads entry.
                 CountBadge { id: navBadge; objectName: "navigationBadge-" + nav.text; anchors.right: parent.right; anchors.rightMargin: Theme.space3; anchors.verticalCenter: parent.verticalCenter; visible: nav.badgeBeside && count > 0; count: nav.failed }
@@ -103,7 +104,7 @@ Rectangle {
             }
         }
     }
-    Rectangle { objectName: "navigationDivider"; x: 8; y: navigation.y + navigation.height + 12; width: sidebar.width - 16; height: 1; color: themeState.border }
+    Rectangle { objectName: "navigationDivider"; x: 8; y: navigation.y + navigation.height + 12; width: sidebar.width - 16; height: 1; color: themeState.borderSubtle }
     AppButton {
         id: newPlaylist
         objectName: "newPlaylistButton"
@@ -161,10 +162,10 @@ Rectangle {
                     x: 60; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 72; spacing: Theme.space1
                     visible: sidebar.wide
                     Text { width: parent.width; text: modelData.title; textFormat: Text.PlainText; color: themeState.foreground; font.pixelSize: Theme.body; elide: Text.ElideRight }
-                    Text { width: parent.width; text: modelData.owner || ""; textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: Theme.small; elide: Text.ElideRight }
+                    Text { width: parent.width; text: modelData.owner || ""; textFormat: Text.PlainText; color: themeState.textSecondary; font.pixelSize: Theme.small; elide: Text.ElideRight }
                 }
             }
-            background: Rectangle { radius: Theme.radiusControl; color: parent.hovered ? themeState.hover : "transparent"; border.color: parent.visualFocus ? themeState.accent : "transparent" }
+            background: RowHighlight { hovered: parent.hovered; focused: parent.visualFocus }
             onClicked: { appState.requestAction("playlist:" + modelData.id); sidebar.navigated() }
         }
     }
