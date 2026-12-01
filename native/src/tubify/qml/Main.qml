@@ -351,7 +351,7 @@ ApplicationWindow {
             visible: appState.expanded || covering
             // The closing pane only animates; input and focus belong to the pages beneath it.
             enabled: appState.expanded
-            sourceComponent: Component { ExpandedPane { rightInset: window.panelSpace; slidingInset: window.panelSlideSpace; bottomInset: immersive.covering ? 0 : player.height + player.anchors.bottomMargin } }
+            sourceComponent: Component { ExpandedPane { rightInset: window.panelSpace; slidingInset: window.panelSlideSpace; bottomInset: window.playerInset } }
             onLoaded: if (appState.expanded) item.focusStage()
             transform: Translate { id: immersiveShift }
             property bool opening: true
@@ -373,10 +373,11 @@ ApplicationWindow {
                     immersiveShift.y = 0
                     return
                 }
-                // A fresh open starts below the content; reopening mid-close reverses from where it is.
-                if (entering && !shown) immersiveShift.y = coverArea.height
+                // The tint runs behind the bar, so the pane starts and ends below the window's bottom edge;
+                // reopening mid-close reverses from where it is.
+                if (entering && !shown) immersiveShift.y = coverArea.height + window.playerInset
                 opening = entering
-                immersiveTarget.to = entering ? 0 : coverArea.height
+                immersiveTarget.to = entering ? 0 : coverArea.height + window.playerInset
                 immersiveSlide.start()
             }
             // The pane stays opaque: it still spans the sidebar while closing, so any fade would show its artwork over the page.
@@ -473,15 +474,6 @@ ApplicationWindow {
             onResized: function(value) { appState.setPanelWidth(value) }
             onFinished: appState.saveSidebarWidths()
         }
-    }
-
-    // The bar floats with margins around it; the sliding player must not show through them.
-    Rectangle {
-        objectName: "playerBarBackdrop"
-        visible: immersive.covering
-        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        anchors.top: player.top
-        color: themeState.background
     }
 
     PlayerBar {
