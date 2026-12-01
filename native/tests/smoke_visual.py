@@ -8,7 +8,7 @@ import time
 import traceback
 import wave
 
-from PySide6.QtCore import QObject, QMetaObject, QPoint, QPointF, QTimer, Qt
+from PySide6.QtCore import QObject, QMetaObject, QPoint, QPointF, QRectF, QTimer, Qt
 from PySide6.QtGui import QAccessible, QColor, QGuiApplication, QImage
 from PySide6.QtQml import QQmlProperty
 from PySide6.QtTest import QTest
@@ -773,6 +773,20 @@ def main():
                                 assert rows
                                 assert all(row.x() == collection.property("margin") for row in rows)
                                 assert all(row.property("showAlbum") == (name == "playlist" and not collection.property("compact")) for row in rows)
+                            if name in {"library", "downloads", "localMusic"}:
+                                # Every library page has a visible Refresh in its header and one toolbar
+                                # order: search, sort, then the page's actions.
+                                fields = {"library": ("libraryRefresh", "libraryFilterField"), "downloads": ("refreshDownloads", "downloadFilterField"), "localMusic": ("localRescan", "localFilterField")}[name]
+                                refresh, search = (next(item for item in visual_items(window.contentItem()) if item.objectName() == found) for found in fields)
+                                assert refresh.isVisible() and refresh.parentItem().objectName() == "pageHeaderActions", name
+                                toolbar = search.parentItem()
+                                sort = next(item for item in toolbar.childItems() if item.metaObject().className().startswith("ThemedComboBox"))
+                                actions = next(item for item in toolbar.childItems() if item.objectName() == "pageToolbarActions")
+                                if toolbar.property("roomy"):
+                                    assert search.property("x") + search.property("width") <= sort.property("x"), name
+                                    assert actions.property("width") == 0 or sort.property("x") + sort.property("width") <= actions.property("x"), name
+                                else:
+                                    assert search.property("y") > sort.property("y") and actions.property("y") == search.property("y"), name
                             if name == "downloads":
                                 # The download style and the space it uses live in Settings, not on the page.
                                 assert not [item for item in visual_items(window.contentItem()) if item.objectName() in {"downloadStyles", "audioFilesStatus"}]
@@ -781,12 +795,18 @@ def main():
                                 if window.findChild(QObject, "downloadsPane").property("width") >= 700:
                                     assert abs(field.property("y") + field.property("height") / 2 - order.property("y") - order.property("height") / 2) < 1
                                     assert field.property("x") + field.property("width") <= order.property("x")
-                                # Page actions live in the More menu; the failed count shows only in the sidebar and the page header.
+                                # Refresh is a header action; the other page actions live in the More menu.
+                                # The failed count shows only in the sidebar and the page header.
                                 assert window.findChild(QObject, "downloadsMore").isVisible()
-                                # The More menu ends the row, just right of the sort order.
+                                refresh = window.findChild(QObject, "refreshDownloads")
+                                assert refresh.isVisible() and refresh.parentItem().objectName() == "pageHeaderActions"
+                                # The More menu ends the row: just right of the sort order, or of the search
+                                # when a narrow page puts the search on a row of its own.
                                 more = window.findChild(QObject, "downloadsMore")
-                                assert 0 < more.property("x") - order.property("x") - order.property("width") <= 16
-                                assert abs(more.property("y") + more.property("height") / 2 - order.property("y") - order.property("height") / 2) < 1
+                                beside = order if field.parentItem().property("roomy") else field
+                                shown_more, shown_beside = (item.mapRectToScene(QRectF(0, 0, item.width(), item.height())) for item in (more, beside))
+                                assert 0 < shown_more.x() - shown_beside.right() <= 16
+                                assert abs(shown_more.center().y() - shown_beside.center().y()) < 1
                                 named = lambda name: next(item for item in visual_items(window.contentItem()) if item.objectName() == name)
                                 sidebar_badge = "navigationBadge-Downloads" if named("navigationButton-Downloads").property("badgeBeside") else None
                                 assert sidebar_badge or named("navigationFailedDot-Downloads").isVisible()
