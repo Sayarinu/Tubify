@@ -23,7 +23,7 @@ SettingsPage {
             Label {
                 Layout.fillWidth: true
                 text: appearanceSettings.editingColors ? "Customize " + themeState.activeThemeName : "Appearance"
-                color: themeState.foreground; font.pixelSize: Theme.title; font.bold: true
+                color: themeState.foreground; font.pixelSize: Theme.title; font.weight: Font.DemiBold
             }
             AppButton {
                 id: addThemeButton
@@ -54,7 +54,7 @@ SettingsPage {
                         ColumnLayout {
                             width: themeScroll.availableWidth
                             spacing: Theme.space2
-                            Label { text: "Dark Themes"; color: themeState.secondary; font.pixelSize: Theme.small; font.bold: true }
+                            SettingsHeading { text: "Dark Themes" }
                             GridView {
                                 id: darkThemeGrid
                                 objectName: "darkThemeGrid"
@@ -65,7 +65,7 @@ SettingsPage {
                                 model: themeState.darkThemes
                                 delegate: themeCardDelegate
                             }
-                            Label { text: "Light Themes"; color: themeState.secondary; font.pixelSize: Theme.small; font.bold: true }
+                            SettingsHeading { text: "Light Themes" }
                             GridView {
                                 id: lightThemeGrid
                                 objectName: "lightThemeGrid"
@@ -83,7 +83,7 @@ SettingsPage {
                                 AppButton { objectName: "themeDeleteButton"; text: "Delete"; enabled: themeState.activeThemeIsCustom; disabledReason: "Built-in themes cannot be deleted. Create a custom theme first."; onClicked: deleteThemeDialog.open() }
                                 AppButton { objectName: "themeExportButton"; text: "Export Current Theme"; enabled: themeState.activeThemeIsCustom; disabledReason: "Only custom themes can be exported. Create a custom theme first."; onClicked: themeExportDialog.open() }
                             }
-                            Label { text: "Display & Accessibility"; color: themeState.secondary; font.pixelSize: Theme.small; font.bold: true; Layout.topMargin: Theme.space4 }
+                            SettingsHeading { text: "Display & Accessibility"; Layout.topMargin: Theme.space4 }
                             RowLayout {
                                 Layout.fillWidth: true
                                 Label { text: "Content Size"; color: themeState.foreground }
@@ -119,7 +119,7 @@ SettingsPage {
             Item {
                 ColumnLayout {
                     anchors.fill: parent; spacing: Theme.space2
-                    Label { Layout.fillWidth: true; text: "Adjust every color in this custom theme."; color: themeState.secondary; font.pixelSize: Theme.small; wrapMode: Text.Wrap }
+                    SettingsNote { text: "Adjust every color in this custom theme." }
                     GridView {
                         id: colorRoles
                         objectName: "colorRoles"
@@ -179,7 +179,7 @@ SettingsPage {
                 radius: Theme.radiusControl
                 color: themeCard.modelData.active ? themeState.selected : themeCard.hovered ? themeState.hover : themeState.background
                 border.color: themeCard.visualFocus || themeCard.modelData.active ? themeState.accent : themeState.border
-                border.width: themeCard.visualFocus || themeCard.modelData.active ? 2 : 1
+                border.width: themeCard.visualFocus || themeCard.modelData.active ? Theme.focusRing : 1
             }
             contentItem: RowLayout {
                 anchors.fill: parent; anchors.margins: Theme.space2; spacing: Theme.space2
@@ -196,8 +196,8 @@ SettingsPage {
                 }
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 0
-                    Text { Layout.fillWidth: true; text: modelData.name; color: themeState.foreground; font.pixelSize: Theme.small; font.bold: true; elide: Text.ElideRight }
-                    Text { text: modelData.builtin ? "Built-in" : "Custom"; color: themeState.secondary; font.pixelSize: Theme.caption }
+                    Text { Layout.fillWidth: true; text: modelData.name; color: themeState.foreground; font.pixelSize: Theme.small; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                    Text { text: modelData.builtin ? "Built-in" : "Custom"; color: themeState.textSecondary; font.pixelSize: Theme.caption }
                 }
                 Rectangle {
                     visible: modelData.active

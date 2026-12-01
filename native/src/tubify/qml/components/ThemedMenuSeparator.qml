@@ -5,7 +5,7 @@ import "../Theme.js" as Theme
 MenuSeparator {
     topPadding: Theme.space1
     bottomPadding: Theme.space1
-    leftPadding: Theme.space2
-    rightPadding: Theme.space2
-    contentItem: Rectangle { implicitHeight: 1; color: themeState.border }
+    leftPadding: Theme.space3
+    rightPadding: Theme.space3
+    contentItem: Rectangle { implicitHeight: 1; color: themeState.borderSubtle }
 }

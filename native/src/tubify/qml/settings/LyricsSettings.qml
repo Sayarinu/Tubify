@@ -21,9 +21,9 @@ SettingsPage {
         ColumnLayout {
             width: optionsScroll.availableWidth
             spacing: Theme.space3
-            Label { Layout.fillWidth: true; text: "YouTube Music's own timed lyrics are used when available. Otherwise Tubify checks the providers below and uses the best timed result, with YouTube Music's plain lyrics as a fallback."; wrapMode: Text.Wrap; color: themeState.secondary }
+            SettingsNote { text: "YouTube Music's own timed lyrics are used when available. Otherwise Tubify checks the providers below and uses the best timed result, with YouTube Music's plain lyrics as a fallback." }
             SettingsCheckBox { objectName: "externalLyricsOption"; text: "Use External Lyric Providers"; checked: lyricState.options.external; onClicked: lyricState.setOption("external", checked) }
-            Label { objectName: "lyricProviderNotice"; Layout.fillWidth: true; text: "While on, song title, artist, album, duration and video ID are sent to the selected providers. Your YouTube session stays private. Order settles ties between equally good results."; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.small }
+            SettingsNote { objectName: "lyricProviderNotice"; text: "While on, song title, artist, album, duration and video ID are sent to the selected providers. Your YouTube session stays private. Order settles ties between equally good results." }
             Repeater {
                 model: lyricState.providers
                 delegate: RowLayout {
@@ -37,11 +37,11 @@ SettingsPage {
                 }
             }
             SettingsCheckBox { text: "Allow Approximate Recording Matches"; enabled: lyricState.options.external; checked: lyricState.options.approximate; onClicked: lyricState.setOption("approximate", checked) }
-            Label { Layout.fillWidth: true; text: "Approximate matches are used only when no provider can confirm the recording, and their timing may be off. Better Lyrics often cannot confirm a recording, so turning this off skips most of its results."; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.small }
+            SettingsNote { text: "Approximate matches are used only when no provider can confirm the recording, and their timing may be off. Better Lyrics often cannot confirm a recording, so turning this off skips most of its results." }
             SettingsCheckBox { text: "Use Human YouTube Captions"; checked: lyricState.options.captions; onClicked: lyricState.setOption("captions", checked) }
-            Label { Layout.fillWidth: true; text: "Only published human captions are used. Songs without them stay on the other lyric sources."; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.small }
-            Rectangle { Layout.fillWidth: true; height: 1; color: themeState.border }
-            Label { text: "Display"; font.bold: true; color: themeState.foreground }
+            SettingsNote { text: "Only published human captions are used. Songs without them stay on the other lyric sources." }
+            Rectangle { Layout.fillWidth: true; height: 1; color: themeState.borderSubtle }
+            SettingsHeading { text: "Display" }
             SettingsCheckBox { objectName: "lyricTimestampsOption"; text: "Show Timestamps"; checked: lyricState.options.timestamps; onClicked: lyricState.setOption("timestamps", checked) }
             RowLayout {
                 Label { text: "Timing Style"; color: themeState.foreground }
@@ -53,17 +53,17 @@ SettingsPage {
                     onActivated: lyricState.setOption("style", ["line", "word", "syllable"][currentIndex])
                 }
             }
-            Label { Layout.fillWidth: true; text: "Word and syllable highlighting use supplied timestamps only. Other lyrics keep line highlighting."; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.small }
+            SettingsNote { text: "Word and syllable highlighting use supplied timestamps only. Other lyrics keep line highlighting." }
             SettingsCheckBox { text: "Open Lyrics When a Song Starts"; checked: lyricState.options.autoOpen; onClicked: lyricState.setOption("autoOpen", checked) }
-            Rectangle { Layout.fillWidth: true; height: 1; color: themeState.border }
-            Label { text: "Better Lyrics API Key"; font.bold: true; color: themeState.foreground }
-            Label { Layout.fillWidth: true; text: "Cached songs need no key. Uncached songs require an existing key; the provider currently does not issue new keys."; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.small }
+            Rectangle { Layout.fillWidth: true; height: 1; color: themeState.borderSubtle }
+            SettingsHeading { text: "Better Lyrics API Key" }
+            SettingsNote { text: "Cached songs need no key. Uncached songs require an existing key; the provider currently does not issue new keys." }
             ThemedTextField { id: apiKey; objectName: "lyricApiKey"; Layout.fillWidth: true; echoMode: TextInput.Password; placeholderText: "Existing API key"; maximumLength: 2048; enabled: !lyricState.keyBusy; Accessible.name: "Better Lyrics API Key" }
             RowLayout {
                 AppButton { text: "Save Key"; enabled: !!apiKey.text.trim() && !lyricState.keyBusy; onClicked: { lyricState.keyAction("save", apiKey.text); apiKey.clear() } }
                 AppButton { text: "Remove Key"; enabled: lyricState.hasKey && !lyricState.keyBusy; onClicked: lyricState.keyAction("clear", "") }
             }
-            Label { Layout.fillWidth: true; text: lyricState.keyBusy ? "Checking system keyring…" : lyricState.keyMessage; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.small }
+            SettingsNote { text: lyricState.keyBusy ? "Checking system keyring…" : lyricState.keyMessage }
         }
     }
 }

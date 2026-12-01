@@ -35,7 +35,7 @@ AbstractButton {
     background: Rectangle {
         radius: Theme.radiusControl
         color: "transparent"
-        border.width: root.visualFocus ? 2 : 0
+        border.width: root.visualFocus ? Theme.focusRing : 0
         border.color: themeState.accent
     }
 }

@@ -30,20 +30,18 @@ SettingsPage {
         ColumnLayout {
             id: options
             width: optionsScroll.availableWidth
-            spacing: Theme.space4
-            Text { Layout.fillWidth: true; text: "Download To"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.title }
+            spacing: Theme.space3
+            SettingsHeading { text: "Download To" }
             DownloadStyleChoice {}
-            Text {
+            SettingsNote {
                 objectName: "downloadStyleDescription"
-                Layout.fillWidth: true
                 text: downloadsState.downloadStyle === "files"
                     ? "Each download is saved as a tagged audio file, with artwork, in the folder below. Tubify plays it from there, and other apps and devices can use it too. Switching moves your existing downloads into the folder without downloading them again."
                     : "Downloads are kept privately inside Tubify and play without a connection, even when you're signed out. Switching copies any audio files back into Tubify and leaves them in their folder."
-                color: themeState.secondary; wrapMode: Text.Wrap
             }
-            Rectangle { Layout.fillWidth: true; height: 1; color: themeState.border }
+            Rectangle { Layout.fillWidth: true; height: 1; color: themeState.borderSubtle }
             // The space downloads take in the chosen style, then anything still on its way between the two.
-            Text { Layout.fillWidth: true; text: "Storage"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.title }
+            SettingsHeading { text: "Storage" }
             Text {
                 objectName: "downloadStorageUsed"
                 Layout.fillWidth: true
@@ -58,27 +56,27 @@ SettingsPage {
                 text: "Music videos: " + root.bytesLabel(downloadsState.videoBytes) + " inside Tubify"
                 textFormat: Text.PlainText; color: themeState.foreground; wrapMode: Text.Wrap
             }
-            Text {
+            SettingsNote {
                 objectName: "downloadStorageMoving"
                 Layout.fillWidth: true
                 readonly property real waiting: root.asFiles ? downloadsState.usedBytes : downloadsState.fileBytes
                 visible: waiting > 0
                 text: root.asFiles ? root.bytesLabel(waiting) + " is still inside Tubify, waiting to be saved as audio files."
                                    : root.bytesLabel(waiting) + " still plays from audio files, waiting to be copied into Tubify."
-                textFormat: Text.PlainText; color: themeState.secondary; wrapMode: Text.Wrap
+                textFormat: Text.PlainText
             }
-            Text {
+            SettingsNote {
                 objectName: "downloadStorageFree"
                 Layout.fillWidth: true
                 text: root.bytesLabel(downloadsState.freeBytes) + " free"
-                textFormat: Text.PlainText; color: themeState.secondary; wrapMode: Text.Wrap
+                textFormat: Text.PlainText
             }
-            Rectangle { Layout.fillWidth: true; height: 1; color: themeState.border }
+            Rectangle { Layout.fillWidth: true; height: 1; color: themeState.borderSubtle }
             SettingsCheckBox { objectName: "downloadVideosOption"; text: "Also Download Music Videos"; checked: downloadsState.downloadVideos; onToggled: downloadsState.setDownloadVideos(checked) }
-            Text { Layout.fillWidth: true; text: "Songs that have a music video download it too, at up to 720p, so the Video switch works offline. A video takes about ten times the space of its song. Applies to new downloads; choose Refresh Download to add videos to one you have."; color: themeState.secondary; wrapMode: Text.Wrap }
-            Rectangle { Layout.fillWidth: true; height: 1; color: themeState.border }
-            Text { Layout.fillWidth: true; text: "Audio Files Folder"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.title }
-            Text { Layout.fillWidth: true; text: "Where audio files are saved. In either style, choose Save as Audio Files from a song, album or playlist's menu to save it here too."; color: themeState.secondary; wrapMode: Text.Wrap }
+            SettingsNote { text: "Songs that have a music video download it too, at up to 720p, so the Video switch works offline. A video takes about ten times the space of its song. Applies to new downloads; choose Refresh Download to add videos to one you have." }
+            Rectangle { Layout.fillWidth: true; height: 1; color: themeState.borderSubtle }
+            SettingsHeading { text: "Audio Files Folder" }
+            SettingsNote { text: "Where audio files are saved. In either style, choose Save as Audio Files from a song, album or playlist's menu to save it here too." }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.space3
@@ -86,7 +84,7 @@ SettingsPage {
                 AppButton { objectName: "audioFilesFolderChange"; text: "Change…"; onClicked: folderDialog.open() }
                 AppButton { text: "Open"; onClicked: downloadsState.openFilesFolder() }
             }
-            Text { Layout.fillWidth: true; text: "Saved files belong to you. Tubify never overwrites or moves them, and they appear in Local Music."; color: themeState.secondary; wrapMode: Text.Wrap }
+            SettingsNote { text: "Saved files belong to you. Tubify never overwrites or moves them, and they appear in Local Music." }
         }
     }
 }

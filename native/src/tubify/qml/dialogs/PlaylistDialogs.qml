@@ -70,7 +70,7 @@ Item {
                         Cover { objectName: "playlistChoiceCover"; anchors.verticalCenter: parent.verticalCenter; width: 40; height: 40; radius: Theme.radiusArtSmall; opacity: entry.enabled ? 1 : 0.5; source: entry.modelData.thumbnail || ""; mediaKey: "playlist:" + entry.modelData.id; accent: themeState.selected }
                         Text { x: 52; width: parent.width - x; height: parent.height; text: entry.modelData.title; textFormat: Text.PlainText; color: entry.enabled ? themeState.foreground : themeState.muted; font.pixelSize: Theme.body; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
                     }
-                    background: Rectangle { radius: Theme.radiusControl; color: entry.down || entry.hovered || entry.highlighted ? themeState.hover : "transparent"; border.width: entry.visualFocus ? 1 : 0; border.color: themeState.accent }
+                    background: Rectangle { radius: Theme.radiusControl; color: entry.down ? themeState.pressedOverlay : entry.hovered || entry.highlighted ? themeState.hoverOverlay : "transparent"; border.width: entry.visualFocus ? Theme.focusRing : 0; border.color: themeState.accent }
                     onClicked: libraryState.add(modelData.id, root.target)
                 }
             }
@@ -79,8 +79,8 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                AppButton { text: "Retry"; visible: !!libraryState.message; onClicked: libraryState.choosePlaylist(root.target) }
                 AppButton { text: "Cancel"; onClicked: chooser.close() }
+                AppButton { text: "Retry"; visible: !!libraryState.message; onClicked: libraryState.choosePlaylist(root.target) }
             }
         }
     }

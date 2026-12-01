@@ -71,7 +71,7 @@ Item {
                 background: Rectangle {
                     radius: height / 2
                     color: !option.selected && option.hovered ? themeState.hover : "transparent"
-                    border.width: option.visualFocus ? 2 : 0
+                    border.width: option.visualFocus ? Theme.focusRing : 0
                     border.color: option.selected ? themeState.foreground : themeState.accent
                 }
                 contentItem: Text {

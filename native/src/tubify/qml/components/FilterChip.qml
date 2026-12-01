@@ -24,7 +24,7 @@ Button {
     background: Rectangle {
         radius: height / 2
         color: root.selected ? themeState.accent : root.hovered ? themeState.hover : themeState.surface
-        border.width: root.visualFocus ? 2 : 0
+        border.width: root.visualFocus ? Theme.focusRing : 0
         border.color: root.selected ? themeState.foreground : themeState.accent
     }
 }

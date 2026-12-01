@@ -57,7 +57,7 @@ ThemedDialog {
                 Layout.fillWidth: true
                 AppButton { objectName: "handoffCopy"; text: "Copy Link"; enabled: !!root.service && !!root.service.url; onClicked: root.service.copy() }
                 Item { Layout.fillWidth: true }
-                AppButton { objectName: "handoffDone"; text: "Done"; onClicked: root.close() }
+                AppButton { objectName: "handoffDone"; text: "Done"; variant: "primary"; onClicked: root.close() }
             }
         }
     }

@@ -104,6 +104,10 @@ var iconSmall = 16
 var iconMedium = 20
 var iconLarge = 24
 
+// Keyboard focus: one ring width for every control, drawn in the accent colour
+// (or the foreground where the control itself is filled with the accent).
+var focusRing = 2
+
 // Motion: every animation passes appState.reducedMotion so it can switch off entirely.
 var motionFast = 120
 var motionMedium = 200

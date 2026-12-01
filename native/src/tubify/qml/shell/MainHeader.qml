@@ -131,19 +131,21 @@ Item {
         implicitWidth: 252
         MenuItem {
             enabled: false
-            implicitHeight: 42
-            contentItem: Item {
-                Text {
-                    anchors.fill: parent
-                    verticalAlignment: Text.AlignVCenter
-                    text: accountState.profile.name || "YouTube Music Account"
-                    color: themeState.foreground
-                    font.pixelSize: Theme.body
-                    font.bold: true
-                    elide: Text.ElideRight
-                }
+            implicitHeight: Theme.rowMenuItem
+            leftPadding: Theme.space3
+            rightPadding: Theme.space3
+            topPadding: 0
+            bottomPadding: 0
+            contentItem: Text {
+                verticalAlignment: Text.AlignVCenter
+                text: accountState.profile.name || "YouTube Music Account"
+                textFormat: Text.PlainText
+                color: themeState.foreground
+                font.pixelSize: Theme.body
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
             }
-            background: Rectangle { color: "transparent" }
+            background: null
         }
         ThemedMenuSeparator {}
         ContextMenuItem { text: "Connection Settings"; onTriggered: header.accountRequested() }

@@ -18,8 +18,8 @@ SettingsPage {
         ColumnLayout {
             id: body
             width: scroll.availableWidth
-            spacing: Theme.space4
-            Label { objectName: "installedVersion"; text: maintenanceState.versionName; textFormat: Text.PlainText; color: themeState.foreground; font.bold: true }
+            spacing: Theme.space3
+            Label { objectName: "installedVersion"; text: maintenanceState.versionName; textFormat: Text.PlainText; color: themeState.foreground; font.pixelSize: Theme.title; font.weight: Font.DemiBold }
             Label { objectName: "updateStatus"; Layout.fillWidth: true; text: maintenanceState.status; textFormat: Text.PlainText; color: themeState.foreground; wrapMode: Text.Wrap }
             ColumnLayout {
                 Layout.fillWidth: true
@@ -35,8 +35,7 @@ SettingsPage {
                     onActivated: maintenanceState.setChannel(["stable", "experimental"][currentIndex])
                 }
             }
-            Label {
-                Layout.fillWidth: true; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.small
+            SettingsNote {
                 text: "Experimental builds get new features first and may have rough edges. Change the channel at any time to switch builds and restart."
             }
             SettingsCheckBox {
@@ -52,9 +51,9 @@ SettingsPage {
                 AppButton { text: "Cancel Download"; visible: maintenanceState.downloading; onClicked: maintenanceState.cancelUpdate() }
                 AppButton { text: "Release Details"; visible: !!maintenanceState.releaseUrl; onClicked: Qt.openUrlExternally(maintenanceState.releaseUrl) }
             }
-            Label { Layout.fillWidth: true; text: maintenanceState.updateGuidance; color: themeState.secondary; wrapMode: Text.Wrap; font.pixelSize: Theme.small }
-            Label { text: "About"; color: themeState.foreground; font.bold: true }
-            Label { Layout.fillWidth: true; text: "Tubify is open source under the MIT License. It is not affiliated with Google or YouTube."; color: themeState.secondary; wrapMode: Text.Wrap }
+            SettingsNote { text: maintenanceState.updateGuidance }
+            SettingsHeading { text: "About" }
+            SettingsNote { text: "Tubify is open source under the MIT License. It is not affiliated with Google or YouTube." }
             Flow {
                 Layout.fillWidth: true; Layout.preferredHeight: childrenRect.height; spacing: Theme.space2
                 AppButton { objectName: "licensesButton"; text: "Open-Source Licenses"; onClicked: Qt.openUrlExternally(maintenanceState.noticesUrl) }

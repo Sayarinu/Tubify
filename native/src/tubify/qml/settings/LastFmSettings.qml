@@ -37,7 +37,7 @@ SettingsPage {
                 SpinBox { objectName: "lastFmThreshold"; from: 50; to: 100; stepSize: 5; value: root.service ? root.service.thresholdPercent : 50; onValueModified: root.service.setThresholdPercent(value); Accessible.name: "Last.fm listening threshold percent" }
                 Label { text: "% or 4 min"; color: themeState.foreground }
             }
-            Rectangle { Layout.fillWidth: true; height: 1; color: themeState.border }
+            Rectangle { Layout.fillWidth: true; height: 1; color: themeState.borderSubtle }
             SettingsCheckBox {
                 objectName: "lastFmEditCredentials"
                 text: "Change API Credentials"
@@ -51,15 +51,15 @@ SettingsPage {
                 visible: !root.service || !root.service.configured || root.editingCredentials
                 RowLayout {
                     Layout.fillWidth: true
-                    Label { Layout.fillWidth: true; text: "API Credentials"; font.bold: true; color: themeState.foreground }
+                    SettingsHeading { Layout.topMargin: 0; text: "API Credentials" }
                     AppButton { text: "Get Credentials"; onClicked: Qt.openUrlExternally("https://www.last.fm/api/account/create") }
                 }
                 ThemedTextField { id: apiKey; objectName: "lastFmApiKey"; Layout.fillWidth: true; echoMode: TextInput.Password; placeholderText: "API key"; maximumLength: 32; Accessible.name: "Last.fm API key" }
                 ThemedTextField { id: secret; objectName: "lastFmSecret"; Layout.fillWidth: true; echoMode: TextInput.Password; placeholderText: "Shared secret"; maximumLength: 32; Accessible.name: "Last.fm shared secret" }
                 AppButton { text: "Save Credentials"; enabled: !!root.service && !root.service.busy && apiKey.text.length === 32 && secret.text.length === 32; onClicked: { root.service.configure(apiKey.text, secret.text); apiKey.clear(); secret.clear(); root.editingCredentials = false } }
-                Label { Layout.fillWidth: true; text: "Kept in your system keyring."; color: themeState.secondary; font.pixelSize: Theme.small }
+                SettingsNote { text: "Kept in your system keyring." }
             }
-            Label { objectName: "lastFmStatus"; Layout.fillWidth: true; visible: !!text; text: root.service ? (root.service.busy ? "Contacting Last.fm…" : root.service.message) : "Last.fm is unavailable."; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.small }
+            SettingsNote { objectName: "lastFmStatus"; visible: !!text; text: root.service ? (root.service.busy ? "Contacting Last.fm…" : root.service.message) : "Last.fm is unavailable." }
         }
     }
 }

@@ -17,7 +17,7 @@ Popup {
     modal: true
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    background: Rectangle { radius: Theme.radiusSurface; color: themeState.surface; border.color: themeState.border }
+    background: Rectangle { radius: Theme.radiusSurface; color: themeState.surfaceRaised; border.color: themeState.borderSubtle; border.width: 1 }
     function showPage(page) {
         currentPage = page
         open()
@@ -26,7 +26,7 @@ Popup {
         spacing: Theme.space4
         RowLayout {
             Layout.fillWidth: true
-            Label { text: "Settings"; font.pixelSize: Theme.section; font.bold: true; color: themeState.foreground; Layout.fillWidth: true }
+            Label { text: "Settings"; font.pixelSize: Theme.section; font.weight: Font.Bold; color: themeState.foreground; Layout.fillWidth: true }
             IconButton { objectName: "closeSettings"; size: "md"; iconName: "close"; tip: "Close Settings"; onClicked: root.close() }
         }
         RowLayout {
@@ -43,35 +43,50 @@ Popup {
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                 Column {
                     width: navigation.availableWidth
-                    spacing: Theme.space4
+                    spacing: Theme.space3
                     Repeater {
                         model: root.sections
                         Column {
                             required property var modelData
                             width: parent.width
-                            spacing: Theme.space1
-                            Label { width: parent.width; leftPadding: Theme.space4; bottomPadding: Theme.space1; text: modelData.title; wrapMode: Text.Wrap; font.pixelSize: Theme.body; font.bold: true; color: themeState.foreground }
+                            spacing: 0
+                            Label { width: parent.width; leftPadding: Theme.space3; bottomPadding: Theme.space1; text: modelData.title; wrapMode: Text.Wrap; font.pixelSize: Theme.small; font.weight: Font.DemiBold; color: themeState.textSecondary }
                             Repeater {
                                 model: modelData.pages
-                                AppButton {
+                                AbstractButton {
+                                    id: navItem
                                     required property var modelData
                                     objectName: "settingsNav-" + modelData.objectName
                                     width: parent.width
-                                    variant: "tertiary"
-                                    size: "lg"
-                                    horizontalAlignment: Text.AlignLeft
+                                    implicitHeight: Theme.rowCompact
+                                    leftPadding: Theme.space3
+                                    rightPadding: Theme.space3
+                                    hoverEnabled: true
+                                    focusPolicy: Qt.StrongFocus
                                     text: modelData.title
                                     checkable: true
                                     autoExclusive: true
                                     checked: root.currentPage === modelData
+                                    Accessible.role: Accessible.PageTab
+                                    Accessible.name: text
                                     onClicked: root.showPage(modelData)
+                                    contentItem: Text {
+                                        text: navItem.text
+                                        textFormat: Text.PlainText
+                                        color: navItem.checked || navItem.hovered ? themeState.foreground : themeState.textSecondary
+                                        font.pixelSize: Theme.body
+                                        font.weight: navItem.checked ? Font.DemiBold : Font.Normal
+                                        verticalAlignment: Text.AlignVCenter
+                                        elide: Text.ElideRight
+                                    }
+                                    background: RowHighlight { hovered: navItem.hovered; selected: navItem.checked; focused: navItem.visualFocus; animated: false }
                                 }
                             }
                         }
                     }
                 }
             }
-            Rectangle { Layout.fillHeight: true; width: 1; color: themeState.border }
+            Rectangle { Layout.fillHeight: true; width: 1; color: themeState.borderSubtle }
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -81,7 +96,7 @@ Popup {
                     Layout.fillWidth: true
                     visible: root.currentPage && !root.currentPage.ownHeading
                     text: root.currentPage ? root.currentPage.title : ""
-                    font.pixelSize: Theme.title; font.bold: true; color: themeState.foreground; wrapMode: Text.Wrap
+                    font.pixelSize: Theme.title; font.weight: Font.DemiBold; color: themeState.foreground; wrapMode: Text.Wrap
                 }
                 Item { id: pageArea; objectName: "settingsPageArea"; Layout.fillWidth: true; Layout.fillHeight: true; clip: true }
             }

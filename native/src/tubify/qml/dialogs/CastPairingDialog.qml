@@ -32,7 +32,7 @@ ThemedDialog {
             Layout.alignment: Qt.AlignRight
             spacing: Theme.space2
             AppButton { objectName: "castPairingDecline"; text: "Don't Allow"; onClicked: root.close() }
-            AppButton { objectName: "castPairingAllow"; text: "Allow"; onClicked: root.service.approvePairing() }
+            AppButton { objectName: "castPairingAllow"; text: "Allow"; variant: "primary"; onClicked: root.service.approvePairing() }
         }
     }
 }

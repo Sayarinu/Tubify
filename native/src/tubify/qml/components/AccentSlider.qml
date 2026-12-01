@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "../Theme.js" as Theme
 
 Slider {
     id: root
@@ -13,6 +14,6 @@ Slider {
         x: root.leftPadding + root.visualPosition * (root.availableWidth - width)
         y: root.topPadding + root.availableHeight / 2 - height / 2
         width: 12; height: 12; radius: width / 2; color: root.enabled ? themeState.accent : themeState.muted
-        border.width: root.visualFocus ? 2 : 0; border.color: themeState.foreground
+        border.width: root.visualFocus ? Theme.focusRing : 0; border.color: themeState.foreground
     }
 }
