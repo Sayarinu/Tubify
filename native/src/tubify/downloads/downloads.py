@@ -918,7 +918,8 @@ class Downloads:
                         self.store._unlink(partial)
             if self.store._wants_video(track):
                 self._download_video(video_id)
-            art = self.artwork_fetch(track.get("largeThumbnail") or track.get("thumbnail", ""), self.store.root / "artwork")
+            from ..artwork.artwork_sources import download_cover
+            art = self.artwork_fetch(download_cover(track), self.store.root / "artwork")
             self.store.song_done(video_id, art)
             self.notify({"videoId": video_id, "fraction": 1., "done": True})
         except DownloadCancelled:
@@ -1037,11 +1038,12 @@ class Downloads:
 
     def _finish(self, identifier):
         """Save the cover and any missing song covers once every song of a collection is here."""
+        from ..artwork.artwork_sources import download_cover
         body, folder = self.store.collection(identifier), self.store.root / "artwork"
         for track in body["items"]:
             if not self.store._artwork_uri(track.get("localThumbnail", "")) and self.store.media.ready(track["videoId"]):
-                track["localThumbnail"] = self.artwork_fetch(track.get("largeThumbnail") or track.get("thumbnail", ""), folder) or track.get("localThumbnail", "")
-        art = self.artwork_fetch(body.get("largeThumbnail") or body.get("thumbnail", ""), folder)
+                track["localThumbnail"] = self.artwork_fetch(download_cover(track), folder) or track.get("localThumbnail", "")
+        art = self.artwork_fetch(download_cover(body), folder)
         if art:
             body["localThumbnail"] = art
         self.store.update_body(identifier, body)
