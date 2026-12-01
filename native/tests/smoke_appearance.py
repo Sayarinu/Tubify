@@ -110,17 +110,32 @@ def main():
                             transport, more = find("playerTransport"), find("playerMoreButton")
                             assert transport.mapRectToScene(transport.boundingRect()).right() <= more.mapRectToScene(more.boundingRect()).left(), (scale, size)
                         shot(f"scale-{scale}-{size[0]}")
+                        # More is the bar's one options button: the song's options, then whatever the bar had no room for.
+                        panel = shell.panel
+                        shell.setPanel("")
+                        QMetaObject.invokeMethod(find("playerMoreButton"), "clicked")
+                        song_menu = find("playerSongMenu")
+                        settle(lambda: song_menu.property("opened"))
+                        entries = {item.property("text"): item for item in song_menu.findChildren(QObject) if item.property("text") and item.property("visible")}
+                        assert "Play" in entries, (scale, size, sorted(entries))
+                        assert ("Queue" in entries) == bool(bar.property("overflow")), (scale, size, sorted(entries))
                         if bar.property("overflow"):
-                            # More holds the panel toggles the narrow bar has no room for.
-                            panel = shell.panel
-                            shell.setPanel("")
-                            QMetaObject.invokeMethod(find("playerMoreButton"), "clicked")
-                            overflow_menu = find("playerOverflowMenu")
-                            settle(lambda: overflow_menu.property("opened"))
                             QMetaObject.invokeMethod(find("overflowQueue"), "triggered")
-                            settle(lambda: shell.queueOpen and not overflow_menu.property("opened"))
-                            shell.setPanel(panel)
-                            QTest.qWait(35)
+                            settle(lambda: shell.queueOpen and not song_menu.property("opened"))
+                        else:
+                            QMetaObject.invokeMethod(song_menu, "close")
+                            settle(lambda: not song_menu.property("opened"))
+                        if bar.property("compact"):
+                            # The narrow bar's volume button opens a slider; muting stays on the M shortcut, not a second button.
+                            QMetaObject.invokeMethod(find("volumeButton"), "clicked")
+                            volume_popup = find("volumePopup")
+                            settle(lambda: volume_popup.property("opened"))
+                            assert find("volumePopupSlider").isVisible()
+                            assert not [item for item in volume_popup.findChildren(QObject) if item.property("iconName")]
+                            QMetaObject.invokeMethod(volume_popup, "close")
+                            settle(lambda: not volume_popup.property("opened"))
+                        shell.setPanel(panel)
+                        QTest.qWait(35)
                         # The gear opens the shared dialog directly at every content scale.
                         settings_button = find("settingsButton")
                         point = settings_button.mapToScene(settings_button.boundingRect().center()).toPoint()
@@ -239,6 +254,17 @@ def main():
                 assert title.x() == 0
                 QTest.qWait(1100)
                 assert title.x() == 0
+                # With motion on, an overflowing title scrolls only while the window is shown.
+                title_scroll = find("playerTitleScroll")
+                shell.setReducedMotion(False)
+                settle(lambda: title_scroll.property("running"))
+                window.hide()
+                settle(lambda: not title_scroll.property("running"))
+                window.show()
+                settle(lambda: title_scroll.property("running"))
+                title.setProperty("text", "Short")
+                settle(lambda: not title_scroll.property("running"))
+                shell.setReducedMotion(True)
                 # Reduced motion opens and closes the expanded player without a slide.
                 shell.setExpanded(True)
                 assert stage_offset() == 0

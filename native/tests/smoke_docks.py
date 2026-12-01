@@ -92,6 +92,8 @@ def main():
                         QMetaObject.invokeMethod(window.findChild(QObject, toggle), "clicked")
                         QTest.qWait(40)
                         assert shell.panel == name and shell.expanded and panel.isVisible() and stage.isVisible()
+                        # An open panel's toggle stays checked, so its state shows without hovering.
+                        assert [window.findChild(QObject, other).property("checked") for other in ("queueToggle", "lyricsToggle", "nowPlayingViewToggle")] == [other == toggle for other in ("queueToggle", "lyricsToggle", "nowPlayingViewToggle")]
                         assert stage.width() == size[0] and abs(artwork_center() - (size[0] - window.property("panelSpace")) / 2) <= 1
                         assert artwork.mapToScene(QPointF(artwork.width(), 0)).x() <= panel.x()
                         # Its header keeps its height though the page header has collapsed.
@@ -99,6 +101,7 @@ def main():
                         QMetaObject.invokeMethod(window.findChild(QObject, toggle), "clicked")
                         QTest.qWait(40)
                         assert shell.panel == "" and shell.expanded and not panel.isVisible()
+                        assert not window.findChild(QObject, toggle).property("checked")
                     # Leaving and entering the full player leave the panel open.
                     shell.setQueueOpen(True)
                     QTest.qWait(40)
@@ -121,6 +124,16 @@ def main():
                     sizes.add((panel.width(), panel.height()))
                     assert panel.width() == 460 and content.width() >= 480
                 assert len(sizes) == 1
+                # The bar's More button is the song's one visible options button; the Now Playing panel keeps right-click.
+                details = window.findChild(QObject, "queueNowPlayingDetails")
+                assert not [item for item in details.findChildren(QObject) if item.property("iconName") == "more"]
+                cover = window.findChild(QObject, "queueNowPlayingArtwork")
+                QTest.mouseClick(window, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, cover.mapToScene(QPointF(cover.width() / 2, cover.height() / 2)).toPoint())
+                QTest.qWait(40)
+                menu = window.findChild(QObject, "mediaMenu")
+                assert menu.property("opened") and menu.property("context") == {"nowPlaying": True}
+                QMetaObject.invokeMethod(menu, "close")
+                QTest.qWait(40)
                 shell.setQueueOpen(True)
                 QTest.qWait(40)
                 handle = window.findChild(QObject, "panelResizeHandle")

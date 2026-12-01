@@ -19,32 +19,23 @@ Column {
         mediaKey: root.track.videoId || root.track.id || ""
         Accessible.role: Accessible.Graphic
         Accessible.name: "Artwork for " + (root.track.title || "current song")
+        // The player bar's More button is the visible entry; right-click is a shortcut to the same menu.
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: appState.showMenu(root.track, {nowPlaying: true}) }
     }
-    Item {
-        width: parent.width; height: 48
-        Column {
-            anchors.left: parent.left; anchors.right: songOptions.left; anchors.rightMargin: Theme.space2
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.space1
-            Text {
-                objectName: "queueNowPlayingTitle"
-                width: parent.width; text: root.track.title || ""
-                textFormat: Text.PlainText; elide: Text.ElideRight
-                color: themeState.foreground; font.pixelSize: Theme.title; font.bold: true
-            }
-            Text {
-                width: parent.width
-                text: root.artists.map(artist => artist.name).join(" • ") || root.track.artist || ""
-                textFormat: Text.PlainText; elide: Text.ElideRight
-                color: themeState.secondary; font.pixelSize: Theme.body
-            }
+    Column {
+        width: parent.width
+        spacing: Theme.space1
+        Text {
+            objectName: "queueNowPlayingTitle"
+            width: parent.width; text: root.track.title || ""
+            textFormat: Text.PlainText; elide: Text.ElideRight
+            color: themeState.foreground; font.pixelSize: Theme.title; font.bold: true
         }
-        IconButton {
-            id: songOptions
-            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            size: "md"
-            iconName: "more"; tip: "Current Song Options"
-            onClicked: appState.showMenu(root.track, {nowPlaying: true})
+        Text {
+            width: parent.width
+            text: root.artists.map(artist => artist.name).join(" • ") || root.track.artist || ""
+            textFormat: Text.PlainText; elide: Text.ElideRight
+            color: themeState.secondary; font.pixelSize: Theme.body
         }
     }
     Text {

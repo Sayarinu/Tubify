@@ -22,6 +22,7 @@ ToolButton {
     property bool raised: false
     // A dark disc behind the icon, for buttons that sit on artwork.
     property bool onArtwork: false
+    // checked (for example an open panel's toggle) keeps a selected fill behind the icon.
     implicitWidth: buttonSize
     implicitHeight: buttonSize
     padding: 0
@@ -34,6 +35,7 @@ ToolButton {
         color: root.onArtwork ? Qt.rgba(0, 0, 0, root.hovered ? 0.65 : 0.4)
             : root.quiet ? "transparent"
             : root.down ? themeState.pressedOverlay
+            : root.checked ? themeState.selectedOverlay
             : root.hovered ? (root.raised ? themeState.hover : themeState.hoverOverlay)
             : root.raised ? themeState.surface : "transparent"
         Behavior on color { enabled: typeof appState === "undefined" || !appState.reducedMotion; ColorAnimation { duration: Theme.motionFast } }
