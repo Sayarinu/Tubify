@@ -30,9 +30,13 @@ Item {
         if (files.state === "failed") return " · Files not saved"
         return ""
     }
-    function stateLabel(entry) { return downloadLabel(entry) + filesLabel(entry) }
+    // A finished download says only whether its audio files are saved; counts run off the card.
+    function stateLabel(entry) {
+        if (entry.state === "complete" && entry.files && entry.files.state === "saved") return "Downloaded - Local"
+        return downloadLabel(entry) + filesLabel(entry)
+    }
     function downloadLabel(entry) {
-        if (entry.state === "complete") return entry.error ? "Downloaded · " + entry.ready + " of " + songCount(entry) : "Downloaded · " + songCount(entry)
+        if (entry.state === "complete") return "Downloaded"
         if (entry.state === "damaged") return "Repair needed · " + entry.ready + " of " + entry.total + " available"
         if (entry.state === "downloading") return "Downloading · " + Math.round(entry.progress * 100) + "%"
         if (entry.state === "queued") return "Waiting to download · " + songCount(entry)
