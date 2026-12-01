@@ -364,8 +364,7 @@ ApplicationWindow {
                     var bannerHeight = reconnectBanner.visible ? reconnectBanner.height : 0
                     // The page runs behind the bar; the pane covers only what is above it.
                     var gap = -window.playerInset
-                    // Once open, the player bar drops its bottom margin and runs edge to edge, so the pane reaches that much lower.
-                    coverArea = entering ? Qt.rect(0, bannerHeight, content.x + content.width + window.panelSpace, content.y + content.height + gap + player.anchors.bottomMargin - bannerHeight)
+                    coverArea = entering ? Qt.rect(0, bannerHeight, content.x + content.width + window.panelSpace, content.y + content.height + gap - bannerHeight)
                                          : Qt.rect(content.x, content.y, content.width + window.panelSpace, content.height + gap)
                 }
                 window.immersiveOpening = entering && !appState.reducedMotion
