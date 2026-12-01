@@ -35,9 +35,6 @@ SettingsPage {
                     onActivated: maintenanceState.setChannel(["stable", "experimental"][currentIndex])
                 }
             }
-            SettingsNote {
-                text: "Experimental builds get new features first and may have rough edges. Change the channel at any time to switch builds and restart."
-            }
             SettingsCheckBox {
                 text: "Check Automatically for Updates"
                 checked: maintenanceState.automaticChecks
@@ -51,14 +48,7 @@ SettingsPage {
                 AppButton { text: "Cancel Download"; visible: maintenanceState.downloading; onClicked: maintenanceState.cancelUpdate() }
                 AppButton { text: "Release Details"; visible: !!maintenanceState.releaseUrl; onClicked: Qt.openUrlExternally(maintenanceState.releaseUrl) }
             }
-            SettingsNote { text: maintenanceState.updateGuidance }
-            SettingsHeading { text: "About" }
-            SettingsNote { text: "Tubify is open source under the MIT License. It is not affiliated with Google or YouTube." }
-            Flow {
-                Layout.fillWidth: true; Layout.preferredHeight: childrenRect.height; spacing: Theme.space2
-                AppButton { objectName: "licensesButton"; text: "Open-Source Licenses"; onClicked: Qt.openUrlExternally(maintenanceState.noticesUrl) }
-                AppButton { text: "Project Page"; onClicked: Qt.openUrlExternally("https://github.com/Sayarinu/Tubify") }
-            }
+            SettingsNote { objectName: "updateGuidance"; text: maintenanceState.updateGuidance }
         }
     }
 }

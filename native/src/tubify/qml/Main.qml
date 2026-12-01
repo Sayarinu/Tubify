@@ -217,6 +217,7 @@ ApplicationWindow {
     DownloadsSettings { id: downloadsSettings; host: settingsDialog }
     UpdateSettings { id: updateSettings; host: settingsDialog }
     TroubleshootingSettings { id: troubleshootingSettings; host: settingsDialog }
+    AboutSettings { id: aboutSettings; host: settingsDialog }
     UpdateDialog { id: updateDialog }
     DesktopSettings { id: desktopSettings; host: settingsDialog }
     DiscordSettings { id: discordSettings; host: settingsDialog }
@@ -231,7 +232,7 @@ ApplicationWindow {
             { title: "Application", pages: [desktopSettings] },
             { title: "Connections", pages: [discordSettings, lastFmSettings] },
             { title: "Experimental Features", pages: [castSettings] },
-            { title: "Support", pages: [updateSettings, troubleshootingSettings] }
+            { title: "Support", pages: [updateSettings, troubleshootingSettings, aboutSettings] }
         ]
         onClosed: header.focusSettingsButton()
     }
