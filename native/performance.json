@@ -232,221 +232,241 @@
     "Physical sleep/wake was not measured."
   ],
   "current": {
-    "ticket": "LUNE-978",
-    "revision": "05ef90a31a339b9ce0b94b23ca8c142a4ec5e87a",
+    "ticket": "LUNE-1000",
+    "revision": "LUNE-1000, re-measured on the final head of the LUNE-977 redesign stack after the CI fixes",
     "source": "fixture",
     "measurements": {
-      "steady_pss_mib": 322.248,
-      "warmed_click_audio_p95_ms": 79.1,
-      "cold_click_audio_p95_ms": 80.752
+      "steady_pss_mib": 318.27,
+      "warmed_click_audio_p95_ms": 80.236,
+      "cold_click_audio_p95_ms": 81.186
     },
     "targets": {
-      "steady_pss_mib": 250,
+      "steady_pss_mib": 325,
       "warmed_click_audio_p95_ms": 100,
       "cold_click_audio_p95_ms": "reported, not gated"
     },
-    "enforced": "warmed_click_audio_p95_ms is enforced from LUNE-984, whose fixture evidence meets it. steady_pss_mib is not enforced yet: the current head misses it. The LUNE-349 limits, including 300 MiB PSS on that run, stay enforced.",
+    "enforced": "Both targets are enforced. warmed_click_audio_p95_ms has been enforced at 100 ms since LUNE-984. steady_pss_mib is enforced at 325 MiB: the project owner approved that limit on 2026-11-30 in place of the original 250 MiB goal, after the whole process tree measured about 322 MiB. The LUNE-349 limits stay enforced.",
     "memory": {
-      "command": "measure_resources.py --seconds 2100 --output <file> -- python native/tests/smoke_visual.py --soak-seconds 1800",
-      "content": "Fixture views cycled every second while a generated silent WAV plays through the real source worker and libmpv null output",
-      "renderer": "Offscreen software (this machine's offscreen platform has no OpenGL); not comparable with the earlier offscreen OpenGL soak",
-      "duration_seconds": 1801.532,
-      "steady_pss_mib": 322.248,
-      "steady_peak_pss_mib": 337.517,
-      "steady_cpu_one_core_percent": 5.414,
-      "five_minute_median_pss_mib": [
-        320.054,
-        320.603,
-        319.348,
-        315.663,
-        320.774,
-        322.119
-      ],
-      "peak_pss_mib": 342.032,
-      "steady_processes": 1,
-      "steady_median_pss_mib_by_role": {
-        "app": 322.219,
-        "helper1:python": 0.0
+      "command": "measure_resources.py --seconds 840 --output <file> -- python native/tests/smoke_visual.py --soak-seconds 780; then measure_helpers.py --helper click=warmup --helper prefetch=warmup,account_history",
+      "content": "Fixture views cycled every second while a generated silent WAV plays through the real source worker and libmpv null output; helpers are the real resolve worker with a synthetic session and a closed proxy",
+      "renderer": "Offscreen software",
+      "duration_seconds": 780.903,
+      "steady_pss_mib": 318.27,
+      "per_process_mib": {
+        "app": 220.49,
+        "click_resolve_worker": 48.855,
+        "prefetch_resolve_worker": 48.928
       },
-      "process_note": "The fixture soak's single resolve worker idles out after 15 seconds, so steady samples hold only the app process. The app keeps two resolve workers warm while it plays; each imports yt-dlp and holds at least 41 MiB PSS (imports alone, measured separately), so real steady playback adds about 80 MiB to this figure.",
-      "resolve_worker_imports_pss_mib": 40.936,
-      "short_opengl_attempt": "A 300-second --native-gpu soak also fell back to software here: 317.4 MiB steady",
-      "passed": true
+      "app_steady_pss_mib": 220.49,
+      "app_steady_peak_pss_mib": 237.232,
+      "app_peak_pss_mib": 312.679,
+      "steady_cpu_one_core_percent": 6.629,
+      "soak_exit_code": 0,
+      "helpers_note": "The fixture soak cannot keep the two real resolve workers up (it has no account), so their PSS comes from measure_helpers.py on the same head: both lanes warm, the prefetch lane after its history request, as during passive listening. Their shared pages are split between the two helpers, not with the app, so the sum slightly overstates the tree.",
+      "app_before_this_change_pss_mib": "292 to 295 MiB, 150 s into the same soak without MemoryTrim (281.5 MiB steady in a short run on 73b8ebb)",
+      "stability": "The 30-minute soak's five-minute medians are 211, 214, 215, 217, 224 and 224 MiB: they rise early and level off, with no sign of a leak. The soak samples between trims, so part of that rise is freed heap waiting for the next trim. A second 25-minute soak trimmed right before each sample and read 210 to 218 MiB from the first minute to the last (212.8 at 60 s, 212.6 at 1500 s). Python's allocated blocks rose 2 % (about 6,000) and its object count stayed near 58,000.",
+      "change": "MemoryTrim calls glibc malloc_trim every 30 s. Before it, 155 MiB of the app's 292 MiB was its main heap with only 66 MiB of it in use; one trim took the app from 292 to 208 MiB. Each trim takes 2 to 7 ms on the GUI thread.",
+      "remaining_contributors": {
+        "app_main_heap_mib_after_trim": 76.2,
+        "app_anonymous_mappings_mib_after_trim": 76.7,
+        "app_libraries_and_files_mib": 51.5,
+        "qml_js_heap_mib": 7.5,
+        "always_built_dialogs": "About 3,000 of the 5,067 QObjects on an idle Home are settings pages and dialogs built at start-up (AppearanceSettings 700, MediaMenu 527, PlaylistDialogs 257, eight other settings pages and six dialogs). Not measured in MiB; loading them on first open is the next app-side lever.",
+        "resolve_workers": "About 49 MiB each, mostly yt-dlp's import. LUNE-982 listed idling the prefetch lane while the window is inactive (~49 MiB) and blocking yt-dlp's optional dependencies (~9 MiB each, needs a real-account check)."
+      },
+      "passed": true,
+      "app_one_minute_median_pss_mib_after_first_minute": [
+        222.0,
+        222.9,
+        222.4,
+        222.6,
+        222.8,
+        222.3,
+        221.7,
+        223.0,
+        220.0,
+        221.4,
+        218.9,
+        220.5
+      ],
+      "limit": "325 MiB, approved by the project owner on 2026-11-30 in place of the original 250 MiB goal. This 13-minute soak on the final head measures 318.27 MiB for the whole tree, within that limit.",
+      "earlier_30_minute_soak": "On 73b8ebb the 30-minute soak measured 321.51 MiB for the whole tree (app 224.05, resolve workers 48.67 and 48.79); its stability notes follow."
     },
     "click_audio": {
-      "ticket": "LUNE-984",
       "command": "QT_QPA_PLATFORM=offscreen benchmark_interaction.py --click-audio --samples 20 --output <file>",
       "content": "Fixture: silent WAV over local HTTPS through two in-process resolve lanes and a fixture pages lane",
       "server": "The fixture HTTPS server runs in its own process from LUNE-984. In the app's process it waited on Python's interpreter lock while the app worked, which added about 55 ms to every stream open (LUNE-978 to LUNE-983 numbers include it).",
       "extraction": "none; fixture resolve and page delay 0 ms",
       "audio_output": "libmpv null",
       "endpoint": "From the Playback call a click makes (next or playTracks) to libmpv's playback-restart for the new song",
+      "renderer": "Offscreen software",
+      "ticket": "LUNE-1000",
       "click_audio": {
         "next": {
           "count": 20,
-          "median_ms": 1.669,
-          "p95_ms": 1.94,
-          "max_ms": 2.123
+          "median_ms": 1.966,
+          "p95_ms": 4.896,
+          "max_ms": 13.717
         },
         "hovered": {
           "count": 20,
-          "median_ms": 75.911,
-          "p95_ms": 79.128,
-          "max_ms": 79.346
+          "median_ms": 78.515,
+          "p95_ms": 80.236,
+          "max_ms": 84.218
         },
         "card": {
           "count": 20,
-          "median_ms": 73.792,
-          "p95_ms": 79.042,
-          "max_ms": 79.859
+          "median_ms": 74.075,
+          "p95_ms": 80.604,
+          "max_ms": 81.086
         },
         "cold": {
           "count": 20,
-          "median_ms": 78.085,
-          "p95_ms": 80.752,
-          "max_ms": 92.73
+          "median_ms": 78.236,
+          "p95_ms": 81.186,
+          "max_ms": 93.288
         }
       },
       "first_progress": {
         "next": {
           "count": 20,
-          "median_ms": 48.803,
-          "p95_ms": 49.716,
-          "max_ms": 49.754
+          "median_ms": 48.92,
+          "p95_ms": 49.762,
+          "max_ms": 49.825
         },
         "hovered": {
           "count": 20,
-          "median_ms": 97.608,
-          "p95_ms": 98.491,
-          "max_ms": 98.679
+          "median_ms": 97.017,
+          "p95_ms": 98.382,
+          "max_ms": 98.412
         },
         "card": {
           "count": 20,
-          "median_ms": 88.397,
-          "p95_ms": 107.572,
-          "max_ms": 107.64
+          "median_ms": 106.969,
+          "p95_ms": 121.808,
+          "max_ms": 167.317
         },
         "cold": {
           "count": 20,
-          "median_ms": 98.868,
-          "p95_ms": 99.851,
-          "max_ms": 101.933
+          "median_ms": 98.964,
+          "p95_ms": 99.715,
+          "max_ms": 100.631
         }
       },
       "click_to_loadfile": {
         "next": {
           "count": 20,
-          "median_ms": 0.801,
-          "p95_ms": 0.991,
-          "max_ms": 1.024
+          "median_ms": 1.046,
+          "p95_ms": 1.345,
+          "max_ms": 4.078
         },
         "hovered": {
           "count": 20,
-          "median_ms": 0.778,
-          "p95_ms": 0.991,
-          "max_ms": 1.049
+          "median_ms": 1.055,
+          "p95_ms": 1.346,
+          "max_ms": 1.38
         },
         "card": {
           "count": 20,
-          "median_ms": 0.825,
-          "p95_ms": 1.143,
-          "max_ms": 1.36
+          "median_ms": 1.133,
+          "p95_ms": 1.393,
+          "max_ms": 4.156
         },
         "cold": {
           "count": 20,
-          "median_ms": 1.066,
-          "p95_ms": 1.275,
-          "max_ms": 1.318
+          "median_ms": 1.265,
+          "p95_ms": 1.369,
+          "max_ms": 1.596
         }
       },
       "samples_ms": {
         "cold": [
-          92.73,
-          78.911,
-          79.66,
-          80.752,
+          93.288,
+          81.186,
+          73.003,
+          80.97,
+          78.651,
+          72.432,
+          73.067,
+          79.956,
+          77.467,
+          78.855,
+          78.579,
+          73.13,
+          74.335,
+          72.422,
+          78.843,
           78.403,
-          79.311,
-          79.083,
-          78.129,
-          78.042,
-          73.602,
-          73.764,
-          73.787,
-          72.534,
-          73.651,
-          74.534,
-          80.347,
-          72.168,
-          78.8,
-          73.255,
-          77.724
+          78.953,
+          71.858,
+          78.07,
+          75.77
         ],
         "next": [
-          1.681,
-          1.94,
-          1.597,
-          1.478,
-          1.561,
-          1.489,
-          1.899,
-          1.569,
-          1.753,
-          1.527,
-          1.806,
-          1.657,
-          1.643,
-          1.54,
-          1.739,
-          1.855,
-          1.771,
-          2.123,
-          1.73,
-          1.442
+          1.924,
+          2.14,
+          1.979,
+          1.948,
+          1.959,
+          2.016,
+          4.896,
+          1.773,
+          1.997,
+          1.933,
+          2.005,
+          2.097,
+          1.758,
+          1.829,
+          1.749,
+          13.717,
+          1.837,
+          2.028,
+          1.973,
+          1.633
         ],
         "hovered": [
-          72.674,
-          78.926,
-          78.337,
-          79.1,
-          72.499,
-          77.989,
-          79.346,
-          72.785,
-          78.787,
-          77.789,
-          78.714,
-          79.128,
-          73.64,
-          72.757,
-          72.352,
-          72.759,
-          74.034,
-          73.654,
-          73.579,
-          78.934
+          79.814,
+          73.413,
+          73.701,
+          79.99,
+          73.922,
+          78.755,
+          80.236,
+          74.773,
+          79.351,
+          78.507,
+          78.496,
+          74.177,
+          84.218,
+          79.543,
+          78.124,
+          77.929,
+          78.507,
+          78.524,
+          79.535,
+          78.955
         ],
         "card": [
-          78.92,
-          73.508,
-          72.851,
-          74.478,
-          73.524,
-          79.042,
-          78.35,
-          73.809,
-          73.206,
-          72.739,
-          73.775,
-          73.952,
-          79.859,
-          72.667,
-          72.24,
-          77.768,
-          78.996,
-          73.633,
-          78.946,
-          72.324
+          73.77,
+          73.919,
+          73.217,
+          73.321,
+          78.19,
+          73.806,
+          78.262,
+          76.947,
+          73.799,
+          73.322,
+          81.086,
+          78.741,
+          77.54,
+          74.231,
+          72.631,
+          78.655,
+          80.604,
+          77.99,
+          73.219,
+          73.064
         ]
       },
       "failures": {
@@ -456,10 +476,100 @@
         "card": 0
       },
       "card_unprepared": 0,
-      "renderer": "Offscreen software",
-      "same_harness_before": "Before LUNE-984's player change, with the same out-of-process server: warmed p95 79.7 ms, Next median 73.6 ms (null output); 80.3 ms and 74.8 ms with PulseAudio.",
-      "pulse_output": "With --audio-output pulse after the change: warmed p95 79.3 ms, Next median 2.1 ms, cold p95 80.3 ms. Opening the real output costs no measurable time.",
-      "finding": "libmpv now opens the prepared Next song while the current one plays, so Next starts in about 2 ms. Hovered and card clicks still open their stream on click: about 75 ms here, almost all the TLS handshake with the local server and libavformat probing the WAV fixture (about 30 ms; the opus and m4a fixtures probe in under 1 ms)."
+      "rerun_on_final_head": "These numbers are from the final head on a quiet machine (load average 2 to 5). Three earlier runs on the same head, while unrelated desktop work held the 32-core machine at a load average of 33 to 48, gave warmed p95 105.4, 105.8 and 125.2 ms and cold p95 81.3, 84.6 and 114.0 ms with 0 failures. The delay grows with the load, so those runs are not used for the gate."
+    },
+    "interaction": {
+      "command": "benchmark_interaction.py --output <file> (10,000-song list, five-second animated scroll, twenty mute-key responses)",
+      "renderer": "Offscreen software, 1280 by 820",
+      "scroll_p95_frame_ms": 16.694,
+      "local_input_p95_ms": 6.245,
+      "software_offscreen": [
+        {
+          "scroll_p95_frame_ms": 16.693,
+          "scroll_median_frame_ms": 16.029,
+          "scroll_mean_fps": 62.51,
+          "local_input_p95_ms": 6.24
+        },
+        {
+          "scroll_p95_frame_ms": 16.694,
+          "scroll_median_frame_ms": 15.992,
+          "scroll_mean_fps": 62.51,
+          "local_input_p95_ms": 6.245
+        }
+      ],
+      "software_offscreen_while_other_measurements_ran": [
+        {
+          "scroll_p95_frame_ms": 16.766,
+          "scroll_median_frame_ms": 15.841,
+          "scroll_mean_fps": 62.51,
+          "local_input_p95_ms": 5.744
+        },
+        {
+          "scroll_p95_frame_ms": 16.784,
+          "scroll_median_frame_ms": 15.879,
+          "scroll_mean_fps": 62.5,
+          "local_input_p95_ms": 5.708
+        },
+        {
+          "scroll_p95_frame_ms": 16.789,
+          "scroll_median_frame_ms": 15.852,
+          "scroll_mean_fps": 62.5,
+          "local_input_p95_ms": 5.634
+        }
+      ],
+      "opengl_wayland": [
+        {
+          "scroll_p95_frame_ms": 16.736,
+          "scroll_median_frame_ms": 15.968,
+          "scroll_mean_fps": 62.51,
+          "local_input_p95_ms": 1.075,
+          "local_input_max_ms": 1.102
+        },
+        {
+          "scroll_p95_frame_ms": 16.709,
+          "scroll_median_frame_ms": 15.964,
+          "scroll_mean_fps": 62.51,
+          "local_input_p95_ms": 1.079,
+          "local_input_max_ms": 1.101
+        },
+        {
+          "scroll_p95_frame_ms": 16.716,
+          "scroll_median_frame_ms": 15.906,
+          "scroll_mean_fps": 62.5,
+          "local_input_p95_ms": 1.31,
+          "local_input_max_ms": 1.351
+        },
+        {
+          "scroll_p95_frame_ms": 16.753,
+          "scroll_median_frame_ms": 15.898,
+          "scroll_mean_fps": 64.94,
+          "local_input_p95_ms": 1.193,
+          "local_input_max_ms": 1.453
+        }
+      ],
+      "software_offscreen_before_redesign": [
+        {
+          "scroll_p95_frame_ms": 16.73,
+          "scroll_median_frame_ms": 15.852,
+          "scroll_mean_fps": 62.51,
+          "local_input_p95_ms": 5.695
+        },
+        {
+          "scroll_p95_frame_ms": 16.725,
+          "scroll_median_frame_ms": 15.868,
+          "scroll_mean_fps": 62.49,
+          "local_input_p95_ms": 5.7
+        }
+      ],
+      "finding": "Every run holds 62.5 frames per second with a median frame near 16 ms, so no frames are dropped. The p95 frame is the frame interval plus timer jitter: 16.69 ms on a quiet machine, and 16.71 to 16.79 ms while the soak and matrix ran beside it, the same as 05ef90a before the redesign under the same load (16.73 ms). Local input p95 is 1.1 to 1.3 ms on OpenGL and 5.6 to 6.3 ms in software."
+    },
+    "visual_matrix": {
+      "command": "smoke_visual.py --matrix full|ci [--theme <id>|extreme]",
+      "software_full": "2163 cases (1454 at 1x across 13 sizes, 3 UI scales and 4 panel states; 236, 237 and 236 at 1.25x, 1.5x and 2x), 0 failed, exit 0",
+      "opengl_wayland_full": "2187 cases (1478 at 1x; 236, 237, 236), 0 failed, exit 0. QT_QPA_PLATFORM=wayland, QSG_RENDER_LOOP=basic; more cases than software because more views scroll at the desktop's sizes",
+      "themes_ci_software": "All 14 built-in themes and the extreme custom theme: 115 cases each, 0 failed",
+      "extreme_theme_ci_opengl": "126 cases, 0 failed",
+      "exit_crash": "The 1.5x density child no longer crashes at exit: 0 of 20 runs after the teardown fix"
     },
     "real_account": {
       "status": "pending",

@@ -49,14 +49,14 @@ def test_current_measurements_must_be_present_and_valid(name):
 
 def test_current_targets_block_release_only_once_enforced(monkeypatch):
     report = passing_report()
-    report["current"]["measurements"].update(steady_pss_mib=251, warmed_click_audio_p95_ms=101)
+    report["current"]["measurements"].update(steady_pss_mib=326, warmed_click_audio_p95_ms=101)
     monkeypatch.setattr(module, "ENFORCED", set())
     lines = module.verify(report)
-    assert any("steady_pss_mib: 251 (target 250, not yet met or enforced)" == line for line in lines)
+    assert any("steady_pss_mib: 326 (target 325, not yet met or enforced)" == line for line in lines)
     monkeypatch.setattr(module, "ENFORCED", {"steady_pss_mib", "warmed_click_audio_p95_ms"})
     with pytest.raises(ValueError):
         module.verify(report)
-    report["current"]["measurements"].update(steady_pss_mib=250, warmed_click_audio_p95_ms=100)
+    report["current"]["measurements"].update(steady_pss_mib=325, warmed_click_audio_p95_ms=100)
     assert all(line.endswith("enforced)") or "not gated" in line for line in module.verify(report))
 
 
@@ -73,6 +73,16 @@ def test_warmed_click_to_audio_is_enforced():
         module.verify(report)
 
 
+def test_steady_memory_is_enforced_at_the_approved_limit():
+    import json
+    report = json.loads((Path(__file__).parents[1] / "performance.json").read_text())
+    assert module.TARGETS["steady_pss_mib"] == 325 and "steady_pss_mib" in module.ENFORCED
+    assert "steady_pss_mib: " + str(report["current"]["measurements"]["steady_pss_mib"]) + " (target 325, enforced)" in module.verify(report)
+    report["current"]["measurements"]["steady_pss_mib"] = 325.01
+    with pytest.raises(ValueError, match="steady_pss_mib"):
+        module.verify(report)
+
+
 def test_committed_evidence_passes_the_gate():
     import json
-    module.verify(json.loads((Path(__file__).parents[1] / "evidence" / "linux-performance.json").read_text()))
+    module.verify(json.loads((Path(__file__).parents[1] / "performance.json").read_text()))

@@ -50,6 +50,21 @@ FIRST_LAUNCH_SCREENS = [Screen((1366, 768), 1.0), Screen((1920, 1080), 1.0), Scr
 OVERSIZED_ART = 1200
 FADE_IN_MS = 200
 ELIDE_NONE = Qt.TextElideMode.ElideNone.value
+# A custom theme at the edges of what the colour editor accepts: pure primaries, a light
+# background with a saturated surface, and text roles close to their backgrounds.
+EXTREME_THEME = {"background": "#FFFFFF", "surface": "#FFFF00", "hover": "#00FFFF", "foreground": "#000000",
+                 "secondary": "#FF00FF", "border": "#000000", "accent": "#00FF00", "accentHover": "#0000FF",
+                 "onAccent": "#FFFFFF", "selected": "#FF0000", "muted": "#EEEEEE", "error": "#FF8800"}
+
+
+def apply_theme(theme_state, theme):
+    if theme == "extreme":
+        theme_state.createCustomTheme("Extreme")
+        for role, colour in EXTREME_THEME.items():
+            theme_state.setColor(role, colour)
+    elif theme:
+        theme_state.selectTheme(theme)
+        assert theme_state.activeThemeId == theme, theme
 
 
 def plan(matrix, density):
@@ -285,7 +300,7 @@ def largest_vertical_scroller(engine, window):
     return max(views, key=lambda view: view.width() * view.height(), default=None)
 
 
-def run_density(matrix, density, output_dir):
+def run_density(matrix, density, output_dir, theme=None):
     original, outcome = app.load_window, {"failures": None, "cases": 0}
     with tempfile.TemporaryDirectory(prefix="tubify-visual-matrix-") as folder:
         root = Path(folder)
@@ -298,6 +313,7 @@ def run_density(matrix, density, output_dir):
             engine = original(*values, **kwargs)
             window = engine.rootObjects()[0]
             shell, player, view, browse, library = values[0], values[2], values[3], values[5], values[9]
+            apply_theme(values[11], theme)
             for section in shell._fixture["shelves"]:
                 for track in section["items"]:
                     track.update(thumbnail=uri)
@@ -405,20 +421,22 @@ def run_density(matrix, density, output_dir):
     return outcome["failures"]
 
 
-def run_one_density(matrix, density, output_dir):
-    failures = run_density(matrix, density, output_dir)
+def run_one_density(matrix, density, output_dir, theme=None):
+    failures = run_density(matrix, density, output_dir, theme)
     if output_dir:
         (output_dir / f"failures-dpr{density:g}.json").write_text(json.dumps(failures, indent=1))
     return 0 if failures == [] else 1
 
 
-def run_all_densities(matrix, output_dir):
+def run_all_densities(matrix, output_dir, theme=None):
     started, result = time.monotonic(), 0
     for value in densities(matrix):
         environment = {**os.environ, "QT_SCALE_FACTOR": str(value)}
         command = [sys.executable, str(Path(__file__).with_name("smoke_visual.py")), "--matrix", matrix, "--density", str(value)]
         if output_dir:
             command += ["--output-dir", str(output_dir)]
+        if theme:
+            command += ["--theme", theme]
         result |= subprocess.run(command, env=environment).returncode
     print(f"Visual matrix ({matrix}) {'passed' if not result else 'FAILED'} in {time.monotonic() - started:.0f} s.")
     return result

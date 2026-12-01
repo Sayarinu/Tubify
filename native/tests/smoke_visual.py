@@ -316,12 +316,13 @@ def main():
     parser.add_argument("--soak-seconds", type=int, default=0)
     parser.add_argument("--matrix", choices=("ci", "full"), help="check every screen's layout across window sizes, densities, scales and panels instead of the interaction checks")
     parser.add_argument("--density", type=float, help=argparse.SUPPRESS)
+    parser.add_argument("--theme", help="with --matrix: a built-in theme id, or 'extreme' for an extreme custom theme")
     args = parser.parse_args()
     if args.matrix:
         import visual_matrix
         if args.density:
-            raise SystemExit(visual_matrix.run_one_density(args.matrix, args.density, args.output_dir))
-        raise SystemExit(visual_matrix.run_all_densities(args.matrix, args.output_dir))
+            raise SystemExit(visual_matrix.run_one_density(args.matrix, args.density, args.output_dir, args.theme))
+        raise SystemExit(visual_matrix.run_all_densities(args.matrix, args.output_dir, args.theme))
     original = app.load_window
     passed, results = [], []
     if args.native_gpu:
