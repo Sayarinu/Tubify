@@ -463,7 +463,11 @@ class Browse(QObject):
             # A cold pages worker would take longer to start than a free, warm account worker.
             ready = lambda worker: bool(getattr(worker, "ready", None) and worker.ready())
             self._play_lane = self.worker if not ready(self.pages) and ready(self.worker) else self.pages
-            self._play_request = self._play_lane.request("catalog", self._first_page(*key))
+            request = self._first_page(*key)
+            # A radio is named by its playlist and shuffle, not only an id.
+            if self._play_route == "radio":
+                request["params"] = {**self._play_params, **request["params"]}
+            self._play_request = self._play_lane.request("catalog", request)
 
     @Slot("QVariantMap")
     def warm(self, media):

@@ -26,7 +26,7 @@ Popup {
         spacing: Theme.space4
         RowLayout {
             Layout.fillWidth: true
-            Label { text: "Settings"; font.pixelSize: Theme.section; font.weight: Font.Bold; color: themeState.foreground; Layout.fillWidth: true }
+            Label { text: "Settings"; font.pixelSize: Theme.section; font.weight: Font.Bold; font.capitalization: Font.AllUppercase; color: themeState.foreground; Layout.fillWidth: true }
             IconButton { objectName: "closeSettings"; size: "md"; iconName: "close"; tip: "Close Settings"; onClicked: root.close() }
         }
         RowLayout {

@@ -52,16 +52,8 @@ def main():
                         assert panel.isVisible() and shown(pane)
                         assert [shown(other) for other in ("lyricsPane", "queuePane", "nowPlayingPane")].count(True) == 1
                         assert lyrics._active == (name == "Lyrics")
-                        # Only the Lyrics header names the lyrics' source and offers Reload.
-                        source, reload = window.findChild(QObject, "lyricSource"), window.findChild(QObject, "lyricReload")
-                        assert source.isVisible() == reload.isVisible() == (name == "Lyrics")
-                        if name == "Lyrics":
-                            assert source.property("text") == lyrics.source == "Original visual fixture"
-                            assert reload.property("enabled")
-                            lyrics._data = {}
-                            lyrics.changed.emit()
-                            QMetaObject.invokeMethod(reload, "clicked")
-                            assert lyrics.source == "Original visual fixture"
+                        # The panel header no longer names the lyrics' source or offers Reload.
+                        assert window.findChild(QObject, "lyricSource") is None and window.findChild(QObject, "lyricReload") is None
                         # The card lines up with the player bar, and its header divider with the page's.
                         assert panel.x() + panel.width() == bar.x() + bar.width() == size[0] - 12
                         assert panel.y() + panel.height() + 12 == bar.y()

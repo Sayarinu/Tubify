@@ -314,11 +314,12 @@ def main():
                 assert title_button.width() < title_button.parentItem().width()
                 # Empty transport space toggles the stage like the chevron, but controls keep their own clicks.
                 assert shell.expanded
-                gap = transport.mapToScene(QPointF(6, transport.height() / 2)).toPoint()
-                QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=gap)
+                # The bar runs edge to edge only while expanded, so find the gap again after each change.
+                gap = lambda: transport.mapToScene(QPointF(6, transport.height() / 2)).toPoint()
+                QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=gap())
                 settle()
                 assert not shell.expanded
-                QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=gap)
+                QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=gap())
                 settle()
                 assert shell.expanded
                 seek = find("playbackSeek")

@@ -5,7 +5,7 @@ import "../Theme.js" as Theme
 // The one text button. variant is primary (accent fill; at most one per view), secondary
 // (outlined) or tertiary (quiet, no frame); size is sm, md or lg (28, 32 or 40 high).
 // An iconName adds a 16 px icon before the label. A checkable button shows the selected
-// colour while checked.
+// colour while checked. Labels show in capitals, like every header.
 Button {
     id: root
     property string variant: "secondary"
@@ -26,6 +26,7 @@ Button {
     hoverEnabled: true
     font.pixelSize: size === "sm" ? Theme.small : Theme.body
     font.weight: Font.DemiBold
+    font.capitalization: Font.AllUppercase
     Accessible.name: text
     ToolTip.text: !root.enabled ? root.disabledReason : ""
     ToolTip.visible: !root.enabled && root.disabledReason.length > 0 && disabledHover.hovered

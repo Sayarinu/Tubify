@@ -203,3 +203,47 @@ def test_artwork_rounds_corners_without_layers_or_mask_images():
     for stage in ("vert", "frag"):
         assert (components / "shaders" / f"rounded_image.{stage}").is_file()
         assert (components / "shaders" / f"rounded_image.{stage}.qsb").stat().st_size > 0
+
+
+def test_small_google_artwork_is_asked_for_at_the_size_the_cover_shows(tmp_path):
+    script = r'''
+import sys
+from pathlib import Path
+from PySide6.QtCore import QObject, QUrl
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlApplicationEngine
+from tubify.downloads.download_view import DownloadView
+from tubify.theme import ThemeState
+from tubify.shell import ShellController
+from tubify.app import PACKAGE
+app = QGuiApplication([])
+root = Path(sys.argv[1])
+shell, downloads, theme = ShellController(root / 'shell.ini'), DownloadView(root, fixture=True), ThemeState(root / 'theme.ini')
+engine = QQmlApplicationEngine()
+engine.rootContext().setContextProperty('appState', shell)
+engine.rootContext().setContextProperty('downloadsState', downloads)
+engine.rootContext().setContextProperty('themeState', theme)
+engine.loadData(b'import QtQuick\nimport QtQuick.Window\nimport "."\nWindow { visible: true; width: 600; height: 600; Cover { objectName: "card"; width: 250; height: 250 } }', QUrl.fromLocalFile(str(PACKAGE / 'qml' / 'components' / 'test.qml')))
+window = engine.rootObjects()[0]
+cover = window.findChild(QObject, 'card')
+art = cover.findChild(QObject, 'coverArtwork')
+stem = 'https://yt3.googleusercontent.com/abc'
+cases = [
+    (stem + '=w120-h120-l90-rj', stem + '=w256-h256-l90-rj'),
+    (stem + '=w226-h226-p-l90-rj', stem + '=w256-h256-l90-rj'),
+    (stem + '=s88', stem + '=w256-h256-l90-rj'),
+    (stem + '=w544-h544-l90-rj', stem + '=w544-h544-l90-rj'),
+    (stem + '=w540-h225-p-l90-rj', stem + '=w540-h225-p-l90-rj'),
+    ('https://i.ytimg.com/vi/abc/hqdefault.jpg', 'https://i.ytimg.com/vi/abc/hqdefault.jpg'),
+]
+for given, expected in cases:
+    cover.setProperty('source', given)
+    assert art.property('source').toString() == expected, (given, art.property('source').toString())
+cover.setProperty('source', stem + '=w120-h120-l90-rj')
+cover.setProperty('failedSource', stem + '=w256-h256-l90-rj')
+assert art.property('source').toString() == stem + '=w120-h120-l90-rj'
+print('ok')
+'''
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software", "QT_SCALE_FACTOR": "1", "PYTHONPATH": str(Path(__file__).parents[1] / "src")}
+    result = subprocess.run([sys.executable, "-c", script, str(tmp_path)], env=env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0 and "ok" in result.stdout, result.stdout + result.stderr

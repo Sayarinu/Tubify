@@ -30,7 +30,7 @@ Item {
         id: chips
         // Route views may be replaced immediately; avoid unfinished offscreen delegates.
         cacheBuffer: 0
-        width: Math.max(0, (root.roomy ? field.x : sortOrder.x) - Theme.space4)
+        width: Math.max(0, (root.roomy ? field.x : sortOrder.x) - Theme.space4 - chipArrows.reserve)
         height: 36
         y: (sortOrder.height - height) / 2
         orientation: ListView.Horizontal; spacing: Theme.space3; clip: true
@@ -42,7 +42,7 @@ Item {
             onClicked: root.filterChosen(modelData)
         }
     }
-    EdgeArrows { target: chips }
+    EdgeArrows { id: chipArrows; target: chips; x: chips.width + Theme.space3; anchors.verticalCenter: chips.verticalCenter }
     ThemedTextField {
         id: field
         x: root.roomy ? sortOrder.x - Theme.space3 - width : 0

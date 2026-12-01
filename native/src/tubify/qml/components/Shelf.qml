@@ -103,7 +103,7 @@ Item {
             width: parent.width - (root.section.subtitle ? 72 : 0)
             anchors.verticalCenter: parent.verticalCenter; spacing: Theme.space1
             Text { width: parent.width; visible: !!root.section.subtitle; text: root.section.subtitle || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: themeState.secondary; font.pixelSize: Theme.body }
-            Text { width: parent.width; text: root.section.title || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.section }
+            Text { width: parent.width; text: root.section.title || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.section; font.capitalization: Font.AllUppercase }
         }
     }
     Row {

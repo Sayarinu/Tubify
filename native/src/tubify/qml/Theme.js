@@ -59,6 +59,12 @@ var space5 = 24  // page gutter (regular)
 var space6 = 32  // shelf gap, page gutter (wide)
 var space7 = 48  // hero padding
 
+// Every page's top: padding above its title, the header's height, and the gap to the toolbar or chips under it.
+var pageTop = 24
+var pageHeaderHeight = 52
+var pageHeaderGap = 16
+var pageToolbarY = pageTop + pageHeaderHeight + pageHeaderGap
+
 // Type ramp (Roboto, 13 px body): size and weight per role.
 var caption = 11            // timestamps, counts
 var small = 12              // secondary metadata

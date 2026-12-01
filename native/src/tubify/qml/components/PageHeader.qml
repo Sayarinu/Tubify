@@ -34,6 +34,7 @@ Item {
             color: themeState.foreground
             font.pixelSize: Theme.page
             font.weight: Font.Bold
+            font.capitalization: Font.AllUppercase
             CountBadge {
                 id: titleBadge
                 objectName: "pageTitleBadge"
