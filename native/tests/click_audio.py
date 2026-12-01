@@ -17,8 +17,8 @@ import math
 import ssl
 import statistics
 import subprocess
+import sys
 import tempfile
-import threading
 import time
 import wave
 from pathlib import Path
@@ -103,8 +103,9 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
 class SilentHttps:
     """A silent 30-second WAV over HTTPS on 127.0.0.1 with a throwaway self-signed certificate.
 
-    libmpv does not verify TLS by default, as for googlevideo streams, so the stream opens the
-    same way. Needs the openssl command.
+    The server runs in its own process, as googlevideo would, so the app being measured never
+    slows its TLS handshakes by holding Python's interpreter lock. libmpv does not verify TLS
+    by default, as for googlevideo streams, so the stream opens the same way. Needs the openssl command.
     """
 
     def __init__(self):
@@ -117,17 +118,22 @@ class SilentHttps:
             handle.writeframes(b"\0\0\0\0" * 44100 * 30)
         subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=127.0.0.1",
                         "-keyout", str(root / "key.pem"), "-out", str(root / "cert.pem")], check=True, capture_output=True)
-        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        context.load_cert_chain(root / "cert.pem", root / "key.pem")
-        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=str(root)))
-        self.server.socket = context.wrap_socket(self.server.socket, server_side=True)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
-        self.url = "https://127.0.0.1:" + str(self.server.server_address[1]) + "/silence.wav"
+        self._process = subprocess.Popen([sys.executable, "-I", str(Path(__file__).resolve()), str(root)], stdout=subprocess.PIPE, text=True)
+        self.url = "https://127.0.0.1:" + self._process.stdout.readline().strip() + "/silence.wav"
 
     def close(self):
-        self.server.shutdown()
-        self.server.server_close()
+        self._process.terminate()
+        self._process.wait(10)
         self._folder.cleanup()
+
+
+def serve(root):
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(Path(root) / "cert.pem", Path(root) / "key.pem")
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=root))
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    print(server.server_address[1], flush=True)
+    server.serve_forever()
 
 
 def use_fixture_resolvers(player, url, delay_ms=0, audio_output="null"):
@@ -298,3 +304,7 @@ class ClickAudio:
                        "warmed_click_audio_p95_ms": round(p95(warmed), 3) if warmed else None,
                        "cold_click_audio_p95_ms": round(p95(results["cold"]), 3) if results["cold"] else None})
         return report
+
+
+if __name__ == "__main__":
+    serve(sys.argv[1])
