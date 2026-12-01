@@ -210,14 +210,25 @@ def main():
                     settle()
                 shell.setQueueOpen(False)
                 shell.setLyricsOpen(False)
-                # While the stage slides, nothing shows through the margins around the bar.
-                shell.setExpanded(True)
-                assert window.property("immersiveOpening") and find("playerBarBackdrop").isVisible()
-                backdrop_bounds = find("playerBarBackdrop").mapRectToScene(find("playerBarBackdrop").boundingRect())
-                assert backdrop_bounds.bottom() >= window.height() - 1 and backdrop_bounds.left() <= 0 and backdrop_bounds.right() >= window.width() - 1
-                while window.property("immersiveOpening"):
+                # The tint slides up with the stage and always runs to its full depth behind the bar,
+                # so nothing pops into the bar's margins when a slide starts or ends.
+                def tint_depth():
+                    tint = find("immersiveBackground")
+                    stage = find("expandedPlayer")
+                    return tint.mapRectToScene(tint.boundingRect()).bottom() - stage.mapRectToScene(stage.boundingRect()).bottom()
+                inset = window.property("playerInset")
+                while window.property("immersiveClosing"):
                     QTest.qWait(10)
-                assert not find("playerBarBackdrop").isVisible()
+                shell.setExpanded(True)
+                assert window.property("immersiveOpening")
+                tops = []
+                while window.property("immersiveOpening"):
+                    assert abs(tint_depth() - inset) < 0.5, (tint_depth(), inset)
+                    tint = find("immersiveBackground")
+                    tops.append(tint.mapRectToScene(tint.boundingRect()).top())
+                    QTest.qWait(10)
+                assert tops[0] >= window.height() - 1, tops[0]
+                assert abs(tint_depth() - inset) < 0.5
                 settle()
                 # Until a video has its first frame, the artwork stays up with a loading icon.
                 loading = find("videoLoading")
