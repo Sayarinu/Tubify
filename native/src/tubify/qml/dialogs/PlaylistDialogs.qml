@@ -7,6 +7,8 @@ import "../Theme.js" as Theme
 Item {
     id: root
     property bool opened: editor.opened || removal.opened || chooser.opened
+    // An open dialog shows its action and playlist messages itself; the toast leaves these alone.
+    readonly property var inlineMessages: !opened ? [] : [actionsState.message, chooser.opened ? libraryState.message : ""].filter(text => !!text)
     property string operation: "playlist_create"
     property var target: ({})
     ThemedDialog {

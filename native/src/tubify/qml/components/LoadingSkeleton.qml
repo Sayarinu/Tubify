@@ -3,12 +3,13 @@ import "../Theme.js" as Theme
 
 // Placeholder shapes shown beneath a list's real header while its first page loads.
 // Use it as (part of) the ListView/GridView footer and pass the view, so the skeleton fills
-// the space left under the header without covering it.
+// the space left under the header without covering it. The "header" mode stands in for a hero's
+// kind, title and details instead; give it no view and bind active to the page's own loading state.
 Item {
     id: root
     objectName: "loadingSkeleton"
     property Item view: null
-    property string mode: "rows"   // "rows", "shelves" or "grid"
+    property string mode: "rows"   // "rows", "shelves", "grid" or "header"
     // Loading with nothing to show yet; refreshes and further pages keep their content instead.
     property bool active: catalogState.busy && !populated
     readonly property bool populated: !!view && view.count > 0
@@ -36,7 +37,9 @@ Item {
     readonly property real titleHeight: showTitle ? 54 : 0
     // Fill what the viewport has left under the header, so the skeleton never adds scrolling.
     readonly property real available: view ? view.height - view.topMargin - view.bottomMargin - (view.headerItem ? view.headerItem.height : 0) : 0
-    readonly property real minimumHeight: titleHeight + (mode === "rows" ? rowHeight : mode === "grid" ? cardHeight + Theme.cardRowGap : headingHeight + Theme.space4 + cardHeight)
+    // A hero's kind label, title and one line of details, spaced like the hero's own column.
+    readonly property real heroHeight: Theme.small + Theme.hero + Theme.body + Theme.space3 * 2
+    readonly property real minimumHeight: mode === "header" ? heroHeight : titleHeight + (mode === "rows" ? rowHeight : mode === "grid" ? cardHeight + Theme.cardRowGap : headingHeight + Theme.space4 + cardHeight)
     readonly property color block: themeState.surface
     readonly property int fadeDuration: Theme.duration(Theme.motionMedium, appState.reducedMotion)
     // Height follows loading state, never effective visibility: hiding the page (for example
@@ -103,6 +106,15 @@ Item {
                     }
                 }
             }
+        }
+
+        Column {
+            objectName: "headerSkeleton"
+            width: parent.width; spacing: Theme.space3
+            visible: root.mode === "header"
+            Rectangle { width: Math.min(parent.width, 96); height: Theme.small; radius: height / 2; color: root.block }
+            Rectangle { width: Math.min(parent.width, Math.max(160, parent.width * 0.6)); height: Theme.hero; radius: Theme.radiusControl; color: root.block }
+            Rectangle { width: Math.min(parent.width, 220); height: Theme.body; radius: height / 2; color: root.block; opacity: 0.7 }
         }
 
         Grid {

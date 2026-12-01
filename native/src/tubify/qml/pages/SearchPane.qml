@@ -51,7 +51,7 @@ Item {
                     }
                 }
             }
-            PageHeader { width: parent.width; visible: !root.overview; title: "Results for “" + (root.result.title || appState.query) + "”"; refreshing: catalogState.revalidating }
+            PageHeader { width: parent.width; visible: !root.overview; title: "Results for “" + (root.result.title || appState.query) + "”"; refreshing: catalogState.refreshing }
         }
         delegate: Loader {
             required property var modelData
@@ -116,6 +116,7 @@ Item {
             width: results.width
             // Unfiltered results open as a top result and shelves; filtered results are rows.
             LoadingSkeleton { width: parent.width; view: results; mode: searchState.selectedFilter === "All" ? "shelves" : "rows"; shelfSpacing: Theme.space6; minimumCardWidth: Theme.cardWidthFor(root.width) }
+            PagingSpinner { width: parent.width }
         }
     }
     Column {
@@ -124,7 +125,6 @@ Item {
         Text { width: parent.width; text: catalogState.error || "No results. Try another song, artist, album or playlist."; textFormat: Text.PlainText; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.title }
         AppButton { anchors.horizontalCenter: parent.horizontalCenter; text: "Retry"; visible: !!catalogState.error; onClicked: catalogState.refresh() }
     }
-    BusyIndicator { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.space4; running: catalogState.busy; visible: running && (root.result.items || []).length > 0 }
     property int revision: -1
     function restoreScroll() {
         if (catalogState.busy || revision === catalogState.revision) return

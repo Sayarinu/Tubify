@@ -85,8 +85,12 @@ def main():
                 rows.setProperty("contentY", near_end)
                 assert wait(lambda: len(worker.requests) == 2 and view.busy), worker.requests
                 assert worker.requests[-1]["offset"] == 140
+                # The next page shows a small spinner in the list footer, not a page-wide indicator.
+                assert wait(lambda: find("pagingSpinner") and find("pagingSpinner").isVisible())
+                assert not view.refreshing
                 worker.succeeded.emit(2, {"title": "Long", "items": songs(140, 180), "cursor": None})
                 assert wait(lambda: rows.property("count") == 180)
+                assert wait(lambda: not find("pagingSpinner").isVisible())
                 QTest.qWait(100)
                 assert rows.property("contentY") == near_end, rows.property("contentY")
                 # The list has no more pages, so reaching its end asks for nothing.
@@ -100,6 +104,16 @@ def main():
                 view.patch({})
                 QTest.qWait(100)
                 assert rows.property("contentY") == position
+
+                # The playlist shows action results above its songs, so they are not toasted as well.
+                actions = args[8]
+                toast = find("toast")
+                actions._message = "Your library could not be updated. Retry."
+                actions.changed.emit()
+                QTest.qWait(50)
+                assert not toast.isVisible(), toast.property("text")
+                actions._message = ""
+                actions.changed.emit()
 
                 # A first page too short to scroll keeps loading.
                 worker.requests.clear()
@@ -123,6 +137,10 @@ def main():
                 worker.requests.clear()
                 view._busy = False
                 view._request = None
+                # Saved shelves show the page's message label at the bottom.
+                view.data["stale"] = True
+                view.patch({})
+                assert wait(lambda: find("browseNotice") and find("browseNotice").isVisible())
                 home.setProperty("contentY", 500.0)
                 QTest.qWait(50)
                 assert not worker.requests
@@ -130,6 +148,15 @@ def main():
                 home.setProperty("contentY", near_end)
                 assert wait(lambda: worker.requests), "Home did not load more"
                 position = home.property("contentY")
+                # Scrolled to the very end, the footer spinner sits clear of the message label.
+                spinner, notice = find("pagingSpinner"), find("browseNotice")
+                assert wait(lambda: spinner.isVisible())
+                home.setProperty("contentY", home.property("originY") + home.property("contentHeight") - home.property("height") + home.property("bottomMargin"))
+                QTest.qWait(50)
+                top_left = spinner.mapToItem(window.contentItem(), 0, 0)
+                notice_top = notice.mapToItem(window.contentItem(), 0, 0).y()
+                assert top_left.y() + spinner.height() <= notice_top, (top_left.y(), spinner.height(), notice_top)
+                home.setProperty("contentY", position)
                 worker.succeeded.emit(len(worker.requests), {"title": "Home", "items": [], "shelves": shelves(12, 18), "cursor": None})
                 assert wait(lambda: home.property("count") == 18)
                 QTest.qWait(100)
@@ -184,8 +211,19 @@ def main():
                 assert wait(lambda: home.property("contentY") == top), home.property("contentY")
                 assert worker.requests[-1]["refresh"] and worker.requests[-1]["route"] == "home" and view.revalidating
                 assert home.property("count") == 12
+                # Home shows no action results inline, so the same kind of message is toasted there.
+                actions._message = "Your library could not be updated. Retry."
+                actions.changed.emit()
+                assert wait(lambda: toast.isVisible() and toast.property("text") == actions._message)
+                QMetaObject.invokeMethod(toast, "dismiss")
+                actions._message = ""
+                actions.changed.emit()
+                # Fresh shelves are on their way: the accent bar runs under the chip row.
+                bar = find("landingRefreshBar")
+                assert view.refreshing and bar.isVisible()
                 worker.succeeded.emit(len(worker.requests), {"title": "Home", "items": [], "shelves": shelves(0, 6), "cursor": 6})
                 assert wait(lambda: home.property("count") == 6)
+                assert not view.refreshing and not bar.isVisible()
                 QTest.qWait(100)
                 assert home.property("contentY") == top
                 # Scrolling and the sidebar replace the buttons that used to do this.

@@ -23,6 +23,11 @@ Item {
     readonly property real rightMargin: margins.right + (appState.panel ? Theme.space3 : 0)
     property bool compact: width < 1000
     property bool descriptionExpanded: false
+    // The first load shows skeleton shapes in place of the hero's placeholder text.
+    readonly property bool loading: current && catalogState.busy && !album.title
+    // Action and download results show above the songs; the toast leaves these alone.
+    readonly property string notice: actionsState.message || downloadsState.message || ""
+    readonly property var inlineMessages: notice ? [notice] : []
     property string durationLabel: {
         var minutes = Math.floor((album.duration || 0) / 60)
         var hours = Math.floor(minutes / 60)
@@ -57,14 +62,17 @@ Item {
                     id: summary
                     x: cover.x + cover.width + 28; width: parent.width - x - root.rightMargin
                     anchors.verticalCenter: parent.verticalCenter; spacing: Theme.space3
-                    Text { text: root.local ? ({artist: "ARTIST", folder: "FOLDER"}[root.album.localKind] || "ALBUM") + " · LOCAL MUSIC" : root.playlist ? root.album.privacy === "PRIVATE" ? "PRIVATE PLAYLIST" : "PLAYLIST" : "ALBUM"; color: themeState.accent; font.pixelSize: Theme.small; font.bold: true; font.letterSpacing: 1 }
-                    Text { width: parent.width; text: root.album.title || (root.playlist ? "Playlist" : "Album"); textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; color: themeState.foreground; font.pixelSize: root.compact ? Theme.page : Theme.hero; font.bold: true }
+                    LoadingSkeleton { width: parent.width; mode: "header"; active: root.loading }
+                    Text { visible: !root.loading; text: root.local ? ({artist: "ARTIST", folder: "FOLDER"}[root.album.localKind] || "ALBUM") + " · LOCAL MUSIC" : root.playlist ? root.album.privacy === "PRIVATE" ? "PRIVATE PLAYLIST" : "PLAYLIST" : "ALBUM"; color: themeState.accent; font.pixelSize: Theme.small; font.bold: true; font.letterSpacing: 1 }
+                    Text { width: parent.width; visible: !root.loading; text: root.album.title || (root.playlist ? "Playlist" : "Album"); textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; color: themeState.foreground; font.pixelSize: root.compact ? Theme.page : Theme.hero; font.bold: true }
                     Text { id: description; objectName: "collectionDescription"; width: parent.width; visible: !!root.album.subtitle; text: root.album.subtitle || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: root.descriptionExpanded ? 1000 : 2; elide: Text.ElideRight; color: themeState.secondary; font.pixelSize: Theme.body }
                     Link { objectName: "descriptionToggle"; visible: description.truncated || root.descriptionExpanded; text: root.descriptionExpanded ? "Less" : "More"; restColor: themeState.foreground; font.weight: Font.DemiBold; height: 28; verticalAlignment: Text.AlignVCenter; Accessible.role: Accessible.Button; onActivated: root.descriptionExpanded = !root.descriptionExpanded }
-                    Text { width: parent.width; visible: root.playlist; text: root.album.author || "YouTube Music"; textFormat: Text.PlainText; color: themeState.foreground; elide: Text.ElideRight; font.pixelSize: Theme.body; font.bold: true }
-                    Link { id: artist; width: Math.min(implicitWidth, parent.width); visible: !root.playlist && (!root.local || root.album.localKind === "album"); text: root.album.artists && root.album.artists.length ? root.album.artists[0].name : "Artist"; restColor: themeState.foreground; font.bold: true; height: 28; verticalAlignment: Text.AlignVCenter; linked: root.local || !!(root.album.artists && root.album.artists.length && root.album.artists[0].id); onActivated: root.local ? localState.openArtistNamed(text) : browseState.open({kind: "artist", id: root.album.artists[0].id, title: text}) }
-                    Text { width: parent.width; text: (root.album.year ? root.album.year + " · " : "") + (root.album.trackCount || (root.album.items || []).length) + " songs" + (root.album.duration ? " · " + root.durationLabel : ""); color: themeState.secondary; font.pixelSize: Theme.body; wrapMode: Text.Wrap }
+                    Text { width: parent.width; visible: root.playlist && !root.loading; text: root.album.author || "YouTube Music"; textFormat: Text.PlainText; color: themeState.foreground; elide: Text.ElideRight; font.pixelSize: Theme.body; font.bold: true }
+                    Link { id: artist; width: Math.min(implicitWidth, parent.width); visible: !root.loading && !root.playlist && (!root.local || root.album.localKind === "album"); text: root.album.artists && root.album.artists.length ? root.album.artists[0].name : "Artist"; restColor: themeState.foreground; font.bold: true; height: 28; verticalAlignment: Text.AlignVCenter; linked: root.local || !!(root.album.artists && root.album.artists.length && root.album.artists[0].id); onActivated: root.local ? localState.openArtistNamed(text) : browseState.open({kind: "artist", id: root.album.artists[0].id, title: text}) }
+                    Text { width: parent.width; visible: !root.loading; text: (root.album.year ? root.album.year + " · " : "") + (root.album.trackCount || (root.album.items || []).length) + " songs" + (root.album.duration ? " · " + root.durationLabel : ""); color: themeState.secondary; font.pixelSize: Theme.body; wrapMode: Text.Wrap }
                 }
+                // Reloading the songs already shown, for example after an edit to this playlist.
+                RefreshBar { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 2; running: catalogState.refreshing }
             }
             Row {
                 x: root.margin; spacing: Theme.space3; height: 80
@@ -87,7 +95,7 @@ Item {
                 IconButton { objectName: "collectionSortDirection"; anchors.verticalCenter: parent.verticalCenter; iconName: catalogState.sortDescending ? "down" : "up"; tip: catalogState.sortDescending ? "Descending" : "Ascending"; onClicked: catalogState.setSort(catalogState.sortKey, !catalogState.sortDescending) }
                 IconButton { anchors.verticalCenter: parent.verticalCenter; visible: !root.local; iconName: "more"; tip: root.playlist ? "Playlist Options" : "Album Options"; onClicked: appState.showMenu({kind: root.playlist ? "playlist" : "album", id: catalogState.parameters.id, title: root.album.title, owned: root.playlist && !!root.album.editable}, {}) }
             }
-            Text { x: root.margin; width: parent.width - root.margin - root.rightMargin; text: actionsState.message || downloadsState.message || ""; visible: !!text; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.body; bottomPadding: Theme.space3 }
+            Text { x: root.margin; width: parent.width - root.margin - root.rightMargin; text: root.notice; visible: !!text; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.body; bottomPadding: Theme.space3 }
             Item {
                 width: parent.width; height: 40
                 Rectangle { anchors.bottom: parent.bottom; x: root.margin; width: parent.width - root.margin - root.rightMargin; height: 1; color: themeState.border }
@@ -113,10 +121,10 @@ Item {
             width: songs.width
             // Table rows: number column first, playlist covers at 44px, album rows without artwork.
             LoadingSkeleton { width: parent.width; view: songs; gutter: root.margin; rightGutter: root.rightMargin; mode: "rows"; coverInset: 44; coverSize: root.playlist ? 40 : 0; textInset: root.playlist ? 100 : 48; showDuration: true }
+            PagingSpinner { width: parent.width }
             Text { width: parent.width; padding: Theme.space5; text: "Add songs from a song’s menu."; visible: root.playlist && !catalogState.busy && !catalogState.error && !(root.album.items || []).length; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; color: themeState.secondary; font.pixelSize: Theme.title }
         }
     }
-    BusyIndicator { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.space4; running: catalogState.busy; visible: running && (root.album.items || []).length > 0 }
     RetryBanner { message: catalogState.error; busy: catalogState.busy; onRetry: catalogState.refresh() }
     property int revision: -1
     function restoreScroll() {

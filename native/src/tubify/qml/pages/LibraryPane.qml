@@ -18,8 +18,10 @@ Item {
     Component {
         id: controls
         Item {
-            LibraryTabs { width: parent.width; current: "Library"; visible: !root.history }
-            PageHeader { objectName: "historyHeader"; visible: root.history; width: parent.width; height: 72; title: "History"; refreshing: catalogState.revalidating }
+            LibraryTabs { id: tabs; width: parent.width; current: "Library"; visible: !root.history }
+            // The tabs head the Library sections, so a background refresh runs along their bottom edge.
+            RefreshBar { objectName: "libraryRefreshBar"; y: tabs.height; width: parent.width; height: 2; running: !root.history && catalogState.refreshing }
+            PageHeader { objectName: "historyHeader"; visible: root.history; width: parent.width; height: 72; title: "History"; refreshing: catalogState.refreshing }
             ListView {
                 // Route views may be replaced immediately; avoid unfinished offscreen delegates.
                 cacheBuffer: 0
@@ -88,6 +90,7 @@ Item {
         footer: Column {
             width: grid.width
             LoadingSkeleton { width: parent.width; view: grid; mode: "grid"; minimumCardWidth: Theme.cardWidthFor(root.width) }
+            PagingSpinner { width: parent.width }
         }
     }
     ListView {
@@ -112,6 +115,7 @@ Item {
         footer: Column {
             width: songs.width
             LoadingSkeleton { width: parent.width; view: songs; mode: "rows" }
+            PagingSpinner { width: parent.width }
         }
     }
     // Nothing in the loaded section matches the Library search.
@@ -130,7 +134,6 @@ Item {
         AppButton { anchors.horizontalCenter: parent.horizontalCenter; text: "Retry"; visible: !!catalogState.error; onClicked: catalogState.refresh() }
         AppButton { anchors.horizontalCenter: parent.horizontalCenter; variant: "primary"; text: "Connect YouTube Music"; visible: !accountState.connected && !appState.fixtureMode; onClicked: appState.openAccount() }
     }
-    BusyIndicator { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.space4; running: catalogState.busy && !catalogState.revalidating; visible: running && (root.result.items || []).length > 0 }
     property int revision: -1
     function restoreScroll() {
         if (catalogState.busy || revision === catalogState.revision) return
