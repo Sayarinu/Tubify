@@ -16,6 +16,7 @@ Item {
     implicitHeight: Math.max(labels.implicitHeight, actionRow.implicitHeight)
     Accessible.role: Accessible.Heading
     Accessible.name: title
+    Accessible.ignored: title.length === 0
     Column {
         id: labels
         anchors.left: parent.left

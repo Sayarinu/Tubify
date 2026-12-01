@@ -19,10 +19,6 @@ Item {
     property bool landing: catalogState.route === "home"
     // Breakpoints use the page width, so shelves get their minimum card width from it.
     readonly property real cardWidth: Theme.cardWidthFor(width)
-    // Home greets by the time of day, checked each minute while it shows.
-    property int hour: new Date().getHours()
-    readonly property string greeting: hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 18 ? "Good afternoon" : "Good evening"
-    Timer { interval: 60000; repeat: true; running: root.landing && root.visible; onTriggered: root.hour = new Date().getHours() }
     // Home's chips: All, then the provider's moods and genres once Explore has sent them.
     readonly property var homeChips: [{title: "All"}].concat(((root.result.explore || {}).moods || []).length ? root.result.explore.moods
         : ["Energize", "Feel good", "Workout", "Relax", "Party", "Commute", "Romance", "Focus", "Sad"].map(title => ({title: title})))
@@ -95,12 +91,13 @@ Item {
             Column {
                 id: feedHeader
                 width: parent.width
-                spacing: Theme.pageHeaderGap
+                // Home has no title: its chips start the page, with the refresh bar along their top.
+                spacing: root.landing ? 0 : Theme.pageHeaderGap
                 bottomPadding: Theme.space5
                 PageHeader {
                     objectName: root.landing ? "homeHeader" : "browseHeader"
-                    width: parent.width; height: Theme.pageHeaderHeight
-                    title: root.landing ? root.greeting : root.result.title || ""
+                    width: parent.width; height: root.landing ? 0 : Theme.pageHeaderHeight
+                    title: root.landing ? "" : root.result.title || ""
                     refreshing: catalogState.refreshing
                 }
                 Item {

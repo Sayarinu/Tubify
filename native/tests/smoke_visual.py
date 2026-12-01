@@ -691,7 +691,10 @@ def main():
                             # Listen again becomes two rows of quick-access tiles under the greeting and chips.
                             sections = window.findChild(QObject, "browseSections")
                             header = window.findChild(QObject, "homeHeader")
-                            assert header.property("title") in {"Good morning", "Good afternoon", "Good evening"}, header.property("title")
+                            # Home has no greeting: the mood chips start the page.
+                            assert header.property("title") == "" and header.height() == 0
+                            chips = window.findChild(QObject, "homeMoods")
+                            assert abs(chips.mapToScene(QPointF(0, 0)).y() - header.mapToScene(QPointF(0, 0)).y()) < 1
                             assert not any(item.objectName() == "shelf" and item.property("section").get("title") == "Listen again" for item in visual_items(window.contentItem()))
                             quick = next(item for item in visual_items(window.contentItem()) if item.objectName() == "quickAccess")
                             tiles = [item for item in visual_items(quick) if item.objectName().startswith("quickTile-")]
