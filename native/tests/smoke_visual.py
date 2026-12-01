@@ -699,6 +699,25 @@ def main():
                             entries = entries.toVariant() if hasattr(entries, "toVariant") else entries
                             assert len(tiles) == len(entries) <= 2 * quick.property("columns") and quick.property("rows") == 2, (len(tiles), quick.property("columns"))
                             assert header.mapToScene(QPointF(0, 0)).y() < quick.mapToScene(QPointF(0, 0)).y()
+                            # Session songs fill the slots Listen again leaves, chosen once: playing on does not change a tile.
+                            def quick_keys():
+                                values = quick.property("entries")
+                                values = values.toVariant() if hasattr(values, "toVariant") else values
+                                return [(entry.get("kind"), entry.get("videoId") or entry.get("id") or entry.get("title")) for entry in values]
+                            listen_again = quick.property("items")
+                            listen_again = listen_again.toVariant() if hasattr(listen_again, "toVariant") else listen_again
+                            quick.setProperty("items", listen_again[:1])
+                            QTest.qWait(20)
+                            before = quick_keys()
+                            started = len(player.recentTracks)
+                            for index in range(3):
+                                player.trackStarted.emit({**dict(player.currentTrack), "videoId": "quickSkip" + str(index), "title": "Skipped " + str(index)})
+                                QTest.qWait(40)
+                            assert len(player.recentTracks) >= started + 2, len(player.recentTracks)
+                            assert quick_keys() == before, (before, quick_keys())
+                            quick.setProperty("items", listen_again)
+                            QTest.qWait(20)
+                            tiles = [item for item in visual_items(quick) if item.objectName().startswith("quickTile-")]
                             # More opens the tile's menu; a click anywhere else on the tile plays it.
                             tile = next(tile for tile in tiles if tile.property("media").get("kind") == "playlist")
                             more = next(child for child in visual_items(tile) if child.objectName() == "quickTileMore")
