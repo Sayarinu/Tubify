@@ -91,14 +91,14 @@ Item {
             Column {
                 id: feedHeader
                 width: parent.width
-                // Home has no title: its chips start the page, with the refresh bar along their top.
+                // Home has no title: its chips start the page, and its refresh bar runs in the gap below them.
                 spacing: root.landing ? 0 : Theme.pageHeaderGap
                 bottomPadding: Theme.space5
                 PageHeader {
                     objectName: root.landing ? "homeHeader" : "browseHeader"
                     width: parent.width; height: root.landing ? 0 : Theme.pageHeaderHeight
                     title: root.landing ? "" : root.result.title || ""
-                    refreshing: catalogState.refreshing
+                    refreshing: !root.landing && catalogState.refreshing
                 }
                 Item {
                     width: parent.width; height: 36
@@ -125,6 +125,13 @@ Item {
                         }
                     }
                     EdgeArrows { id: moodArrows; objectName: "moodArrows"; target: moods; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter }
+                    RefreshBar {
+                        objectName: "homeRefreshBar"
+                        anchors.left: parent.left; anchors.right: parent.right
+                        anchors.top: parent.bottom; anchors.topMargin: (Theme.space5 - height) / 2
+                        height: 2
+                        running: root.landing && catalogState.refreshing
+                    }
                 }
             }
             Column {

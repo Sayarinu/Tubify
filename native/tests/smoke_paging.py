@@ -247,8 +247,14 @@ def main():
                 actions._message = ""
                 actions.changed.emit()
                 # Fresh shelves are on their way: the accent bar runs under Home's page header.
-                bar = next(item for item in visual_items(find("homeHeader")) if item.objectName() == "pageHeaderRefresh")
-                assert view.refreshing and bar.isVisible()
+                bar = find("homeRefreshBar")
+                assert view.refreshing and bar and bar.isVisible()
+                # It sits clear below the mood chips, so nothing draws over it.
+                chips = find("homeMoods")
+                bar_rect, chips_rect = bar.mapRectToScene(bar.boundingRect()), chips.mapRectToScene(chips.boundingRect())
+                assert bar_rect.top() >= chips_rect.bottom() and bar_rect.width() >= chips_rect.width() and bar_rect.height() == 2, (bar_rect, chips_rect)
+                shelves_top = find("browseSections").mapRectToScene(find("browseSections").boundingRect()).top()
+                assert bar_rect.top() >= shelves_top
                 worker.succeeded.emit(len(worker.requests), {"title": "Home", "items": [], "shelves": shelves(0, 6), "cursor": 6})
                 assert wait(lambda: home.property("count") == 6)
                 assert not view.refreshing and not bar.isVisible()
