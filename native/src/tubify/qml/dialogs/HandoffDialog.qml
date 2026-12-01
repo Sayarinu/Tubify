@@ -55,9 +55,9 @@ ThemedDialog {
             SettingsCheckBox { id: pause; objectName: "handoffPause"; text: "Pause Tubify"; checked: true }
             RowLayout {
                 Layout.fillWidth: true
-                ThemeActionButton { objectName: "handoffCopy"; text: "Copy Link"; enabled: !!root.service && !!root.service.url; onClicked: root.service.copy() }
+                AppButton { objectName: "handoffCopy"; text: "Copy Link"; enabled: !!root.service && !!root.service.url; onClicked: root.service.copy() }
                 Item { Layout.fillWidth: true }
-                ThemeActionButton { objectName: "handoffDone"; text: "Done"; onClicked: root.close() }
+                AppButton { objectName: "handoffDone"; text: "Done"; onClicked: root.close() }
             }
         }
     }

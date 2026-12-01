@@ -89,16 +89,15 @@ Item {
     Row {
         id: actions
         anchors.right: parent.right; anchors.verticalCenter: heading.verticalCenter; spacing: Theme.spacingLarge
-        ThemeActionButton {
+        AppButton {
             id: more
             objectName: "shelfPrimaryAction"
             text: root.showAll ? "Show all" : root.compact ? "Play All" : root.moreLabel
             visible: root.compact && !root.grid || root.opensMore
-            implicitHeight: 36
             onClicked: root.compact && !root.showAll ? root.playAllRequested() : root.moreRequested()
         }
-        IconButton { objectName: "shelfPrevious"; visible: root.overflowing && !root.grid; iconName: "left"; tip: "Previous Items"; outlined: true; width: 36; height: 36; enabled: !cards.atXBeginning; onClicked: root.page(-1) }
-        IconButton { objectName: "shelfNext"; visible: root.overflowing && !root.grid; iconName: "right"; tip: "More Items"; outlined: true; width: 36; height: 36; enabled: !cards.atXEnd; onClicked: root.page(1) }
+        IconButton { objectName: "shelfPrevious"; visible: root.overflowing && !root.grid; iconName: "left"; tip: "Previous Items"; outlined: true; size: "md"; enabled: !cards.atXBeginning; onClicked: root.page(-1) }
+        IconButton { objectName: "shelfNext"; visible: root.overflowing && !root.grid; iconName: "right"; tip: "More Items"; outlined: true; size: "md"; enabled: !cards.atXEnd; onClicked: root.page(1) }
     }
     ListView {
         // Route views may be replaced immediately; avoid unfinished offscreen delegates.

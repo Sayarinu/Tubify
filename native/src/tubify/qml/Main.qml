@@ -263,7 +263,7 @@ ApplicationWindow {
             textFormat: Text.PlainText
             color: themeState.foreground; font.pixelSize: Theme.textBody; elide: Text.ElideRight
         }
-        ThemeActionButton { id: reconnectButton; visible: !reconnectBanner.renewing; primary: true; implicitHeight: 32; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; text: accountState.signInAvailable ? "Sign In Again" : "Reconnect"; enabled: !accountState.busy && !accountState.signingIn; onClicked: accountState.signInAvailable ? accountState.signIn() : appState.openAccount() }
+        AppButton { id: reconnectButton; visible: !reconnectBanner.renewing; variant: "primary"; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; text: accountState.signInAvailable ? "Sign In Again" : "Reconnect"; enabled: !accountState.busy && !accountState.signingIn; onClicked: accountState.signInAvailable ? accountState.signIn() : appState.openAccount() }
     }
 
     Item {

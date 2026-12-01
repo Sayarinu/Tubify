@@ -32,21 +32,20 @@ Item {
                 Text { text: root.artist.monthlyListeners ? root.artist.monthlyListeners + " monthly audience" : ""; textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: Theme.textBody; height: 17 }
                 Item { width: 1; height: 16 }
                 Text { width: Math.min(parent.width, 700); text: root.artist.subtitle || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: root.descriptionExpanded ? 1000 : 2; elide: Text.ElideRight; color: themeState.foreground; font.pixelSize: Theme.textBody; lineHeight: 1.25 }
-                Button { text: root.descriptionExpanded ? "LESS" : "MORE"; flat: true; palette.windowText: themeState.foreground; height: 24; leftPadding: 0; visible: !!root.artist.subtitle; onClicked: root.descriptionExpanded = !root.descriptionExpanded }
+                Link { objectName: "artistDescriptionToggle"; text: root.descriptionExpanded ? "Less" : "More"; restColor: themeState.foreground; font.weight: Font.DemiBold; height: 28; verticalAlignment: Text.AlignVCenter; visible: !!root.artist.subtitle; Accessible.role: Accessible.Button; onActivated: root.descriptionExpanded = !root.descriptionExpanded }
                 Item { width: 1; height: 20 }
                 Row {
                     spacing: Theme.spacingSmall
-                    ThemeActionButton { id: shuffle; objectName: "artistShuffle"; text: "Shuffle"; primary: true; implicitHeight: 36; width: 136; enabled: !!root.artist.shuffleId; onClicked: browseState.startRadio(root.artist.shuffleId, true) }
-                    ThemeActionButton { id: mix; objectName: "artistMix"; text: "Mix"; primary: true; implicitHeight: 36; width: 136; enabled: !!root.artist.radioId; onClicked: browseState.startRadio(root.artist.radioId, false) }
-                    Button {
+                    AppButton { id: shuffle; objectName: "artistShuffle"; text: "Shuffle"; variant: "primary"; size: "lg"; iconName: "shuffle"; enabled: !!root.artist.shuffleId; onClicked: browseState.startRadio(root.artist.shuffleId, true) }
+                    AppButton { id: mix; objectName: "artistMix"; text: "Mix"; size: "lg"; enabled: !!root.artist.radioId; onClicked: browseState.startRadio(root.artist.radioId, false) }
+                    AppButton {
                         id: subscription
                         objectName: "artistSubscribe"
                         text: (root.artist.subscribed ? "Subscribed" : "Subscribe") + (root.artist.subscribers ? " " + root.artist.subscribers : "")
-                        height: 36; leftPadding: 16; rightPadding: 16
+                        size: "lg"
+                        iconName: root.artist.subscribed ? "check" : "plus"
                         visible: !!root.artist.subscriptionId
                         enabled: !actionsState.busy && (accountState.connected || appState.fixtureMode)
-                        palette.buttonText: root.artist.subscribed ? themeState.foreground : themeState.accent
-                        background: Rectangle { radius: 18; color: subscription.hovered ? themeState.surface : "transparent"; border.width: subscription.visualFocus ? 2 : 1; border.color: subscription.visualFocus ? themeState.foreground : root.artist.subscribed ? themeState.muted : themeState.accent }
                         onClicked: actionsState.set("artist_subscription", root.artist.subscriptionId, !root.artist.subscribed, catalogState.parameters.id)
                     }
                 }

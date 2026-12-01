@@ -31,8 +31,8 @@ ThemedDialog {
         RowLayout {
             Layout.alignment: Qt.AlignRight
             spacing: Theme.spacingSmall
-            ThemeActionButton { objectName: "castPairingDecline"; text: "Don't Allow"; onClicked: root.close() }
-            ThemeActionButton { objectName: "castPairingAllow"; text: "Allow"; onClicked: root.service.approvePairing() }
+            AppButton { objectName: "castPairingDecline"; text: "Don't Allow"; onClicked: root.close() }
+            AppButton { objectName: "castPairingAllow"; text: "Allow"; onClicked: root.service.approvePairing() }
         }
     }
 }

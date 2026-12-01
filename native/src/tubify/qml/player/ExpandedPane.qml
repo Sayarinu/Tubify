@@ -109,19 +109,21 @@ Item {
             id: metadata
             width: parent.width
             spacing: 4
-            TextLink {
+            Link {
                 id: title
                 objectName: "immersiveTrackTitle"
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(implicitWidth, parent.width)
+                horizontalAlignment: Text.AlignHCenter
                 text: root.track.title || "Nothing Playing"
-                pixelSize: root.stageWidth < 600 ? 24 : 32; bold: true
+                restColor: themeState.foreground
+                font.pixelSize: root.stageWidth < 600 ? 24 : 32; font.bold: true
+                wrapMode: Text.Wrap
                 maximumLineCount: 2
-                underlineOnHover: false
                 Accessible.role: Accessible.Button
                 Accessible.name: (root.track.title || "Current song") + " options"
-                enabled: playerState.hasTrack
-                onClicked: appState.showMenu(root.track, {nowPlaying: true})
+                linked: playerState.hasTrack
+                onActivated: appState.showMenu(root.track, {nowPlaying: true})
             }
             Item {
                 id: artistLine
@@ -138,28 +140,30 @@ Item {
                             required property var modelData
                             required property int index
                             height: artistRow.height
-                            TextLink {
+                            Link {
                                 objectName: "immersiveArtist-" + index
                                 height: parent.height
+                                verticalAlignment: Text.AlignVCenter
                                 text: modelData.name || ""
-                                pixelSize: 16
-                                onClicked: browseState.openArtist(modelData)
+                                restColor: themeState.foreground
+                                font.pixelSize: 16
+                                onActivated: browseState.openArtist(modelData)
                             }
                             Text { visible: index < root.artists.length - 1; height: parent.height; text: "•"; color: themeState.secondary; font.pixelSize: 16; verticalAlignment: Text.AlignVCenter }
                         }
                     }
                 }
             }
-            TextLink {
+            Link {
                 objectName: "immersiveAlbum"
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(implicitWidth, parent.width)
                 height: 36
+                verticalAlignment: Text.AlignVCenter
                 visible: !!root.albumName
-                enabled: !!root.albumId
+                linked: !!root.albumId
                 text: root.albumName
-                textColor: themeState.secondary
-                onClicked: browseState.open({kind: "album", id: root.albumId, title: root.albumName})
+                onActivated: browseState.open({kind: "album", id: root.albumId, title: root.albumName})
             }
         }
     }

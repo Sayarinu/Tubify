@@ -95,7 +95,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             font.pixelSize: Theme.textBody
         }
-        ThemeActionButton {
+        AppButton {
             objectName: "lyricRetry"
             anchors.horizontalCenter: parent.horizontalCenter
             visible: !!lyricState.error && !lyricState.busy
@@ -206,7 +206,7 @@ Item {
         }
     }
 
-    ThemeActionButton {
+    AppButton {
         objectName: "followLyrics"
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom

@@ -34,6 +34,8 @@ class Player(QObject):
 
 class Shell(QObject):
     reducedMotion = Property(bool, lambda self: False, constant=True)
+    # Icons on the pane's buttons size their rendering by the UI scale.
+    uiScaleFactor = Property(float, lambda self: 1.0, constant=True)
 
 
 class Account(QObject):

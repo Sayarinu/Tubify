@@ -32,8 +32,8 @@ SettingsPage {
                     Layout.fillWidth: true
                     enabled: lyricState.options.external
                     SettingsCheckBox { Layout.fillWidth: true; text: modelData.name; checked: modelData.enabled; onClicked: lyricState.setProviderEnabled(modelData.id, checked) }
-                    ThemeActionButton { text: "Up"; enabled: index > 0; Accessible.name: "Move " + modelData.name + " earlier"; onClicked: lyricState.moveProvider(modelData.id, -1) }
-                    ThemeActionButton { text: "Down"; enabled: index < 2; Accessible.name: "Move " + modelData.name + " later"; onClicked: lyricState.moveProvider(modelData.id, 1) }
+                    AppButton { text: "Up"; enabled: index > 0; Accessible.name: "Move " + modelData.name + " earlier"; onClicked: lyricState.moveProvider(modelData.id, -1) }
+                    AppButton { text: "Down"; enabled: index < 2; Accessible.name: "Move " + modelData.name + " later"; onClicked: lyricState.moveProvider(modelData.id, 1) }
                 }
             }
             SettingsCheckBox { text: "Allow Approximate Recording Matches"; enabled: lyricState.options.external; checked: lyricState.options.approximate; onClicked: lyricState.setOption("approximate", checked) }
@@ -60,8 +60,8 @@ SettingsPage {
             Label { Layout.fillWidth: true; text: "Cached songs need no key. Uncached songs require an existing key; the provider currently does not issue new keys."; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.textSmall }
             ThemedTextField { id: apiKey; objectName: "lyricApiKey"; Layout.fillWidth: true; echoMode: TextInput.Password; placeholderText: "Existing API key"; maximumLength: 2048; enabled: !lyricState.keyBusy; Accessible.name: "Better Lyrics API Key" }
             RowLayout {
-                ThemeActionButton { text: "Save Key"; enabled: !!apiKey.text.trim() && !lyricState.keyBusy; onClicked: { lyricState.keyAction("save", apiKey.text); apiKey.clear() } }
-                ThemeActionButton { text: "Remove Key"; enabled: lyricState.hasKey && !lyricState.keyBusy; onClicked: lyricState.keyAction("clear", "") }
+                AppButton { text: "Save Key"; enabled: !!apiKey.text.trim() && !lyricState.keyBusy; onClicked: { lyricState.keyAction("save", apiKey.text); apiKey.clear() } }
+                AppButton { text: "Remove Key"; enabled: lyricState.hasKey && !lyricState.keyBusy; onClicked: lyricState.keyAction("clear", "") }
             }
             Label { Layout.fillWidth: true; text: lyricState.keyBusy ? "Checking system keyring…" : lyricState.keyMessage; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.textSmall }
         }

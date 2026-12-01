@@ -87,9 +87,10 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 visible: catalogState.route === "home"
                 model: ["Energize", "Feel good", "Workout", "Relax", "Party", "Commute", "Romance", "Focus", "Sad"]
-                delegate: FilterChip {
+                delegate: AppButton {
                     required property string modelData
-                    text: modelData; choice: false; leftPadding: 16; rightPadding: 16
+                    y: (ListView.view.height - height) / 2
+                    text: modelData
                     onClicked: browseState.homeMood(text)
                 }
             }
@@ -154,7 +155,7 @@ Item {
                 Column {
                     width: parent.width - (root.result.thumbnail ? 152 : 0); spacing: Theme.spacingLarge
                     Text { width: parent.width; text: root.result.title || "Music"; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.foreground; font.pixelSize: 32; font.bold: true }
-                    ThemeActionButton { text: "Play All"; primary: true; onClicked: browseState.playView() }
+                    AppButton { text: "Play All"; variant: "primary"; onClicked: browseState.playView() }
                 }
             }
         }
@@ -198,7 +199,7 @@ Item {
         visible: catalogState.route === "moods" && root.moodItems().length > 0
         Flow {
             width: parent.width; spacing: Theme.spacingLarge
-            Repeater { model: root.moodItems(); delegate: ThemeActionButton { required property var modelData; text: modelData.title || "Mood"; width: 180; implicitHeight: 52; font.pixelSize: Theme.textBody; onClicked: browseState.mood(modelData) } }
+            Repeater { model: root.moodItems(); delegate: AppButton { size: "lg"; required property var modelData; text: modelData.title || "Mood"; width: 180; onClicked: browseState.mood(modelData) } }
         }
     }
     Column {
@@ -206,7 +207,7 @@ Item {
         visible: !catalogState.busy && !(root.result.items || []).length && !(root.result.shelves || []).length && !root.moodItems().length
         Text { width: parent.width; text: catalogState.error ? "Couldn’t Load This Page" : accountState.connected ? "No Music Here Yet" : "Your Music, Ready When You Are"; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 30; font.bold: true; color: themeState.foreground }
         Text { width: parent.width; text: catalogState.error || (accountState.connected ? "Select Home or Explore again to check for music." : "Connect YouTube Music to browse your music and recommendations."); textFormat: Text.PlainText; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.textTitle; color: themeState.secondary }
-        ThemeActionButton { anchors.horizontalCenter: parent.horizontalCenter; primary: !accountState.connected; text: accountState.connected ? "Retry" : "Connect YouTube Music"; onClicked: accountState.connected ? catalogState.refresh() : appState.openAccount() }
+        AppButton { anchors.horizontalCenter: parent.horizontalCenter; variant: accountState.connected ? "secondary" : "primary"; text: accountState.connected ? "Retry" : "Connect YouTube Music"; onClicked: accountState.connected ? catalogState.refresh() : appState.openAccount() }
     }
     BusyIndicator { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 16; running: catalogState.busy; visible: running && !root.loading }
     Label { anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(600, root.width - 48); padding: 12; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: browseState.message || catalogState.error || (root.result.stale ? "Showing saved music." : ""); visible: text.length > 0; color: themeState.secondary; background: Rectangle { color: themeState.surface; radius: 4 } }

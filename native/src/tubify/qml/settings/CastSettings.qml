@@ -37,7 +37,7 @@ SettingsPage {
                 Layout.fillWidth: true; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.textSmall
                 text: "Tubify listens on your local network only while this is on. Your computer may ask you to allow Tubify on private networks. No Google sign-in is shared with phones."
             }
-            ThemeActionButton {
+            AppButton {
                 objectName: "castForgetPairings"
                 text: "Forget Paired Phones"
                 Accessible.description: "Disconnects every paired phone. Each one needs approving again."

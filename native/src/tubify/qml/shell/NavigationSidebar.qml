@@ -103,24 +103,19 @@ Rectangle {
         }
     }
     Rectangle { objectName: "navigationDivider"; x: 8; y: navigation.y + navigation.height + 12; width: sidebar.width - 16; height: 1; color: themeState.border }
-    Button {
+    AppButton {
         id: newPlaylist
         objectName: "newPlaylistButton"
         x: 8; y: navigation.y + navigation.height + 24
-        width: sidebar.width - 16; height: 40
-        text: "New Playlist"
-        Accessible.name: text
-        ToolTip.text: text
-        ToolTip.visible: hovered
-        contentItem: Item {
-            Row {
-                anchors.centerIn: parent
-                spacing: Theme.spacingSmall
-                Symbol { anchors.verticalCenter: parent.verticalCenter; width: 18; height: 18; name: "plus"; color: themeState.foreground }
-                Text { anchors.verticalCenter: parent.verticalCenter; visible: sidebar.wide; text: newPlaylist.text; color: themeState.foreground; font.pixelSize: Theme.textBody }
-            }
-        }
-        background: Rectangle { radius: height / 2; color: newPlaylist.hovered ? themeState.hover : themeState.surface; border.width: newPlaylist.visualFocus ? 2 : 0; border.color: themeState.foreground }
+        width: sidebar.width - 16
+        variant: "tertiary"
+        size: "lg"
+        iconName: "plus"
+        // A narrow sidebar shows only the icon, with the name as its tooltip.
+        text: sidebar.wide ? "New Playlist" : ""
+        Accessible.name: "New Playlist"
+        ToolTip.text: "New Playlist"
+        ToolTip.visible: hovered && !sidebar.wide
         onClicked: appState.requestAction("newPlaylist")
     }
     ListView {

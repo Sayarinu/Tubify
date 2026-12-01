@@ -70,63 +70,53 @@ FocusScope {
         mediaKey: root.album || root.media.kind === "playlist" ? root.media.kind + ":" + root.media.id : root.media.videoId || root.media.id || ""
         accent: root.media.accent || themeState.selected
         // Play sits in the corner on hover, and stays there as a pause button while this item plays.
-        Rectangle {
+        PlayButton {
             objectName: "cardPlay"
-            anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 10
-            width: 44; height: 44; radius: 22
-            color: playArea.containsMouse ? themeState.accentHover : themeState.accent
+            anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: Theme.space2
+            size: "card"
+            label: root.media.title || ""
+            playing: root.nowPlaying
             visible: root.playable
+            // Reachable with Tab only: a click never moves focus onto the card.
+            focusPolicy: Qt.TabFocus
             opacity: root.engaged || root.nowPlaying ? 1 : 0
             scale: root.engaged || root.nowPlaying ? 1 : 0.85
             Behavior on opacity { enabled: !appState.reducedMotion; NumberAnimation { duration: Theme.motionFast } }
             Behavior on scale { enabled: !appState.reducedMotion; NumberAnimation { duration: Theme.motionMedium; easing.type: Easing.OutBack } }
-            Symbol { anchors.centerIn: parent; name: root.nowPlaying ? "pause" : "play"; width: 20; height: 20; color: themeState.onAccent }
-            MouseArea { id: playArea; anchors.fill: parent; enabled: parent.opacity > 0; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.activateArtwork() } }
+            onClicked: root.activateArtwork()
         }
         IconButton {
             anchors.right: parent.right; anchors.top: parent.top; anchors.margins: root.artist ? parent.width * 0.1 : 6
-            width: 32; height: 32; iconSize: 20
+            size: "md"; onArtwork: true
             iconName: "more"; iconColor: "white"
             tip: "More options for " + (root.media.title || "music")
             visible: root.engaged
-            background: Rectangle { radius: width / 2; color: Qt.rgba(0, 0, 0, parent.hovered ? 0.65 : 0.4); border.width: parent.visualFocus ? 2 : 0; border.color: themeState.accent }
             onClicked: appState.showMenu(root.media, root.menuContext)
         }
         // Download status is a badge on the artwork: always shown once saved or saving, otherwise on hover.
         DownloadButton {
             id: downloadButton
             anchors.left: parent.left; anchors.top: parent.top; anchors.margins: 6
-            width: 32; height: 32; iconSize: 18
+            size: "md"; onArtwork: true
             visible: !root.artist && !root.media.local && (root.engaged || downloadButton.activeFocus || ["complete", "ready", "downloading", "queued", "damaged"].indexOf(downloadButton.status) >= 0)
             iconColor: status === "complete" || status === "ready" ? themeState.accent : status === "damaged" ? themeState.error : "white"
-            background: Rectangle { radius: width / 2; color: Qt.rgba(0, 0, 0, parent.hovered ? 0.65 : 0.4); border.width: parent.visualFocus ? 2 : 0; border.color: themeState.accent }
             media: ({kind: root.song ? "song" : root.media.kind, id: root.media.videoId || root.media.id || "", videoId: root.media.videoId || "", title: root.media.title || "", thumbnail: root.media.thumbnail || ""})
         }
     }
-    Text {
+    Link {
         id: title
         anchors.top: cover.bottom; anchors.topMargin: 10
         width: parent.width
         horizontalAlignment: root.artist ? Text.AlignHCenter : Text.AlignLeft
         text: root.media.title || ""
-        textFormat: Text.PlainText
-        color: themeState.foreground
+        restColor: themeState.foreground
         font.pixelSize: Theme.textBody
         font.weight: Font.DemiBold
-        font.underline: titleLink.containsMouse
         maximumLineCount: 1
-        elide: Text.ElideRight
-        Accessible.role: root.playableCollection ? Accessible.Link : Accessible.StaticText
-        Accessible.onPressAction: if (root.playableCollection) root.activated(root.media)
-        MouseArea {
-            id: titleLink
-            width: Math.min(parent.implicitWidth, parent.width); height: parent.height
-            x: root.artist ? (parent.width - width) / 2 : 0
-            enabled: root.playableCollection
-            hoverEnabled: enabled
-            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: root.activated(root.media)
-        }
+        // The card itself is the keyboard stop, and Return on it opens the same page.
+        activeFocusOnTab: false
+        linked: root.playableCollection
+        onActivated: root.activated(root.media)
     }
     Row {
         id: subtitle
@@ -138,7 +128,7 @@ FocusScope {
             visible: text.length > 0
             color: themeState.secondary; font.pixelSize: 13
         }
-        InlineLink {
+        Link {
             id: artistName
             objectName: "cardArtist"
             text: root.artist ? "" : root.media.artist || root.primaryArtist.name || ""; elide: Text.ElideRight; font.pixelSize: 13; visible: text.length > 0

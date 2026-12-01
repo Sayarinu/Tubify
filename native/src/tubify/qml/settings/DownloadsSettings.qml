@@ -83,8 +83,8 @@ SettingsPage {
                 Layout.fillWidth: true
                 spacing: Theme.spacingMedium
                 Text { objectName: "audioFilesFolder"; Layout.fillWidth: true; text: downloadsState.filesFolder; textFormat: Text.PlainText; color: themeState.foreground; elide: Text.ElideMiddle }
-                ThemeActionButton { objectName: "audioFilesFolderChange"; text: "Change…"; onClicked: folderDialog.open() }
-                ThemeActionButton { text: "Open"; onClicked: downloadsState.openFilesFolder() }
+                AppButton { objectName: "audioFilesFolderChange"; text: "Change…"; onClicked: folderDialog.open() }
+                AppButton { text: "Open"; onClicked: downloadsState.openFilesFolder() }
             }
             Text { Layout.fillWidth: true; text: "Saved files belong to you. Tubify never overwrites or moves them, and they appear in Local Music."; color: themeState.secondary; wrapMode: Text.Wrap }
         }

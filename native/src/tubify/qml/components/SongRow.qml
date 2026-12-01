@@ -94,7 +94,7 @@ FocusScope {
                     required property var modelData
                     required property int index
                     height: metadata.height; spacing: 0
-                    InlineLink {
+                    Link {
                         text: modelData.name || ""; font.pixelSize: Theme.textBody
                         linked: !!text && (!root.localSong || root.hasLocal)
                         onActivated: root.localSong ? localState.openArtist(root.media.localId) : browseState.openArtist(modelData)
@@ -122,7 +122,7 @@ FocusScope {
                 textFormat: Text.PlainText; elide: Text.ElideRight
                 color: root.media.state === "unplayable" ? themeState.error : themeState.secondary; font.pixelSize: Theme.textBody
             }
-            InlineLink {
+            Link {
                 visible: !root.localProblem
                 width: Math.min(implicitWidth, parent.width)
                 height: parent.height
@@ -133,7 +133,7 @@ FocusScope {
             }
         }
     }
-    InlineLink {
+    Link {
         x: parent.width * 0.56; width: Math.max(0, Math.min(implicitWidth, parent.width * 0.44 - root.trailingWidth)); anchors.verticalCenter: parent.verticalCenter; visible: root.showAlbum; text: root.media.album ? root.media.album.name || "" : ""; elide: Text.ElideRight; font.pixelSize: 13
         linked: root.albumLinked
         onActivated: root.openAlbum()
@@ -170,7 +170,7 @@ FocusScope {
     DownloadButton {
         id: downloadButton
         objectName: root.queueRow ? "queueRowDownload-" + (root.media.key || "") : "songDownload"
-        width: root.queueRow ? 32 : implicitWidth
+        size: root.queueRow ? "md" : "lg"
         // Beside the duration, never on top of it; queue and plain rows keep their slot left of More.
         anchors.right: root.showDuration && !root.queueRow ? durationLabel.left : parent.right
         anchors.rightMargin: root.queueRow ? 32 : root.showDuration ? 8 : 56
@@ -184,7 +184,7 @@ FocusScope {
         objectName: "localFileMark"
         anchors.horizontalCenter: downloadButton.horizontalCenter
         anchors.verticalCenter: parent.verticalCenter
-        width: 32; height: 32; iconSize: 18
+        size: "md"
         quiet: root.queueRow
         visible: root.localSong
         iconName: "folder"
@@ -194,7 +194,7 @@ FocusScope {
         onClicked: appState.showInFolder(root.media.path)
     }
     IconButton {
-        width: root.queueRow ? 32 : implicitWidth
+        size: root.queueRow ? "md" : "lg"
         objectName: root.queueRow ? "queueRowMore-" + (root.media.videoId || root.media.id || "") : ""
         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
         iconName: "more"; tip: "More options for " + (root.media.title || "song")
