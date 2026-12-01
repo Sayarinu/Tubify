@@ -23,7 +23,7 @@ Dialog {
             objectName: "dialogTitle"
             Layout.fillWidth: true; Layout.leftMargin: Theme.space5; Layout.topMargin: Theme.space4
             text: root.title; textFormat: Text.PlainText; elide: Text.ElideRight
-            color: themeState.foreground; font.pixelSize: Theme.title; font.weight: Font.DemiBold; font.capitalization: Font.AllUppercase
+            color: themeState.foreground; font.pixelSize: Theme.title; font.weight: Font.DemiBold; font.capitalization: Font.Capitalize
         }
         Loader { Layout.topMargin: Theme.space3; active: !!root.headerAction; visible: active; sourceComponent: root.headerAction }
         IconButton { Layout.rightMargin: Theme.space3; Layout.topMargin: Theme.space3; size: "md"; iconName: "close"; tip: "Close"; onClicked: root.reject() }

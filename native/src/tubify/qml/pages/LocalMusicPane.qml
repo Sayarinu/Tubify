@@ -156,7 +156,7 @@ Item {
         Column {
             objectName: "localEmptyState"
             anchors.centerIn: parent; width: Math.min(520, parent.width - 80); spacing: Theme.space4
-            Text { width: parent.width; text: "Play Your Own Music"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.page; font.capitalization: Font.AllUppercase; horizontalAlignment: Text.AlignHCenter }
+            Text { width: parent.width; text: "Play Your Own Music"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.page; font.capitalization: Font.Capitalize; horizontalAlignment: Text.AlignHCenter }
             Text { width: parent.width; text: "Add a folder with music you already have. Tubify plays the files where they are and never changes them."; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title }
             AppButton {
                 objectName: "localAddFirstFolder"

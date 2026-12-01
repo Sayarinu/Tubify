@@ -182,7 +182,7 @@ Item {
                                 spacing: Theme.space4
                                 Item {
                                     width: parent.width; height: 40
-                                    Text { anchors.left: parent.left; anchors.right: moodsSeeAll.left; anchors.rightMargin: Theme.space5; anchors.verticalCenter: parent.verticalCenter; text: slot.modelData.title || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.section; font.capitalization: Font.AllUppercase }
+                                    Text { anchors.left: parent.left; anchors.right: moodsSeeAll.left; anchors.rightMargin: Theme.space5; anchors.verticalCenter: parent.verticalCenter; text: slot.modelData.title || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.section; font.capitalization: Font.Capitalize }
                                     AppButton { id: moodsSeeAll; objectName: "shelfPrimaryAction"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "See all"; onClicked: browseState.openSection(slot.modelData) }
                                 }
                                 Flow {
@@ -298,7 +298,7 @@ Item {
         // A mood filter that failed retries; one with nothing in it offers the whole feed again.
         readonly property string filterError: catalogState.filter.error || ""
         readonly property bool filtered: !!catalogState.filter.title
-        Text { width: parent.width; text: catalogState.error || parent.filterError ? "Couldn’t Load This Page" : accountState.connected || parent.filtered ? "No Music Here Yet" : "Your Music, Ready When You Are"; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.page; font.bold: true; font.capitalization: Font.AllUppercase; color: themeState.foreground }
+        Text { width: parent.width; text: catalogState.error || parent.filterError ? "Couldn’t Load This Page" : accountState.connected || parent.filtered ? "No Music Here Yet" : "Your Music, Ready When You Are"; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.page; font.bold: true; font.capitalization: Font.Capitalize; color: themeState.foreground }
         Text { width: parent.width; text: catalogState.error || parent.filterError || (parent.filtered ? "Pick All to see your whole Home again." : accountState.connected ? "Select Home again to check for music." : "Connect YouTube Music to browse your music and recommendations."); textFormat: Text.PlainText; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title; color: themeState.secondary }
         AppButton {
             anchors.horizontalCenter: parent.horizontalCenter
