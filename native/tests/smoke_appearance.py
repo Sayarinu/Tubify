@@ -98,11 +98,29 @@ def main():
                             shell.setPanel(name)
                             search, settings_button = find("searchField"), find("settingsButton")
                             assert search.x() + search.width() <= settings_button.x() + 0.1
-                            for name in ("queueToggle", "lyricsToggle", "playerTransport"):
+                            for name in ("queueToggle", "lyricsToggle", "playerTransport", "playerMoreButton"):
                                 item = find(name)
+                                if not item.isVisible():
+                                    # Too narrow for every control: the panel toggles have moved into More.
+                                    assert bar.property("overflow"), name
+                                    continue
                                 rectangle = item.mapRectToScene(item.boundingRect())
                                 assert rectangle.left() >= bounds.left() and rectangle.right() <= bounds.right(), name
+                            # The bar drops controls rather than letting the transport run into them.
+                            transport, more = find("playerTransport"), find("playerMoreButton")
+                            assert transport.mapRectToScene(transport.boundingRect()).right() <= more.mapRectToScene(more.boundingRect()).left(), (scale, size)
                         shot(f"scale-{scale}-{size[0]}")
+                        if bar.property("overflow"):
+                            # More holds the panel toggles the narrow bar has no room for.
+                            panel = shell.panel
+                            shell.setPanel("")
+                            QMetaObject.invokeMethod(find("playerMoreButton"), "clicked")
+                            overflow_menu = find("playerOverflowMenu")
+                            settle(lambda: overflow_menu.property("opened"))
+                            QMetaObject.invokeMethod(find("overflowQueue"), "triggered")
+                            settle(lambda: shell.queueOpen and not overflow_menu.property("opened"))
+                            shell.setPanel(panel)
+                            QTest.qWait(35)
                         # The gear opens the shared dialog directly at every content scale.
                         settings_button = find("settingsButton")
                         point = settings_button.mapToScene(settings_button.boundingRect().center()).toPoint()

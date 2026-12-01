@@ -318,7 +318,7 @@ def main(argv=None):
     if not (args.fixture or args.smoke_test or args.screenshot):
         controller.maintenanceState.start()
     if not args.fixture:
-        controller.restoreWindow(window, [screen.availableGeometry() for screen in app.screens()])
+        controller.restoreWindow(window, [screen.availableGeometry() for screen in app.screens()], app.primaryScreen().availableGeometry())
     controller.trayState.start(window)
     controller.lifecycleState.start(window)
     def show_for_link():

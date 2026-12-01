@@ -16,9 +16,11 @@ Item {
     readonly property bool local: !!album.local
     // Rows from many albums show their artwork and album, as in a playlist.
     readonly property bool mixed: playlist || local && album.localKind !== "album"
-    property real margin: Theme.gutter(width)
+    // Gutters follow the content-width breakpoint and centre the content past its maximum width.
+    readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
+    property real margin: margins.left
     // Next to an open panel the gutter narrows, leaving room for the scrollbar that overlays the rows.
-    readonly property real rightMargin: appState.panel ? Theme.space3 : margin
+    readonly property real rightMargin: margins.right + (appState.panel ? Theme.space3 : 0)
     property bool compact: width < 1000
     property bool descriptionExpanded: false
     property string durationLabel: {

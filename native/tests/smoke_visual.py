@@ -568,7 +568,9 @@ def main():
                     for width in (1280, 920, 1280):
                         window.resize(width, 820)
                         QTest.qWait(30)
-                        assert rail.width() == shell.sidebarWidth
+                        # The sidebar collapses to an icon rail once the page would fall in the compact breakpoint (under 760).
+                        compact = width - shell.sidebarWidth < 760
+                        assert rail.width() == (72 if compact else shell.sidebarWidth) and rail.property("wide") != compact
                     assert window.findChild(QObject, "sidebarToggleButton") is None
                     resize_handle = window.findChild(QObject, "sidebarResizeHandle")
                     assert resize_handle and resize_handle.isVisible()

@@ -6,9 +6,45 @@
 // as textSecondary, hoverOverlay and artTint, which are derived and never saved).
 
 // The app font (Roboto, 13 px, Theme.body) is set once in app.py; components inherit it.
-var cardWidth = 208
-var cardHeight = 260
-function gutter(width) { return width > 1200 ? 40 : 24 }
+
+// Responsive layout. Breakpoints use the content width left after the sidebar and any open
+// side panel, never the window width, so opening a panel can step a page down a breakpoint.
+var breakpointRegular = 760
+var breakpointWide = 1280
+var breakpointXwide = 1920
+function breakpoint(width) {
+    return width >= breakpointXwide ? "xwide" : width >= breakpointWide ? "wide" : width >= breakpointRegular ? "regular" : "compact"
+}
+// Per breakpoint: the smallest card width and the page gutter.
+var cardWidths = { compact: 160, regular: 184, wide: 208, xwide: 224 }
+var gutters = { compact: 16, regular: 24, wide: 32, xwide: 40 }
+function cardWidthFor(width) { return cardWidths[breakpoint(width)] }
+function gutterFor(width) { return gutters[breakpoint(width)] }
+// Content stops at this width; wider pages centre it and widen the gutters instead.
+var maxContentWidth = 1680
+// The page's left and right gutters. Next to an open panel the panel's own gap replaces the right gutter.
+function pageMargins(width, panelOpen) {
+    var gutter = gutterFor(width)
+    var right = panelOpen ? 0 : gutter
+    var spare = Math.max(0, width - gutter - right - maxContentWidth) / 2
+    return { left: gutter + spare, right: right + spare }
+}
+// Cards: a square cover with two lines of text under it. Rows of cards are separated by cardGap
+// across and cardRowGap down.
+var cardTextHeight = 52
+var cardGap = 16
+var cardRowGap = 24
+function cardHeightFor(cardWidth) { return cardWidth + cardTextHeight }
+// How many items of at least `minimum` fit across `available`, with `gap` between them.
+function columns(available, minimum, gap) { return Math.max(1, Math.floor((available + gap) / (minimum + gap))) }
+// The width of each of `count` items that fill `available`: no half-cut item, and no trailing gap beyond the
+// pixel or two left by rounding down to whole pixels (fractional heights make list positions drift).
+function span(available, count, gap) { return Math.max(0, Math.floor((available - gap * (count - 1)) / count)) }
+// A GridView cell is available / count wide; an item spanning less than that shifts by this much
+// in its cell so the gaps stay equal and the last column ends flush with the edge.
+function cellShift(index, count, gap) { return (index % count) * gap / count }
+// The navigation rail's width when the sidebar collapses to icons.
+var railWidth = 72
 function timeLabel(value) {
     var seconds = Math.max(0, Math.floor(value || 0))
     return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
