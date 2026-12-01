@@ -380,6 +380,7 @@ Item {
         }
     }
     // Lies over the top of the list during a drag, so the rows being reordered never shift under the pointer.
+    // It reads as a queue row: the panel's surface under the row highlight, with no outline.
     Rectangle {
         id: dropBand
         objectName: "queueSidebarAddToQueueDrop"
@@ -387,18 +388,28 @@ Item {
         x: queueList.x; y: queueList.y
         width: queueList.width; height: 44
         radius: Theme.radiusControl
-        color: root.dropToManual ? themeState.selected : themeState.surface
-        border.color: root.dropToManual ? themeState.accent : themeState.border
-        border.width: root.dropToManual ? 2 : 1
-        Text {
+        color: themeState.surface
+        border.width: 0
+        RowHighlight {
+            objectName: "queueDropHighlight"
             anchors.fill: parent
-            anchors.margins: Theme.space2
-            text: root.dropToManual ? "Drop to queue" : "Drop here to add to queue"
-            color: themeState.foreground
-            font.pixelSize: Theme.body
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
+            hovered: true
+            selected: root.dropToManual
+        }
+        Row {
+            anchors.left: parent.left; anchors.leftMargin: Theme.space3
+            anchors.right: parent.right; anchors.rightMargin: Theme.space3
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space2
+            Symbol { name: "plus"; width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter; color: root.dropToManual ? themeState.accent : themeState.textSecondary }
+            Text {
+                width: parent.width - 18 - parent.spacing
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.dropToManual ? "Drop to add to queue" : "Drag here to add to queue"
+                color: root.dropToManual ? themeState.foreground : themeState.textSecondary
+                font.pixelSize: Theme.body
+                elide: Text.ElideRight
+            }
         }
         Accessible.role: Accessible.StaticText
         Accessible.name: "Drop songs here to add them to the end of queued songs"
