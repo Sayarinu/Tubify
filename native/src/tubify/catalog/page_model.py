@@ -51,7 +51,7 @@ class PageModel(QAbstractListModel):
         split = start + shared
         if shared:
             old[start:split] = self._kept(rows[start:split])
-            self.dataChanged.emit(self.index(start), self.index(split - 1), [self.ROW])
+            self.dataChanged.emit(self.index(start), self.index(split - 1), list(self.roleNames()))
         if len(old) - end > split:
             self.beginRemoveRows(QModelIndex(), split, len(old) - end - 1)
             del old[split:len(old) - end]
@@ -64,4 +64,4 @@ class PageModel(QAbstractListModel):
             # Equal rows may still be new objects, and later in-place edits go to the new ones.
             self._rows = rows
             if touched and rows:
-                self.dataChanged.emit(self.index(0), self.index(len(rows) - 1), [self.ROW])
+                self.dataChanged.emit(self.index(0), self.index(len(rows) - 1), list(self.roleNames()))

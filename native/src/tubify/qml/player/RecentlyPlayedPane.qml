@@ -15,6 +15,8 @@ Item {
         anchors.leftMargin: 16; anchors.rightMargin: 16
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        // Avoid pending offscreen delegates when the side panel unloads the pane.
+        cacheBuffer: 0
         model: playerState.recentTracks
         ScrollBar.vertical: ScrollBar { parent: root; anchors.left: list.right; anchors.top: list.top; anchors.bottom: list.bottom }
         delegate: Item {

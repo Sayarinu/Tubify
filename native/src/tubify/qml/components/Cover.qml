@@ -8,8 +8,6 @@ Rectangle {
     property string mediaKey: ""
     property var media: ({})
     property bool largeArtwork: false
-    // Songs likely to be shown next; their large artwork is fetched at this cover's size.
-    property var prefetchMedia: []
     // The small, usually already cached cover shows at once under a large one still loading.
     readonly property string previewSource: {
         if (!largeArtwork) return ""
@@ -195,19 +193,5 @@ Rectangle {
         height: width
         color: "#66ffffff"
         visible: artwork.status !== Image.Ready && preview.status !== Image.Ready
-    }
-    Repeater {
-        model: root.largeArtwork && root.visible && downloadsState.initialized ? root.prefetchMedia : []
-        delegate: Image {
-            required property var modelData
-            visible: false
-            asynchronous: true
-            source: {
-                var key = modelData.videoId || modelData.id || ""
-                downloadsState.artworkRevision
-                return key && !downloadsState.artworkFor(key) ? downloadsState.artworkSource(modelData, root.physicalSize) : ""
-            }
-            sourceSize: artwork.sourceSize
-        }
     }
 }

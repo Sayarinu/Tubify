@@ -116,6 +116,8 @@ Item {
         bottomMargin: root.timed ? height / 2 : 16
         model: lyricState.data.lines || []
         boundsBehavior: Flickable.StopAtBounds
+        // Avoid pending offscreen delegates when the side panel unloads the pane.
+        cacheBuffer: 0
         keyNavigationEnabled: false
         activeFocusOnTab: true
         Accessible.name: "Lyrics"

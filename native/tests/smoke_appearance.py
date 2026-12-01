@@ -211,9 +211,9 @@ def main():
                 settle(lambda: abs(stage_offset()) < 0.5)
                 assert closing.isEnabled() and window.findChild(QObject, "expandedPlayer") == closing
                 shell.setExpanded(False)
-                settle(lambda: not closing.isVisible())
-                # The pane survives the close, so reopening does not reload its artwork.
-                assert find("expandedPlayer") == closing
+                # The pane unloads once its slide out has finished, so a closed player holds no artwork.
+                settle(lambda: not window.findChild(QObject, "expandedPlayer"))
+                assert not find("immersiveLoader").property("active")
                 title = find("playerTitleText")
                 title.setProperty("text", "A long synthetic title that must stay still when reduced motion is enabled")
                 shell.setReducedMotion(True)

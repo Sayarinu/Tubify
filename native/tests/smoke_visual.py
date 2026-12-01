@@ -42,6 +42,10 @@ def fully_visible(item):
 
 
 def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
+    # The pane is built once a panel switch has faded the previous one out, and settles as it fades in.
+    deadline = time.monotonic() + 2
+    while not (window.findChild(QObject, "queuePane") and window.findChild(QObject, "panelBody").property("opacity") == 1) and time.monotonic() < deadline:
+        QTest.qWait(10)
     pane = window.findChild(QObject, "queuePane")
     listing = window.findChild(QObject, "queueUpcomingList")
     now = window.findChild(QObject, "queueNowPlayingPanel")
@@ -61,16 +65,21 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
     if not exercise:
         return
 
+    # Panes are built only while their panel shows them.
+    def shown(name):
+        item = window.findChild(QObject, name)
+        return bool(item) and item.isVisible()
+
     # The now-playing panel replaces the queue and shows the artwork at the full width of the panel.
     toggle = window.findChild(QObject, "nowPlayingViewToggle")
     QMetaObject.invokeMethod(toggle, "clicked")
     # The panel switch takes a moment to land.
     body = window.findChild(QObject, "panelBody")
     for _ in range(200):
-        if not pane.isVisible() and body.property("opacity") == 1:
+        if not shown("queuePane") and body.property("opacity") == 1:
             break
         QTest.qWait(10)
-    assert shell.nowPlayingOpen and not pane.isVisible()
+    assert shell.nowPlayingOpen and not shown("queuePane")
     artwork = next(child for child in visual_items(window.contentItem()) if child.objectName() == "queueNowPlayingArtwork")
     assert artwork.isVisible() and artwork.height() == artwork.width() and artwork.width() >= sidebar.width() - 48
     if output_dir:
@@ -79,14 +88,13 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
     QTest.qWait(40)
     shell.setQueueOpen(True)
     QTest.qWait(40)
-    assert pane.isVisible()
+    assert shown("queuePane")
 
     # The second tab lists earlier songs; choosing one plays it and returns nothing else to the queue.
     tab = next(child for child in visual_items(window.contentItem()) if child.objectName() == "dockTab-Recently played")
     QMetaObject.invokeMethod(tab, "clicked")
     QTest.qWait(40)
-    recent = window.findChild(QObject, "recentlyPlayedPane")
-    assert recent.isVisible() and not pane.isVisible()
+    assert shown("recentlyPlayedPane") and not shown("queuePane")
     replayed = dict(player.currentTrack)
     player.trackStarted.emit({**replayed, "videoId": "recent000001", "title": "Earlier fixture song"})
     player.trackStarted.emit(replayed)
@@ -96,7 +104,11 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
         assert window.grabWindow().save(str(output_dir / "queue-recently-played.png"))
     QMetaObject.invokeMethod(next(child for child in visual_items(window.contentItem()) if child.objectName() == "dockTab-Queue"), "clicked")
     QTest.qWait(40)
-    assert pane.isVisible() and not recent.isVisible()
+    assert shown("queuePane") and not shown("recentlyPlayedPane")
+    # The queue pane was rebuilt when its tab came back.
+    pane = window.findChild(QObject, "queuePane")
+    listing = window.findChild(QObject, "queueUpcomingList")
+    now = window.findChild(QObject, "queueNowPlayingPanel")
 
     snapshot = player.queue.snapshot(player.position)
     fixture = dict(player.currentTrack)

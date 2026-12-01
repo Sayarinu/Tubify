@@ -18,15 +18,14 @@ Item {
     property bool dropToManual: false
     property point dragPosition: Qt.point(0, 0)
     property point lastHandlePosition: Qt.point(0, 0)
-    // Read the queue once per change; each read converts every row from Python.
-    property var allEntries: playerState.entries
-    property var currentEntry: allEntries.find(entry => entry.current) || ({})
-    property var queueEntries: allEntries.filter(entry => entry.group === "Next in queue")
-    property var nextEntries: allEntries.filter(entry => !entry.current && entry.group !== "Next in queue")
+    // Rows come from Python and change one by one; the model follows the queue only while a pane watches it.
+    readonly property var queueModel: playerState.queueModel
+    readonly property var currentEntry: queueModel.current
     readonly property bool dragging: draggingKey.length > 0
+    Component.onCompleted: queueModel.watch()
+    Component.onDestruction: queueModel.release()
     // An empty "Next in queue" section stays hidden; while dragging, the drop band stands in for it.
-    readonly property bool showManualHeading: queueEntries.length > 0 || browseState.queueBusy
-    property var rows: (showManualHeading ? [{rowType: "manualHeading"}] : []).concat(queueEntries, [{rowType: "sourceHeading"}], nextEntries.length ? nextEntries : [{rowType: "empty"}])
+    Binding { target: root.queueModel; property: "manualBusy"; value: browseState.queueBusy }
 
     function clearDrop() {
         dropKey = ""
@@ -46,8 +45,8 @@ Item {
         }
         var contentY = point.y + queueList.contentY
         var index = queueList.indexAt(point.x + queueList.contentX, contentY)
-        var row = index >= 0 ? rows[index] : null
-        if (!row) return
+        var row = index >= 0 ? queueModel.row(index) : null
+        if (!row || !(row.rowType || row.key)) return
         if (row.rowType === "manualHeading") {
             dropToManual = true
             return
@@ -65,8 +64,7 @@ Item {
         updateDrag(sceneX, sceneY)
     }
     function appendToManual(key) {
-        var last = queueEntries.length ? queueEntries[queueEntries.length - 1].key : ""
-        playerState.moveToManual(key, last, true)
+        playerState.moveToManual(key, queueModel.lastManualKey(), true)
     }
     function finishDrag(sourceKey, sceneX, sceneY) {
         if (!sourceKey || !draggingKey) return
@@ -81,10 +79,11 @@ Item {
         if (append) appendToManual(sourceKey)
         else if (manual) playerState.moveToManual(sourceKey, targetKey, after)
         else if (targetKey && targetKey !== sourceKey) {
-            var from = nextEntries.findIndex(entry => entry.key === sourceKey)
-            var to = nextEntries.findIndex(entry => entry.key === targetKey)
-            var destination = to + (after ? 1 : 0) - (from < to ? 1 : 0)
-            if (from >= 0 && destination >= 0 && destination < nextEntries.length) playerState.moveToKey(sourceKey, nextEntries[destination].key)
+            // Source rows are contiguous, so the row at the destination is a source song or the move is out of range.
+            var from = queueModel.indexOfKey(sourceKey)
+            var to = queueModel.indexOfKey(targetKey)
+            var destination = queueModel.row(to + (after ? 1 : 0) - (from < to ? 1 : 0))
+            if (from >= 0 && to >= 0 && destination.key && destination.group !== "Next in queue") playerState.moveToKey(sourceKey, destination.key)
         }
     }
     HoverHandler {
@@ -237,13 +236,13 @@ Item {
         anchors.rightMargin: root.gutter
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        model: root.rows
+        model: root.queueModel
         // Avoid pending offscreen delegates when a dock or tray queue is destroyed.
         cacheBuffer: 0
         property string focusKey: ""
         property string restoreKey: ""
         function focusSong(index, direction) {
-            while (index >= 0 && index < count && root.rows[index].rowType) index += direction
+            while (index >= 0 && index < count && root.queueModel.row(index).rowType) index += direction
             if (index < 0 || index >= count) return
             currentIndex = index
             positionViewAtIndex(index, ListView.Contain)
@@ -252,7 +251,7 @@ Item {
         function restoreFocus() {
             var key = restoreKey || focusKey
             restoreKey = ""
-            var index = root.rows.findIndex(entry => entry.key === key)
+            var index = root.queueModel.indexOfKey(key)
             if (index >= 0) focusSong(index, 1)
         }
         Connections {
@@ -356,9 +355,7 @@ Item {
                 onReorderDragMoved: (sceneX, sceneY) => root.updateDrag(sceneX, sceneY)
                 onReorderDragFinished: (sceneX, sceneY) => root.finishDrag(queueEntry.modelData.key, sceneX, sceneY)
                 Keys.onDeletePressed: {
-                    var following = root.rows.slice(queueEntry.index + 1).find(entry => !!entry.key)
-                    var preceding = root.rows.slice(0, queueEntry.index).reverse().find(entry => !!entry.key)
-                    queueList.restoreKey = following ? following.key : preceding ? preceding.key : ""
+                    queueList.restoreKey = root.queueModel.songKeyFrom(queueEntry.index + 1, 1) || root.queueModel.songKeyFrom(queueEntry.index - 1, -1)
                     playerState.removeKey(queueEntry.modelData.key)
                 }
                 Keys.onUpPressed: event => {

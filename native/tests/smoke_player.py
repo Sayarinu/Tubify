@@ -101,10 +101,16 @@ def main():
 
         def settle_docks():
             # A closed dock stays drawn while it slides out, and a switch between panels takes a moment to land.
-            for _ in range(100):
-                if not find("sidePanel").property("leaving") and find("panelBody").property("opacity") == 1:
+            # The switch has landed once only the open panel's pane exists; an unloaded pane lingers until deleted.
+            def landed():
+                panes = [bool(find(name)) for name in ("queuePane", "lyricsPane", "nowPlayingPane")]
+                wanted = [shell.panel == name for name in ("Queue", "Lyrics", "NowPlaying")]
+                return not find("sidePanel").property("leaving") and find("panelBody").property("opacity") == 1 and panes == wanted
+            for _ in range(300):
+                if landed():
                     return
                 QTest.qWait(10)
+            assert landed(), "The side panel did not finish switching"
 
         def find(name):
             return window.findChild(QObject, name)
@@ -126,7 +132,7 @@ def main():
                 before = (player.currentTrack, player.position, player.playing)
                 browse_page = find("browsePane")
                 browsing = find("browseSections")
-                queue_pane, lyrics_pane, transport = find("queuePane"), find("lyricsPane"), find("playerBar")
+                transport = find("playerBar")
                 toggle = find("immersiveToggle")
                 for size in ((1600, 900), (1280, 820), (920, 620)):
                     window.resize(*size)
@@ -140,6 +146,9 @@ def main():
                         old_focus = window.activeFocusItem()
                         old_width = find("browseLoader").width()
                         old_panel = shell.panel
+                        # Only the open panel's pane exists, and the full player keeps it rather than rebuilding it.
+                        docked = [window.findChild(QObject, name) for name in ("queuePane", "lyricsPane", "nowPlayingPane")]
+                        assert sum(map(bool, docked)) == int(bool(old_panel))
                         QTest.keyClick(window, Qt.Key.Key_F)
                         settle()
                         while window.property("immersiveOpening"):
@@ -152,7 +161,7 @@ def main():
                         # The page holds its size under the stage.
                         assert find("browseLoader").width() == old_width
                         assert browsing.property("contentY") == old_scroll
-                        assert find("queuePane") == queue_pane and find("lyricsPane") == lyrics_pane
+                        assert [window.findChild(QObject, name) for name in ("queuePane", "lyricsPane", "nowPlayingPane")] == docked
                         assert find("playerBar") == transport and transport.isVisible()
                         # The stage's backdrop reaches the bar, with no strip of page colour between them.
                         assert abs(stage.mapToScene(QPointF(0, stage.height())).y() - transport.mapToScene(QPointF()).y()) < 1
