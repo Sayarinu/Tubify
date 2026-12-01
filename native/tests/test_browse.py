@@ -628,3 +628,14 @@ def test_home_see_all_opens_full_pages_and_back_returns_to_the_filtered_feed(tmp
     assert view.route == "home" and view.filter["title"] == "Chill" and [section["title"] for section in view.feed()] == ["Chill"]
     browse.filterHome({})
     assert not view.filter and "Charts" in [section["title"] for section in view.feed()]
+
+
+def test_artist_shuffle_and_mix_ask_for_the_artist_playlist(tmp_path):
+    app, browse, worker, account, view, played, queued, resets = setup(tmp_path)
+    browse.startRadio("RDAOshuffle", True)
+    assert worker.requests[-1][1]["route"] == "radio"
+    assert worker.requests[-1][1]["params"] == {"id": "", "playlistId": "RDAOshuffle", "shuffle": True}
+    browse.startRadio("RDEMmix", False)
+    assert worker.requests[-1][1]["params"] == {"id": "", "playlistId": "RDEMmix", "shuffle": False}
+    browse.startRadioForSong("song1")
+    assert worker.requests[-1][1]["params"] == {"id": "song1", "radio": True}

@@ -35,11 +35,11 @@ Item {
         objectName: "searchResults"
         WheelScroll { view: results; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        topMargin: Theme.space6; bottomMargin: Theme.space7; clip: true; model: root.overview ? root.sections : root.current ? catalogState.itemsModel : null
+        topMargin: Theme.pageTop; bottomMargin: Theme.space7; clip: true; model: root.overview ? root.sections : root.current ? catalogState.itemsModel : null
         ScrollBar.vertical: ScrollBar {}
         header: Column {
-            width: results.width; spacing: Theme.space5; bottomPadding: Theme.space5
-            PageHeader { objectName: "searchHeader"; width: parent.width; title: "Results for “" + (root.result.title || appState.query) + "”"; refreshing: catalogState.refreshing }
+            width: results.width; spacing: Theme.pageHeaderGap; bottomPadding: Theme.space5
+            PageHeader { objectName: "searchHeader"; width: parent.width; height: Theme.pageHeaderHeight; title: "Results for “" + (root.result.title || appState.query) + "”"; refreshing: catalogState.refreshing }
             Row {
                 spacing: Theme.space3
                 Repeater {
@@ -74,7 +74,7 @@ Item {
                     id: topColumn
                     width: parent.stacked ? parent.width : Math.min(460, parent.width * 0.42)
                     spacing: Theme.space4
-                    Text { text: "Top result"; color: themeState.foreground; font.pixelSize: Theme.section; font.bold: true }
+                    Text { text: "Top result"; color: themeState.foreground; font.pixelSize: Theme.section; font.bold: true; font.capitalization: Font.AllUppercase }
                     TopResultCard { id: top; width: parent.width; media: root.result.topResult || ({}) }
                 }
                 Column {
@@ -87,7 +87,7 @@ Item {
                     visible: parent.songs.length > 0
                     Item {
                         width: parent.width; height: 40
-                        Text { anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; text: "Songs"; color: themeState.foreground; font.pixelSize: Theme.section; font.bold: true }
+                        Text { anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; text: "Songs"; color: themeState.foreground; font.pixelSize: Theme.section; font.bold: true; font.capitalization: Font.AllUppercase }
                         AppButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "Show all"; visible: (root.groups.song || []).length > 4; onClicked: searchState.selectFilter("Songs") }
                     }
                     Repeater {

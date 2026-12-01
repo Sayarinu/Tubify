@@ -24,12 +24,15 @@ Item {
         cacheBuffer: 0
         id: sections
         reuseItems: true
-        WheelScroll { view: sections; onScrolled: catalogState.saveScroll(view.contentY) }
+        WheelScroll { view: sections; onScrolled: { root.pinnedTop = false; catalogState.saveScroll(view.contentY) } }
+        onMovementStarted: root.pinnedTop = false
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
         clip: true; spacing: Theme.space6; bottomMargin: Theme.space7
         model: root.artist.shelves || []; ScrollBar.vertical: ScrollBar {}
         header: Item {
             width: sections.width; height: summary.y + summary.height + 48
+            // The header grows as the artist's text arrives; a page opened at the top stays there, banner and all.
+            onHeightChanged: if (root.pinnedTop) Qt.callLater(root.keepTop)
             Column {
                 id: summary
                 y: 224; width: parent.width
@@ -86,10 +89,14 @@ Item {
     }
     RetryBanner { message: catalogState.error; busy: catalogState.busy; onRetry: catalogState.refresh() }
     property int revision: -1
+    // True from opening an artist without a saved position until the user scrolls.
+    property bool pinnedTop: true
+    function keepTop() { if (root.pinnedTop) sections.positionViewAtBeginning() }
     function restoreScroll() {
         if (catalogState.busy || revision === catalogState.revision) return
         revision = catalogState.revision
-        Qt.callLater(function() { if (catalogState.hasScrollPosition) sections.contentY = catalogState.scrollPosition; else sections.contentY = sections.originY - sections.topMargin })
+        root.pinnedTop = !catalogState.hasScrollPosition
+        Qt.callLater(function() { if (catalogState.hasScrollPosition) sections.contentY = catalogState.scrollPosition; else sections.positionViewAtBeginning() })
     }
     Component.onCompleted: restoreScroll()
     Connections { target: catalogState; function onChanged() { root.restoreScroll() } }

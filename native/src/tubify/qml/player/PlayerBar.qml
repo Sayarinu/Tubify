@@ -10,9 +10,13 @@ Rectangle {
     function focusPanelToggle(name) { (root.overflow ? moreButton : name === "Lyrics" ? lyricsToggle : name === "NowPlaying" ? nowPlayingToggle : queueToggle).forceActiveFocus() }
     function focusImmersiveToggle() { immersiveToggle.forceActiveFocus() }
     height: 92
-    radius: Theme.radiusSurface
+    // Under the full-screen player the bar runs edge to edge, with only a line along its top.
+    property bool fullWidth: false
+    radius: fullWidth ? 0 : Theme.radiusSurface
     color: themeState.surface
     border.color: themeState.border
+    border.width: fullWidth ? 0 : 1
+    Rectangle { objectName: "playerBarTopLine"; visible: root.fullWidth; width: parent.width; height: 1; color: themeState.border }
     readonly property bool sleepMenuOpen: sleepMenu.opened
     // As the bar narrows it drops controls in a fixed order, so it never wraps or clips:
     // compact turns the volume slider into a popup, dense shrinks the controls and the cover,

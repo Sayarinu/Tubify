@@ -10,6 +10,7 @@ Text {
     color: themeState.foreground
     font.pixelSize: Theme.bodyStrong
     font.weight: Font.DemiBold
+    font.capitalization: Font.AllUppercase
     wrapMode: Text.Wrap
     Accessible.role: Accessible.Heading
 }

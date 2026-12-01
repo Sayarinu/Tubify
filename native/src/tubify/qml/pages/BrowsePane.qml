@@ -74,7 +74,7 @@ Item {
         readonly property Item headerItem: feedHeader
         WheelScroll { view: sections; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        topMargin: Theme.space6
+        topMargin: Theme.pageTop
         clip: true; boundsBehavior: Flickable.StopAtBounds; flickableDirection: Flickable.VerticalFlick
         contentWidth: width; contentHeight: feed.height
         visible: count > 0 || root.loading && root.loadingLayout === "shelves"
@@ -92,11 +92,11 @@ Item {
             Column {
                 id: feedHeader
                 width: parent.width
-                spacing: Theme.space6
-                bottomPadding: Theme.space6
+                spacing: Theme.pageHeaderGap
+                bottomPadding: Theme.space5
                 PageHeader {
                     objectName: root.landing ? "homeHeader" : "browseHeader"
-                    width: parent.width; height: 52
+                    width: parent.width; height: Theme.pageHeaderHeight
                     title: root.landing ? root.greeting : root.result.title || ""
                     refreshing: catalogState.refreshing
                 }
@@ -108,7 +108,9 @@ Item {
                         cacheBuffer: 0
                         id: moods
                         objectName: "homeMoods"
-                        anchors.fill: parent; orientation: ListView.Horizontal; spacing: Theme.space3; clip: true
+                        anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
+                        width: parent.width - moodArrows.reserve
+                        orientation: ListView.Horizontal; spacing: Theme.space3; clip: true
                         boundsBehavior: Flickable.StopAtBounds
                         model: root.landing ? root.homeChips : []
                         // A chip filters the feed in place; All shows the whole feed again.
@@ -122,7 +124,7 @@ Item {
                             onClicked: index === 0 ? browseState.filterHome({}) : modelData.params ? browseState.filterHome(modelData) : browseState.homeMood(modelData.title)
                         }
                     }
-                    EdgeArrows { objectName: "moodArrows"; target: moods }
+                    EdgeArrows { id: moodArrows; objectName: "moodArrows"; target: moods; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter }
                 }
             }
             Column {
@@ -180,7 +182,7 @@ Item {
                                 spacing: Theme.space4
                                 Item {
                                     width: parent.width; height: 40
-                                    Text { anchors.left: parent.left; anchors.right: moodsSeeAll.left; anchors.rightMargin: Theme.space5; anchors.verticalCenter: parent.verticalCenter; text: slot.modelData.title || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.section }
+                                    Text { anchors.left: parent.left; anchors.right: moodsSeeAll.left; anchors.rightMargin: Theme.space5; anchors.verticalCenter: parent.verticalCenter; text: slot.modelData.title || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.section; font.capitalization: Font.AllUppercase }
                                     AppButton { id: moodsSeeAll; objectName: "shelfPrimaryAction"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "See all"; onClicked: browseState.openSection(slot.modelData) }
                                 }
                                 Flow {
@@ -214,7 +216,7 @@ Item {
         reuseItems: true
         WheelScroll { view: songList; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        topMargin: Theme.space6; bottomMargin: Theme.space7; clip: true; visible: root.songs || root.loading && root.loadingLayout === "rows"
+        topMargin: Theme.pageTop; bottomMargin: Theme.space7; clip: true; visible: root.songs || root.loading && root.loadingLayout === "rows"
         model: root.current ? catalogState.itemsModel : null; boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {
             parent: root
@@ -223,7 +225,7 @@ Item {
             anchors.bottom: songList.bottom
         }
         header: Column {
-            width: songList.width; spacing: Theme.space5; bottomPadding: Theme.space6
+            width: songList.width; spacing: Theme.space5; bottomPadding: Theme.space5
             Row {
                 width: parent.width; spacing: Theme.space5
                 Cover { width: 128; height: 128; source: root.result.thumbnail || ""; visible: source.length > 0 }
@@ -253,7 +255,7 @@ Item {
         reuseItems: true
         WheelScroll { view: collectionGrid; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        topMargin: Theme.space6; bottomMargin: Theme.space7; clip: true
+        topMargin: Theme.pageTop; bottomMargin: Theme.space7; clip: true
         visible: !root.songs && (root.result.items || []).length > 0 || root.loading && root.loadingLayout === "grid"
         // As many columns as fit, with the cards stretched to fill the row exactly.
         property int columns: Theme.columns(width, Theme.cardWidthFor(root.width), Theme.cardGap)
@@ -265,7 +267,7 @@ Item {
             anchors.top: collectionGrid.top
             anchors.bottom: collectionGrid.bottom
         }
-        header: Column { width: collectionGrid.width; bottomPadding: Theme.space6; PageHeader { width: parent.width; title: root.result.title || "Music"; refreshing: catalogState.refreshing } }
+        header: Column { width: collectionGrid.width; bottomPadding: Theme.space5; PageHeader { width: parent.width; height: Theme.pageHeaderHeight; title: root.result.title || "Music"; refreshing: catalogState.refreshing } }
         delegate: MediaCard {
             required property var modelData
             required property int index
@@ -296,7 +298,7 @@ Item {
         // A mood filter that failed retries; one with nothing in it offers the whole feed again.
         readonly property string filterError: catalogState.filter.error || ""
         readonly property bool filtered: !!catalogState.filter.title
-        Text { width: parent.width; text: catalogState.error || parent.filterError ? "Couldn’t Load This Page" : accountState.connected || parent.filtered ? "No Music Here Yet" : "Your Music, Ready When You Are"; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.page; font.bold: true; color: themeState.foreground }
+        Text { width: parent.width; text: catalogState.error || parent.filterError ? "Couldn’t Load This Page" : accountState.connected || parent.filtered ? "No Music Here Yet" : "Your Music, Ready When You Are"; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.page; font.bold: true; font.capitalization: Font.AllUppercase; color: themeState.foreground }
         Text { width: parent.width; text: catalogState.error || parent.filterError || (parent.filtered ? "Pick All to see your whole Home again." : accountState.connected ? "Select Home again to check for music." : "Connect YouTube Music to browse your music and recommendations."); textFormat: Text.PlainText; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title; color: themeState.secondary }
         AppButton {
             anchors.horizontalCenter: parent.horizontalCenter

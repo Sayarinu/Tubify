@@ -43,9 +43,13 @@ Item {
         readonly property bool playable: song || media.kind === "album" || media.kind === "playlist"
         readonly property bool currentSong: song && playerState.hasTrack && (media.videoId || media.id) === (playerState.currentTrack.videoId || playerState.currentTrack.id)
         readonly property bool engaged: hover.hovered || activeFocus
+        // Every tile names its kind, so a mix (a playlist), an artist, a song and an album tell apart at a glance.
+        readonly property string kindLabel: ({song: "Song", video: "Video", album: "Album", playlist: "Playlist", artist: "Artist"})[media.kind || "song"] || ""
+        readonly property string byline: media.kind === "artist" ? "" : media.artist || (media.artists && media.artists.length ? media.artists[0].name : "") || media.owner || ""
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: (playable ? "Play " : "Open ") + (media.title || "Music")
+        Accessible.description: kindLabel
         Accessible.onPressAction: activate()
         Keys.onReturnPressed: activate()
         Keys.onSpacePressed: activate()
@@ -97,7 +101,7 @@ Item {
             }
             Text {
                 width: parent.width; textFormat: Text.PlainText; elide: Text.ElideRight
-                text: tile.media.artist || (tile.media.artists && tile.media.artists.length ? tile.media.artists[0].name : "") || tile.media.owner || ""
+                text: [tile.kindLabel, tile.byline].filter(part => part.length > 0).join(" • ")
                 visible: text.length > 0
                 color: themeState.textSecondary; font.pixelSize: Theme.small
             }

@@ -16,6 +16,19 @@ Rectangle {
         return local || (media && media.thumbnail) || ""
     }
     readonly property int physicalSize: Math.ceil(Math.max(width, height) * Screen.devicePixelRatio * appState.uiScaleFactor)
+    // Google image hosts serve any square size from one URL stem. A cover smaller than this one
+    // shows (often 120 or 226 px from the catalog) asks for the size bucket that fills it instead,
+    // using the same buckets as artwork_sources.py so the disk cache shares the answers.
+    readonly property string sharpSource: {
+        var match = /^(https:\/\/(?:lh\d+\.googleusercontent\.com|yt\d+\.(?:ggpht|googleusercontent)\.com)\/[^=?#\s]+)=([a-zA-Z0-9_-]*)$/.exec(root.source)
+        if (!match || physicalSize <= 0) return root.source
+        var w = /(?:^|-)w(\d+)/.exec(match[2]), h = /(?:^|-)h(\d+)/.exec(match[2]), s = /(?:^|-)s(\d+)/.exec(match[2])
+        var current = w && h ? (w[1] === h[1] ? Number(w[1]) : -1) : s ? Number(s[1]) : 0
+        if (current < 0 || current >= physicalSize) return root.source
+        var size = [256, 544, 1080, 1440, 2048].find(value => value >= physicalSize) || 2048
+        return match[1] + "=w" + size + "-h" + size + "-l90-rj"
+    }
+    readonly property string displaySource: sharpSource !== failedSource ? sharpSource : source
     onPhysicalSizeChanged: requestUpgrade(true)
     onMediaChanged: { failedSource = ""; requestUpgrade(true) }
     onMediaKeyChanged: {
@@ -100,7 +113,7 @@ Rectangle {
         anchors.fill: parent
         visible: !softwareMask.active && !root.shaderRounded
         source: {
-            if (!root.mediaKey) return root.source
+            if (!root.mediaKey) return root.displaySource
             if (!downloadsState.initialized) return ""
             downloadsState.artworkRevision
             var cached = downloadsState.artworkFor(root.mediaKey)
@@ -108,7 +121,7 @@ Rectangle {
             if (large && large.url && large.url !== root.failedSource) return large.url
             if (cached) return cached
             var preferred = root.largeArtwork ? downloadsState.artworkSource(root.media, root.physicalSize) : ""
-            return preferred && preferred !== root.failedSource ? preferred : root.source
+            return preferred && preferred !== root.failedSource ? preferred : root.displaySource
         }
         retainWhileLoading: true
         // Artwork fades in over the preview or accent placeholder rather than popping in. It leaves at

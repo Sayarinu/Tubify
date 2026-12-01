@@ -48,7 +48,7 @@ Item {
             // The page header is the one place on the page that counts failed downloads.
             PageHeader {
                 objectName: "downloadsHeader"
-                width: parent.width; height: 52
+                y: Theme.pageTop; width: parent.width; height: Theme.pageHeaderHeight
                 title: "Downloads"
                 Accessible.name: downloadsState.retryableCount > 0 ? title + ", " + downloadsState.retryableCount + " failed" : title
                 count: downloadsState.retryableCount
@@ -60,7 +60,7 @@ Item {
             }
             PageToolbar {
                 id: toolbar
-                y: 84; width: parent.width
+                y: Theme.pageToolbarY; width: parent.width
                 filters: downloadsState.filters; filter: downloadsState.filter
                 filtersName: "downloadFilters"
                 onFilterChosen: filter => downloadsState.setFilter(filter)
@@ -159,7 +159,7 @@ Item {
     Column {
         anchors.centerIn: parent; width: parent.width - 80; spacing: Theme.space4
         visible: downloadsState.initialized && downloadsState.count === 0
-        Text { width: parent.width; visible: !downloadsState.query; text: "Music Wherever You Go"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.page; horizontalAlignment: Text.AlignHCenter }
+        Text { width: parent.width; visible: !downloadsState.query; text: "Music Wherever You Go"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.page; font.capitalization: Font.AllUppercase; horizontalAlignment: Text.AlignHCenter }
         Text { width: parent.width; text: downloadsState.query && downloadsState.collections.length ? "No downloaded " + downloadsState.filter.toLowerCase() + " match “" + downloadsState.query + "”." : downloadsState.collections.length ? "No downloaded " + downloadsState.filter.toLowerCase() + " yet." : "Download songs, albums and playlists from their menus.\nCompleted music stays available offline."; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title }
     }
     ThemedDialog {

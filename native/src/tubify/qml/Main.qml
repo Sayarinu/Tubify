@@ -348,7 +348,7 @@ ApplicationWindow {
             visible: appState.expanded || covering
             // The closing pane only animates; input and focus belong to the pages beneath it.
             enabled: appState.expanded
-            sourceComponent: Component { ExpandedPane { rightInset: window.panelSpace; slidingInset: window.panelSlideSpace } }
+            sourceComponent: Component { ExpandedPane { rightInset: window.panelSpace; slidingInset: window.panelSlideSpace; bottomInset: immersive.covering ? 0 : player.height + player.anchors.bottomMargin } }
             onLoaded: if (appState.expanded) item.focusStage()
             transform: Translate { id: immersiveShift }
             property bool opening: true
@@ -360,7 +360,8 @@ ApplicationWindow {
                     // Opening computes the area the pane will fill once the sidebar and header have gone.
                     var bannerHeight = reconnectBanner.visible ? reconnectBanner.height : 0
                     var gap = content.anchors.bottomMargin
-                    coverArea = entering ? Qt.rect(0, bannerHeight, content.x + content.width + window.panelSpace, content.y + content.height + gap - bannerHeight)
+                    // Once open, the player bar drops its bottom margin and runs edge to edge, so the pane reaches that much lower.
+                    coverArea = entering ? Qt.rect(0, bannerHeight, content.x + content.width + window.panelSpace, content.y + content.height + gap + player.anchors.bottomMargin - bannerHeight)
                                          : Qt.rect(content.x, content.y, content.width + window.panelSpace, content.height + gap)
                 }
                 window.immersiveOpening = entering && !appState.reducedMotion
@@ -458,7 +459,6 @@ ApplicationWindow {
             labelOpacity: panelBody.opacity
             onTabSelected: tab => sidePanel.queueTab = tab
             onCloseRequested: appState.setPanel("")
-            actions: LyricsHeaderActions { visible: sidePanel.shownPage === "Lyrics"; sourceWidth: sidePanel.width / 2 - Theme.space5 }
         }
         Rectangle { objectName: "panelBorder"; anchors.fill: parent; radius: sidePanel.radius; color: "transparent"; border.color: themeState.border }
         PanelResizeHandle {
@@ -481,7 +481,8 @@ ApplicationWindow {
     PlayerBar {
         id: player
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        anchors.margins: Theme.space3
+        fullWidth: appState.expanded && !immersive.covering
+        anchors.margins: fullWidth ? 0 : Theme.space3
     }
 
     Toast {

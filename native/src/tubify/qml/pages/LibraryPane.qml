@@ -18,10 +18,10 @@ Item {
     Component {
         id: controls
         Item {
-            implicitHeight: root.history ? 96 : toolbar.y + toolbar.height + Theme.space5
+            implicitHeight: root.history ? Theme.pageTop + Theme.pageHeaderHeight + Theme.space5 : toolbar.y + toolbar.height + Theme.space5
             PageHeader {
                 objectName: root.history ? "historyHeader" : "libraryHeader"
-                width: parent.width; height: root.history ? 72 : 52
+                y: Theme.pageTop; width: parent.width; height: Theme.pageHeaderHeight
                 title: root.history ? "History" : "Library"
                 refreshing: catalogState.refreshing
                 actions: IconButton {
@@ -33,7 +33,7 @@ Item {
             }
             PageToolbar {
                 id: toolbar
-                y: 84; width: parent.width
+                y: Theme.pageToolbarY; width: parent.width
                 visible: !root.history
                 filters: libraryState.sections; filter: libraryState.selectedSection
                 onFilterChosen: filter => libraryState.choose(filter)

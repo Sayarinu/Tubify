@@ -12,6 +12,8 @@ Item {
     // Where that space is right now while the panel slides. Only the stage's position follows it:
     // sizing from it would reload the artwork on every frame.
     property real slidingInset: rightInset
+    // How far the tint runs past the pane's bottom, so it fills the space around and behind the player bar.
+    property real bottomInset: 0
     readonly property real stageWidth: width - rightInset
     readonly property var track: playerState.currentTrack
     readonly property var artists: track.artists && track.artists.length ? track.artists : track.artist ? [{name: track.artist}] : []
@@ -30,6 +32,7 @@ Item {
     Rectangle {
         objectName: "immersiveBackground"
         anchors.fill: parent
+        anchors.bottomMargin: -root.bottomInset
         color: themeState.artTint
         Behavior on color { enabled: !appState.reducedMotion; ColorAnimation { duration: Theme.motionSlow } }
     }

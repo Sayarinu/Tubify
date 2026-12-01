@@ -35,7 +35,7 @@ Item {
         Item {
             implicitHeight: message.y + message.height + Theme.space5
             PageHeader {
-                width: parent.width; height: 52
+                y: Theme.pageTop; width: parent.width; height: Theme.pageHeaderHeight
                 title: "Local Music"
                 // Refresh rescans every folder.
                 actions: IconButton {
@@ -47,7 +47,7 @@ Item {
             }
             PageToolbar {
                 id: toolbar
-                y: 84; width: parent.width
+                y: Theme.pageToolbarY; width: parent.width
                 filters: localState.filters; filter: localState.filter
                 filtersName: "localFilters"
                 onFilterChosen: filter => localState.setFilter(filter)
@@ -152,11 +152,11 @@ Item {
     Item {
         anchors.fill: parent
         visible: root.empty
-        PageHeader { x: root.gutter; width: parent.width - root.gutter - root.rightGutter; height: 52; title: "Local Music" }
+        PageHeader { x: root.gutter; y: Theme.pageTop; width: parent.width - root.gutter - root.rightGutter; height: Theme.pageHeaderHeight; title: "Local Music" }
         Column {
             objectName: "localEmptyState"
             anchors.centerIn: parent; width: Math.min(520, parent.width - 80); spacing: Theme.space4
-            Text { width: parent.width; text: "Play Your Own Music"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.page; horizontalAlignment: Text.AlignHCenter }
+            Text { width: parent.width; text: "Play Your Own Music"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.page; font.capitalization: Font.AllUppercase; horizontalAlignment: Text.AlignHCenter }
             Text { width: parent.width; text: "Add a folder with music you already have. Tubify plays the files where they are and never changes them."; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title }
             AppButton {
                 objectName: "localAddFirstFolder"
