@@ -38,7 +38,8 @@ Item {
         topMargin: Theme.space6; bottomMargin: Theme.space7; clip: true; model: root.overview ? root.sections : root.current ? catalogState.itemsModel : null
         ScrollBar.vertical: ScrollBar {}
         header: Column {
-            width: results.width; spacing: Theme.space6; bottomPadding: Theme.space5
+            width: results.width; spacing: Theme.space5; bottomPadding: Theme.space5
+            PageHeader { objectName: "searchHeader"; width: parent.width; title: "Results for “" + (root.result.title || appState.query) + "”"; refreshing: catalogState.refreshing }
             Row {
                 spacing: Theme.space3
                 Repeater {
@@ -51,7 +52,6 @@ Item {
                     }
                 }
             }
-            PageHeader { width: parent.width; visible: !root.overview; title: "Results for “" + (root.result.title || appState.query) + "”"; refreshing: catalogState.refreshing }
         }
         delegate: Loader {
             required property var modelData
