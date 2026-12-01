@@ -6,7 +6,7 @@ import tempfile
 import time
 
 from PySide6.QtCore import Property, QObject, QPoint, QPointF, QMetaObject, QUrl, Qt, Signal
-from PySide6.QtGui import QAccessible, QColor, QGuiApplication, QInputDevice, QPointingDevice, QShortcut, QKeySequence, QWheelEvent
+from PySide6.QtGui import QAccessible, QColor, QImage, QGuiApplication, QInputDevice, QPointingDevice, QShortcut, QKeySequence, QWheelEvent
 from PySide6.QtQml import QQmlProperty
 from PySide6.QtQuick import QQuickView
 from PySide6.QtQuickControls2 import QQuickStyle
@@ -131,17 +131,21 @@ def main():
         centered(0)
         assert QQmlProperty(item("lyricText-0"), "font.pixelSize").read() == 22
         assert item("lyricText-0").property("color").name().upper() == theme.foreground
-        # Upcoming lines recede behind the current one.
-        assert item("lyricText-1").property("color").name().upper() == theme.secondary
-        assert item("lyricText-1").property("color").alphaF() < 0.7
+        # Other lines are dimmed and sit slightly smaller than the current one.
+        assert item("lyricText-1").property("color").name().upper() == theme.textTertiary
+        assert item("lyricLine-0").property("scale") == 1 and item("lyricLine-1").property("scale") < 1
+        # The pane is tinted from the artwork, with the surface as the fallback.
+        background = pane.findChild(QObject, "lyricsBackground")
+        assert background.property("color").name().upper() == theme.artTint == theme.surface
+        assert follow.property("variant") == "secondary"
         # Lyrics fill the pane, with no source or timing details beneath them.
         assert lines.height() == pane.height()
         player.seek(original[-1]["start"])
         centered(39)
         player.seek(original[12]["start"])
         centered(12)
-        # Sung lines stay readable, playback glides to the next line, and a seek jumps.
-        assert item("lyricText-11").property("color").alphaF() == 1
+        # Sung lines dim like upcoming ones, playback glides to the next line, and a seek jumps.
+        assert item("lyricText-11").property("color").name().upper() == theme.textTertiary
         glide = pane.findChild(QObject, "lyricGlide")
         player.tick(original[13]["start"])
         QTest.qWait(30)
@@ -162,8 +166,22 @@ def main():
             for theme_id in ("classic-dark", "classic-light", "youtube-music-purple"):
                 theme.selectTheme(theme_id)
                 window.setColor(QColor(theme.background))
-                QTest.qWait(80)
+                QTest.qWait(400)
                 assert window.grabWindow().save(str(options.output_dir / f"{theme_id}-280.png"))
+                # Artwork tints the pane; turning the tint off returns it to the surface.
+                artwork = QImage(8, 8, QImage.Format.Format_RGB32)
+                artwork.fill(QColor("#8E2D7A"))
+                theme.setArtwork(artwork)
+                QTest.qWait(400)
+                assert background.property("color").name().upper() == theme.artTint != theme.surface
+                assert item("lyricText-11").property("color").name().upper() == theme.textTertiaryOnTint
+                assert window.grabWindow().save(str(options.output_dir / f"{theme_id}-tinted-280.png"))
+                theme.setArtTintEnabled(False)
+                QTest.qWait(400)
+                assert background.property("color").name().upper() == theme.surface
+                theme.setArtTintEnabled(True)
+                theme.clearArtwork()
+                QTest.qWait(400)
             theme.selectTheme("classic-dark")
             window.setColor(QColor(theme.background))
 
@@ -276,6 +294,8 @@ def main():
         lyrics.changed.emit()
         QTest.qWait(80)
         empty, retry = pane.findChild(QObject, "lyricEmptyState"), pane.findChild(QObject, "lyricRetry")
+        skeleton = pane.findChild(QObject, "lyricSkeleton")
+        assert not skeleton.isVisible()
         assert not lines.isVisible() and empty.isVisible() and retry.isVisible()
         assert abs(empty.y() + empty.height() / 2 - pane.height() / 2) < 1, "The message should sit in the middle of the panel"
         # A song with no lyrics is not a failure, so there is nothing to retry.
@@ -284,6 +304,15 @@ def main():
         QTest.qWait(80)
         assert empty.isVisible() and not retry.isVisible()
         assert abs(empty.y() + empty.height() / 2 - pane.height() / 2) < 1
+        # A song whose lyrics are loading shows placeholder lines instead of an empty pane.
+        lyrics._busy = True
+        lyrics.changed.emit()
+        QTest.qWait(80)
+        assert skeleton.isVisible() and not empty.isVisible() and not lines.isVisible()
+        if options.output_dir:
+            assert window.grabWindow().save(str(options.output_dir / "loading-280.png"))
+        lyrics._busy = False
+        lyrics.changed.emit()
         assert not warnings, warnings
         window.close()
         lyrics.close()

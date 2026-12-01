@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
-import QtQuick.Effects
 import QtQuick.Window
 import "Theme.js" as Theme
 import "components"
@@ -430,25 +429,12 @@ ApplicationWindow {
         anchors.right: parent.right; anchors.rightMargin: window.panelGap
         anchors.bottom: player.top; anchors.bottomMargin: window.panelGap
         width: window.panelWidth
-        Rectangle { id: panelMask; anchors.fill: parent; radius: sidePanel.radius; visible: false; layer.enabled: true; layer.smooth: true }
         Item {
             id: panelBody
             objectName: "panelBody"
             anchors.fill: parent
             // Keeps the incoming pane inside the card while it slides.
             clip: pageSwitch.running
-            // Tinted from the artwork, and held back so the lyrics stay readable over bright covers.
-            ArtworkBackdrop {
-                objectName: "lyricsBackdrop"
-                anchors.fill: parent
-                visible: sidePanel.shownPage === "Lyrics"
-                opacity: 0.65
-                source: playerState.currentTrack.thumbnail || ""
-                mediaKey: playerState.currentTrack.videoId || playerState.currentTrack.id || ""
-                // Rounded to the card; the software renderer has no masks and keeps square corners.
-                layer.enabled: visible && GraphicsInfo.api !== GraphicsInfo.Software
-                layer.effect: MultiEffect { maskEnabled: true; maskSource: panelMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1; autoPaddingEnabled: false }
-            }
             Item {
                 id: panelPages
                 property real shift: 0
@@ -456,7 +442,7 @@ ApplicationWindow {
                 anchors.topMargin: panelHeader.height
                 transform: Translate { x: panelPages.shift }
                 // Each pane is built only while the panel shows it, including its slide out.
-                Loader { active: sidePanel.visible && sidePanel.shownPage === "Lyrics"; anchors.fill: parent; anchors.leftMargin: Theme.space4; anchors.rightMargin: Theme.space4; sourceComponent: LyricsPane {} }
+                Loader { active: sidePanel.visible && sidePanel.shownPage === "Lyrics"; anchors.fill: parent; sourceComponent: LyricsPane {} }
                 Loader { id: queueLoader; active: sidePanel.visible && sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Queue"; anchors.fill: parent; sourceComponent: QueuePane {} }
                 Loader { active: sidePanel.visible && sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Recently played"; anchors.fill: parent; sourceComponent: RecentlyPlayedPane {} }
                 Loader { active: sidePanel.visible && sidePanel.shownPage === "NowPlaying"; anchors.fill: parent; sourceComponent: NowPlayingPane {} }
@@ -472,6 +458,7 @@ ApplicationWindow {
             labelOpacity: panelBody.opacity
             onTabSelected: tab => sidePanel.queueTab = tab
             onCloseRequested: appState.setPanel("")
+            actions: LyricsHeaderActions { visible: sidePanel.shownPage === "Lyrics"; sourceWidth: sidePanel.width / 2 - Theme.space5 }
         }
         Rectangle { objectName: "panelBorder"; anchors.fill: parent; radius: sidePanel.radius; color: "transparent"; border.color: themeState.border }
         PanelResizeHandle {

@@ -46,6 +46,13 @@ class LyricView(QObject):
     def data(self):
         return self._data
 
+    @Property(str, notify=changed)
+    def source(self):
+        """Who supplied the lyrics on screen; YouTube Music labels its own as "Source: LyricFind"."""
+        if not self._data.get("available"):
+            return ""
+        return re.sub(r"^\s*source:\s*", "", self._data.get("source") or "", flags=re.IGNORECASE).strip()
+
     @Property(bool, notify=changed)
     def busy(self):
         return self._busy
@@ -190,7 +197,8 @@ class LyricView(QObject):
 
     @Slot()
     def refresh(self):
-        if self._video and not self.localFile and not self._closed:
+        """Look the lyrics up again past the cache; what is on screen stays until the answer arrives."""
+        if self._video and not self.localFile and not self._closed and not self._busy:
             self._fetch(refresh=True)
 
     def _fetch(self, refresh=False):

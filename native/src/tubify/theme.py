@@ -336,6 +336,19 @@ class ThemeState(QObject):
                 return color
         return self.surface
 
+    @Property(str, notify=artTintChanged)
+    def textTertiaryOnTint(self):
+        """textTertiary for text on artTint: ink blended toward the tint, held at 3:1 on it."""
+        tint = self.artTint
+        if tint == self.surface:
+            return self.textTertiary
+        ink = self._ink()
+        for percent in range(45, 101):
+            color = self._blend(tint, ink, percent / 100)
+            if self._contrast(color, tint) >= 3:
+                return color
+        return ink
+
     @Property(bool, notify=artTintChanged)
     def artTintEnabled(self):
         return self._art_tint_enabled
