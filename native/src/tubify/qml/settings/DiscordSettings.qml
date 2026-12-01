@@ -19,7 +19,6 @@ SettingsPage {
             width: scroll.availableWidth
             spacing: Theme.space3
             SettingsCheckBox { objectName: "discordEnabledOption"; text: "Share Listening Activity"; checked: discordState.enabled; onClicked: discordState.setEnabled(checked) }
-            SettingsNote { text: "Tubify automatically finds the running Discord desktop app and shares the current song and its public album-art link. Discord may fetch that image while music plays. Pausing or disabling clears your activity." }
             SettingsCheckBox { id: advanced; text: "Use a Custom Application ID"; checked: discordState.clientId !== discordState.defaultClientId; onToggled: if (!checked) discordState.setClientId("") }
             ColumnLayout {
                 visible: advanced.checked
@@ -28,11 +27,9 @@ SettingsPage {
                 Label { text: "Discord Application ID"; color: themeState.foreground }
                 ThemedTextField { id: client; objectName: "discordClientId"; Layout.fillWidth: true; text: discordState.clientId; placeholderText: "Numeric Application ID"; maximumLength: 20; Accessible.name: "Discord Application ID"; onAccepted: discordState.setClientId(text) }
                 AppButton { text: "Save ID"; onClicked: discordState.setClientId(client.text) }
-                SettingsNote { text: "Tubify includes its own Application ID. Only change this if you use a separately registered Discord application. No bot token or client secret is needed." }
             }
             SettingsCheckBox { text: "Show Listen on Tubify Button"; enabled: !discordState.listenAlong; checked: discordState.buttons; onClicked: discordState.setButtons(checked) }
             SettingsCheckBox { objectName: "discordListenAlongOption"; text: "Let Friends Listen Along"; checked: discordState.listenAlong; onClicked: discordState.setListenAlong(checked) }
-            SettingsNote { text: "Friends who click Join on your Discord activity play what you play in their Tubify, and you can join theirs. Tubify stays connected to Discord while this is on. Discord can't show the Listen on Tubify button alongside Join, so it is hidden." }
             RowLayout {
                 visible: discordState.listenAlong
                 Layout.fillWidth: true

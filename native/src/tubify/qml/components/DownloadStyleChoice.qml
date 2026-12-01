@@ -4,7 +4,7 @@ import QtQuick
 SegmentedToggle {
     Accessible.name: "Download to"
     options: [
-        {value: "tubify", label: "Tubify", description: "Keep downloads privately inside Tubify"},
+        {value: "tubify", label: "App", description: "Keep downloads privately inside the app"},
         {value: "files", label: "Local Files", description: "Keep downloads as audio files in " + downloadsState.filesFolder}
     ]
     current: downloadsState.downloadStyle

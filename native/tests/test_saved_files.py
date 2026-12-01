@@ -382,3 +382,18 @@ def test_deleting_files_never_deletes_a_song_tubify_has_not_copied_back(tmp_path
     assert downloads.store.delete_all_files() == 1 and saved_names(folder) == []
     assert downloads.store.status()["collectionStates"][key] == "complete"
     downloads.close()
+
+
+def test_a_typed_folder_path_is_applied_and_expands_home(tmp_path, monkeypatch):
+    from tubify.downloads.download_view import DownloadView
+
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
+    view = DownloadView(tmp_path / "data", fixture=True, settings_path=tmp_path / "settings.ini")
+    view.setFilesFolder(str(tmp_path / "Typed"))
+    assert view.filesFolder == str(tmp_path / "Typed")
+    view.setFilesFolder("~/Music/Tubify")
+    assert view.filesFolder == str(tmp_path / "home" / "Music" / "Tubify")
+    # A relative path can't be placed, so the folder stays as it was.
+    view.setFilesFolder("Music")
+    assert view.filesFolder == str(tmp_path / "home" / "Music" / "Tubify")

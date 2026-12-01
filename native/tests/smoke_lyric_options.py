@@ -38,10 +38,9 @@ def main():
                 QMetaObject.invokeMethod(dialog, "open")
                 QTest.qWait(120)
                 assert dialog.property("opened")
-                # On by default and can be turned off; the page says what providers receive.
+                # On by default and can be turned off.
                 option = dialog.findChild(QObject, "externalLyricsOption")
                 assert option.property("checked") and lyrics.options["external"]
-                assert "sent to the selected providers" in dialog.findChild(QObject, "lyricProviderNotice").property("text")
                 point = option.mapToScene(QPointF(option.width() / 2, option.height() / 2)).toPoint()
                 QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=point)
                 assert not lyrics.options["external"]
