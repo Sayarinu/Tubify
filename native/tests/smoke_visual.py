@@ -11,6 +11,7 @@ import wave
 from PySide6.QtCore import QObject, QMetaObject, QPoint, QPointF, QRectF, QTimer, Qt
 from PySide6.QtGui import QAccessible, QColor, QGuiApplication, QImage
 from PySide6.QtQml import QQmlProperty
+from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QTest
 
 from tubify import app
@@ -46,6 +47,38 @@ def fully_visible(item):
                 return False
         parent = parent.parentItem()
     return True
+
+
+def item_label(item):
+    return item.metaObject().className().split("_QML")[0] + (":" + item.objectName() if item.objectName() else "")
+
+
+def topmost(item, point):
+    """The deepest visible item at a scene point. Later siblings and higher z draw on top, so they are tried first."""
+    children = [child for child in item.childItems() if child.isVisible() and child.opacity() > 0]
+    for _, _, child in sorted(((child.z(), index, child) for index, child in enumerate(children)), key=lambda entry: entry[:2], reverse=True):
+        found = topmost(child, point)
+        if found is not None:
+            return found
+        # Items without contents draw nothing themselves, so a point inside one is decided by what lies beneath.
+        if child.contains(child.mapFromScene(point)) and child.flags() & QQuickItem.Flag.ItemHasContents:
+            return child
+    return None
+
+
+def cover_report(window, item, fraction, pixel, point, shell, view):
+    """Everything needed to tell what drew over a cover that should have been visible."""
+    chain, parent = [], item
+    while parent:
+        chain.append(item_label(parent))
+        parent = parent.parentItem()
+    above = topmost(window.contentItem(), point)
+    stack, parent = [], above
+    while parent:
+        stack.append(item_label(parent))
+        parent = parent.parentItem()
+    return {"width": item.width(), "fraction": fraction, "pixel": pixel.name(), "page": shell.page, "route": view.route,
+            "cover": " < ".join(chain[:8]), "topmost": " < ".join(stack[:10])}
 
 
 def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
@@ -504,7 +537,7 @@ def main():
                                     QTest.qWait(30)
                                     image = window.grabWindow()
                                     pixel = image.pixelColor(px, py)
-                                assert pixel.red() + pixel.blue() > 240, (item.width(), fraction, pixel.name())
+                                assert pixel.red() + pixel.blue() > 240, cover_report(window, item, fraction, pixel, QPointF(px / scale, py / scale), shell, view)
                     if args.native_gpu and item.property("mediaKey") is not None and item.property("ready") and item.width() > 80 and abs(item.property("radius") - item.width() / 2) < 1 and fully_visible(item):
                         position = item.mapToScene(item.boundingRect().topLeft())
                         x, y = round(position.x() * scale), round(position.y() * scale)
