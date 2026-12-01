@@ -86,10 +86,11 @@ def test_collection_begins_with_first_page_and_appends_subsequent_pages(tmp_path
 def test_old_mood_result_cannot_replace_new_navigation(tmp_path):
     app, browse, worker, account, view, played, queued, resets = setup(tmp_path)
     browse.homeMood("Relax")
-    browse.navigate("Explore")
+    browse.navigate("Home")
     worker.succeeded.emit(1, {"groups": {"Moods": [{"title": "Relax", "params": "fixture"}]}})
-    worker.succeeded.emit(2, {"title": "Explore", "shelves": []})
-    assert view.route == "explore" and view.data["title"] == "Explore"
+    worker.succeeded.emit(2, {"title": "Home", "shelves": []})
+    assert view.route == "home" and view.data["title"] == "Home" and not view.filter
+    assert [payload["route"] for _, payload in worker.requests] == ["moods", "home", "explore"]
 
 
 def test_back_restores_results_query_filter_and_scroll_without_provider_request(tmp_path):
@@ -244,33 +245,33 @@ def test_collections_sort_by_number_both_ways_and_remember_it(tmp_path):
 
 def test_selecting_the_tab_already_shown_is_a_no_op_only_at_its_root(tmp_path):
     app, browse, worker, account, view, played, queued, resets = setup(tmp_path)
-    browse.shell.navigate("Explore")
-    assert browse.atTabRoot("Explore")  # Selecting it again while it loads does not restart the load.
-    explore = len(worker.requests)
-    worker.succeeded.emit(explore, {"title": "Explore", "shelves": [{"title": "New albums", "items": []}]})
-    assert view.route == "explore" and browse.atTabRoot("Explore")
-    assert not browse.atTabRoot("Home")  # A different tab always navigates.
+    browse.shell.navigate("Home")
+    assert browse.atTabRoot("Home")  # Selecting it again while it loads does not restart the load.
+    worker.succeeded.emit(len(worker.requests), {"title": "Home", "shelves": [{"title": "Quick picks", "items": []}]})
+    assert view.route == "home" and browse.atTabRoot("Home")
+    assert not browse.atTabRoot("Library")  # A different tab always navigates.
+    browse.filterHome({"title": "Chill", "params": "chill"})
+    assert not browse.atTabRoot("Home")  # Selecting Home again leaves a mood filter for the whole feed.
+    browse.filterHome({})
     browse.showShelf({"title": "Charts", "items": []})
-    assert not browse.atTabRoot("Explore")  # A view opened from the tab goes back to the tab.
+    assert not browse.atTabRoot("Home")  # A view opened from the tab goes back to the tab.
     browse.shell.navigate("Downloads")
     assert browse.atTabRoot("Downloads")
+    view.clearMemory()
     browse.shell.navigate("Home")
     worker.failed.emit(len(worker.requests), {"message": "offline"})
     assert view.error and not browse.atTabRoot("Home")  # An error can be retried by selecting the tab.
 
 
-def test_selecting_home_or_explore_shows_fresh_data_and_startup_does_not(tmp_path):
+def test_selecting_home_shows_fresh_data_and_startup_does_not(tmp_path):
     app, browse, worker, account, view, played, queued, resets = setup(tmp_path)
     shelves = [{"title": "One", "items": []}]
     # Reaching a page some other way, such as at startup, may use saved data.
     browse.shell.navigate("Home")
     assert worker.requests[-1][1]["route"] == "home" and not worker.requests[-1][1]["refresh"]
     worker.succeeded.emit(len(worker.requests), {"title": "Home", "items": [], "shelves": shelves, "cursor": 6})
-    # Selecting another tab has nothing saved to show, so it loads fresh while busy.
-    browse.selectTab("Explore")
-    assert browse.shell.page == "Explore" and worker.requests[-1][1]["route"] == "explore" and worker.requests[-1][1]["refresh"]
-    assert view.busy and not view.data
-    worker.succeeded.emit(len(worker.requests), {"title": "Explore", "items": [{"title": "a"}], "shelves": [], "cursor": None})
+    assert worker.requests[-1][1]["route"] == "explore" and not worker.requests[-1][1]["refresh"]
+    browse.selectTab("Downloads")
     # Back on Home, what was there shows at once and refreshes behind it.
     browse.selectTab("Home")
     assert view.route == "home" and view.data["shelves"] == shelves and not view.busy and view.revalidating
@@ -279,9 +280,11 @@ def test_selecting_home_or_explore_shows_fresh_data_and_startup_does_not(tmp_pat
     fresh = [{"title": "Fresh", "items": []}]
     worker.succeeded.emit(len(worker.requests), {"title": "Home", "items": [], "shelves": fresh, "cursor": None})
     assert view.data["shelves"] == fresh and not view.revalidating
-    # Saved rows do not count as fresh for a later ordinary visit.
+    # Explore's sections refresh with it.
+    assert worker.requests[-1][1]["route"] == "explore" and worker.requests[-1][1]["refresh"]
+    # Older callers asking for Explore land on Home.
     browse.shell.navigate("Explore")
-    assert not view.busy and worker.requests[-1][1]["route"] == "home"
+    assert browse.shell.page == "Home" and view.route == "home" and not view.busy
 
 
 def test_selecting_the_current_landing_tab_goes_to_the_top_and_refreshes(tmp_path):
@@ -314,11 +317,12 @@ def test_selecting_the_current_landing_tab_goes_to_the_top_and_refreshes(tmp_pat
     worker.failed.emit(len(worker.requests), {"message": "offline"})
     assert view.data["shelves"][0]["title"] == "Fresh" and not view.error and not view.revalidating
     # An error page has nothing to refresh behind, so selecting the tab reloads it.
-    browse.shell.navigate("Explore")
+    view.clearMemory()
+    browse.shell.navigate("Home")
     worker.failed.emit(len(worker.requests), {"message": "offline"})
     assert view.error
     requests = len(worker.requests)
-    browse.selectTab("Explore")
+    browse.selectTab("Home")
     assert len(worker.requests) == requests + 1 and worker.requests[-1][1]["refresh"] and view.busy
 
 
@@ -597,3 +601,30 @@ def test_hovering_an_album_card_lets_its_play_button_start_without_any_request(t
     assert player.playing and player.audio.loads[-1][0]["videoId"] == "firstsong01"
     assert (len(pages.requests), len(click.requests), len(prefetch.requests)) == sent
     player.close()
+
+
+def test_home_see_all_opens_full_pages_and_back_returns_to_the_filtered_feed(tmp_path):
+    app, browse, worker, account, view, played, queued, resets = setup(tmp_path)
+    browse.shell.navigate("Home")
+    worker.succeeded.emit(len(worker.requests), {"title": "Home", "items": [], "shelves": [{"title": "Quick picks", "items": [{"title": "a"}]}], "cursor": None})
+    worker.succeeded.emit(len(worker.requests), {"shelves": [{"title": "Top songs", "items": [{"title": "b"}]}, {"title": "New albums & singles", "items": [{"kind": "album", "id": "MPREnew", "title": "c"}]}], "moods": [{"title": "Chill", "params": "chill"}]})
+    feed = {section["title"]: section for section in view.feed()}
+    browse.openSection(feed["Charts"])
+    assert view.route == "charts" and worker.requests[-1][1]["route"] == "charts"
+    browse.back()
+    browse.openSection(feed["Moods & genres"])
+    assert view.route == "moods"
+    browse.back()
+    browse.shortcut("releases")
+    assert view.route == "shelf" and view.data["title"] == "New releases"
+    browse.back()
+    # A mood filters Home in place; its See all opens the mood's own page, and Back returns to the filter.
+    browse.filterHome({"title": "Chill", "params": "chill"})
+    assert view.route == "home" and worker.requests[-1][1]["route"] == "mood"
+    worker.succeeded.emit(len(worker.requests), {"title": "Chill", "items": [{"kind": "playlist", "id": "PLchill", "title": "Chill mix"}]})
+    browse.openSection(view.feed()[0])
+    assert view.route == "mood" and view.parameters == {"params": "chill", "title": "Chill"}
+    browse.back()
+    assert view.route == "home" and view.filter["title"] == "Chill" and [section["title"] for section in view.feed()] == ["Chill"]
+    browse.filterHome({})
+    assert not view.filter and "Charts" in [section["title"] for section in view.feed()]

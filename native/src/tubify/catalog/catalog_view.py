@@ -7,6 +7,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
 
+from .catalog import home_feed
 from .library import SECTIONS
 from .page_model import PageModel
 from ..util import needs_reconnect
@@ -29,6 +30,9 @@ ALWAYS_REVALIDATE = {"history"}
 def _rows(data):
     shelves = data.get("shelves")
     shelves = shelves if isinstance(shelves, list) else []
+    explore = data.get("explore")
+    if isinstance(explore, dict) and isinstance(explore.get("shelves"), list):
+        shelves = shelves + explore["shelves"]
     return len(data.get("items") or []) + sum(len(shelf.get("items") or []) for shelf in shelves if isinstance(shelf, dict))
 
 
@@ -97,6 +101,10 @@ class CatalogView(QObject):
         self._refreshing = False
         self._memory, self._request_key = OrderedDict(), None
         self._fresh_route = None
+        # Home's Explore sections load on their own request once the personal shelves are in.
+        self._explore_request, self._explore_refresh = None, False
+        # A mood or genre chip shows its playlists in place of Home's feed until All is picked.
+        self._filter, self._filter_request = {}, None
         self._items_model, self._shelves_model = PageModel(self), PageModel(self, snapshots=True)
         self._model_revision, self._reset_models, self._rows_touched = 0, False, False
         # Words the Library page is filtered by; the rows themselves stay whole in data.
@@ -141,7 +149,67 @@ class CatalogView(QObject):
         reset = self._reset_models or self._revision != self._model_revision
         touched, self._model_revision, self._reset_models, self._rows_touched = self._rows_touched, self._revision, False, False
         self._items_model.sync(self._visible_items(), reset, touched)
-        self._shelves_model.sync(self._data.get("shelves") or [], reset)
+        self._shelves_model.sync(self.feed(), reset)
+
+    def feed(self):
+        """The shelves on screen: Home's merged feed or its mood filter, any other page's own shelves."""
+        if self._route != "home":
+            return self._data.get("shelves") or []
+        if self._filter:
+            return self._filter.get("shelves") or []
+        return home_feed(self._data.get("shelves"), self._data.get("explore"), self._data.get("cursor") is None)
+
+    @Property("QVariantMap", notify=changed)
+    def filter(self):
+        return self._filter
+
+    def _request_explore(self, refresh=False):
+        if self._route != "home" or not self.worker or self._explore_request is not None:
+            return
+        self._explore_request = self.worker.request("catalog", {"cache_path": self.cache_path, "route": "explore", "params": {}, "refresh": refresh})
+
+    def _explore_loaded(self, result):
+        self._explore_request = None
+        if self._route != "home":
+            return
+        explore = {"shelves": result.get("shelves") or [], "moods": result.get("moods") or []}
+        entry = self._memory.get(self._memory_key())
+        if entry is not None:
+            entry["data"]["explore"] = explore
+        if explore != self._data.get("explore"):
+            self._data = {**self._data, "explore": explore}
+            self.changed.emit()
+
+    def _cancel_side_requests(self):
+        for name in ("_explore_request", "_filter_request"):
+            request = getattr(self, name)
+            if request is not None and self.worker:
+                self.worker.cancelQueued(request)
+            setattr(self, name, None)
+
+    def setFilter(self, value):
+        """Show a mood's shelves in place of Home's feed; an empty value returns to the feed."""
+        if self._filter_request is not None and self.worker:
+            self.worker.cancelQueued(self._filter_request)
+        self._filter_request = None
+        self._filter = dict(value or {})
+        self._reset_models = True
+        self._scroll = None
+        self.changed.emit()
+
+    def filterMood(self, mood):
+        """Load a mood's playlists and show them in place of Home's feed."""
+        title, params = mood.get("title", ""), mood.get("params", "")
+        self.setFilter({"title": title, "params": params, "shelves": [], "loading": True})
+        if self.worker:
+            self._filter_request = self.worker.request("catalog", {"cache_path": self.cache_path, "route": "mood", "params": {"params": params, "title": title}})
+
+    def _filter_loaded(self, result):
+        self._filter_request = None
+        title, params = self._filter.get("title", ""), self._filter.get("params", "")
+        self._filter = {"title": title, "params": params, "shelves": [{"title": title, "subtitle": "", "layout": "cards", "items": result.get("items") or [], "seeAll": "mood", "params": params}]}
+        self._reset_models = True
+        self.changed.emit()
 
     def _filtered(self):
         return bool(self._query.split()) and self._route.startswith("library_")
@@ -177,7 +245,7 @@ class CatalogView(QObject):
 
     @Property(bool, notify=changed)
     def busy(self):
-        return self._busy
+        return self._busy or bool(self._filter.get("loading"))
 
     @Property(bool, notify=revalidatingChanged)
     def revalidating(self):
@@ -198,7 +266,7 @@ class CatalogView(QObject):
         return self._busy and self._append
 
     def _update_refreshing(self):
-        shown = bool(self._data.get("items") or self._data.get("shelves"))
+        shown = bool(self._data.get("items") or self.feed())
         value = self._revalidating or self._busy and not self._append and shown
         if value != self._refreshing:
             self._refreshing = value
@@ -359,6 +427,8 @@ class CatalogView(QObject):
     def load(self, route, params):
         self.navigationStarted.emit()
         self._leave_query(route)
+        self._cancel_side_requests()
+        self._filter = {}
         self._route, self._params = route, dict(params)
         self._revision, self._scroll = self._revision + 1, None
         self._loading_all = False
@@ -382,10 +452,15 @@ class CatalogView(QObject):
             self._send(refresh=entry["dirty"], page_size=count or None, revalidate=True)
         else:
             self.changed.emit()
+            if "explore" not in self._data:
+                self._request_explore()
 
-    def showLocal(self, route, data, params=None, scroll=None):
+    def showLocal(self, route, data, params=None, scroll=None, home_filter=None):
         self.navigationStarted.emit()
         self._leave_query(route)
+        self._cancel_side_requests()
+        # A mood that was still loading when the page was left is not restored.
+        self._filter = dict(home_filter or {}) if route == "home" and not (home_filter or {}).get("loading") else {}
         if self.worker and self._request is not None:
             self.worker.cancelQueued(self._request)
         self._request, self._busy, self._error = None, False, ""
@@ -398,9 +473,11 @@ class CatalogView(QObject):
             self._data["items"] = self._number(self._data["items"])
             self._apply_sort()
         self.changed.emit()
+        if "explore" not in self._data:
+            self._request_explore()
 
     def snapshot(self):
-        return {"route": self._route, "params": self._params, "data": self._data, "scroll": self._scroll}
+        return {"route": self._route, "params": self._params, "data": self._data, "scroll": self._scroll, "filter": self._filter}
 
     def patch(self, values):
         """Publish edits, including those callers already made in place on the rows."""
@@ -442,12 +519,23 @@ class CatalogView(QObject):
         self._awaiting_session = False
         self._set_revalidating(revalidate)
         self._request_key = self._memory_key()
+        if offset == 0:
+            self._explore_refresh = refresh
         self._request = self.worker.request("catalog", {"cache_path": self.cache_path, "route": self._route, "params": self._params, "offset": offset, "refresh": refresh, "page_size": page_size})
         self.changed.emit()
 
     def _succeeded(self, identifier, result):
+        if identifier is not None and identifier == self._explore_request:
+            self._explore_loaded(result)
+            return
+        if identifier is not None and identifier == self._filter_request:
+            self._filter_loaded(result)
+            return
         if identifier != self._request:
             return
+        if self._route == "home" and "explore" in self._data and "explore" not in result:
+            # Explore's sections stay in place while the personal shelves above them refresh.
+            result["explore"] = self._data["explore"]
         if self._revalidating:
             self._revalidated(result)
             return
@@ -465,6 +553,8 @@ class CatalogView(QObject):
         if result.get("warning") == "reconnect":
             self.account.requireReconnect("Your session needs reconnecting. Cached music remains available.")
         self.changed.emit()
+        if not self._append:
+            self._request_explore(self._explore_refresh)
 
     def _revalidated(self, result):
         """Swap in fresh data in place: same revision and scroll, no signal if nothing changed."""
@@ -482,8 +572,18 @@ class CatalogView(QObject):
             self.changed.emit()
         else:
             self._data = previous
+        self._request_explore(self._explore_refresh)
 
     def _failed(self, identifier, error):
+        if identifier is not None and identifier == self._explore_request:
+            # Home keeps the Explore sections it has; it shows its personal shelves without them otherwise.
+            self._explore_request = None
+            return
+        if identifier is not None and identifier == self._filter_request:
+            self._filter_request = None
+            self._filter = {**self._filter, "loading": False, "error": error.get("message", "This mood could not be loaded. Retry.")}
+            self.changed.emit()
+            return
         if identifier != self._request:
             return
         if self._revalidating:

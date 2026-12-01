@@ -363,7 +363,7 @@ def main(argv=None):
         app.exit(1 if failed else 0)
 
     if args.smoke_test and args.fixture:
-        QTimer.singleShot(200, lambda: controller.navigate("Explore"))
+        QTimer.singleShot(200, lambda: controller.navigate("Home"))
         QTimer.singleShot(400, lambda: browse.shortcut("releases"))
         QTimer.singleShot(600, lambda: browse.open({"kind": "album", "title": "Fixture album"}))
         QTimer.singleShot(800, lambda: browse.open({"kind": "artist", "id": "UCfixture", "title": "Fixture artist"}))
