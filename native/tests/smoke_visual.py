@@ -142,7 +142,7 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
             output_dir.mkdir(parents=True, exist_ok=True)
             window.grabWindow().save(str(output_dir / (name + ".png")))
 
-    def drag(key, target, handle=True):
+    def drag(key, target, handle=True, before_release=None):
         origin = item("queueSidebarDrag-" + key) if handle else row(key)
         point = origin.boundingRect().center() if handle else QPointF(20, origin.height() / 2)
         start = origin.mapToScene(point).toPoint()
@@ -156,6 +156,8 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
         preview = item("queueDragPreview")
         assert preview.isVisible() and pane.property("draggingKey") == key
         assert pane.property("dropKey") or pane.property("dropToManual")
+        if before_release:
+            before_release()
         QTest.mouseRelease(window, Qt.MouseButton.LeftButton, pos=target)
         settle()
         assert not pane.property("draggingKey")
@@ -190,7 +192,13 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
     # The empty section stays out of the way until a drag needs somewhere to land.
     assert not item_visible("queueSidebarAddToQueueDrop")
     assert not item_visible("queueSectionHeading")
-    drag(source_key, lambda: item("queueSidebarAddToQueueDrop").mapToScene(item("queueSidebarAddToQueueDrop").boundingRect().center()).toPoint(), handle=False)
+    # The drop target reads as a queue row: no outline, and the row highlight turns to the selected colour when targeted.
+    def check_drop_band(targeted):
+        band = item("queueSidebarAddToQueueDrop")
+        assert QQmlProperty(band, "border.width").read() == 0
+        assert item("queueDropHighlight").property("selected") == targeted == pane.property("dropToManual")
+        save("queue-drop-" + ("targeted" if targeted else "idle"))
+    drag(source_key, lambda: (check_drop_band(False), item("queueSidebarAddToQueueDrop").mapToScene(item("queueSidebarAddToQueueDrop").boundingRect().center()).toPoint())[1], handle=False, before_release=lambda: check_drop_band(True))
     assert player.manualCount == 1 and player.queue.manual[-1]["key"] == source_key
     another = player.queue.remaining[0]["key"]
     row(another).forceActiveFocus()
