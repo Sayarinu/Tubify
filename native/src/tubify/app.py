@@ -219,6 +219,8 @@ def main(argv=None):
 
     apply_theme_palette()
     theme.paletteChanged.connect(apply_theme_palette)
+    theme.setArtTintEnabled(controller.artworkTint)
+    controller.appearanceChanged.connect(lambda: theme.setArtTintEnabled(controller.artworkTint))
     media_data = data if args.data_dir or args.smoke_test or args.screenshot else Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
     media_data.mkdir(parents=True, exist_ok=True, mode=0o700)
     account = Account(data / "settings.ini", fixture=args.fixture, parent=controller)

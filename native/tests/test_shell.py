@@ -135,7 +135,7 @@ def test_appearance_preferences_are_independent_bounded_and_persisted(tmp_path):
     app = QCoreApplication.instance() or QCoreApplication([])
     path = tmp_path / "settings.ini"
     shell = ShellController(path)
-    assert (shell.uiScale, shell.uiScaleFactor, shell.reducedMotion, shell.artworkBackground, shell.artworkBlur) == (100, 1, False, True, True)
+    assert (shell.uiScale, shell.uiScaleFactor, shell.reducedMotion, shell.artworkBackground, shell.artworkBlur, shell.artworkTint) == (100, 1, False, True, True, True)
     shell.setUiScale(138)
     assert shell.uiScale == 140
     shell.setUiScale(999)
@@ -145,10 +145,11 @@ def test_appearance_preferences_are_independent_bounded_and_persisted(tmp_path):
     shell.setReducedMotion(True)
     shell.setArtworkBackground(False)
     shell.setArtworkBlur(False)
+    shell.setArtworkTint(False)
     shell.setSidebarWidth(300)
     shell.saveSidebarWidths()
     restored = ShellController(path)
-    assert (restored.uiScale, restored.uiScaleFactor, restored.reducedMotion, restored.artworkBackground, restored.artworkBlur) == (80, 0.8, True, False, False)
+    assert (restored.uiScale, restored.uiScaleFactor, restored.reducedMotion, restored.artworkBackground, restored.artworkBlur, restored.artworkTint) == (80, 0.8, True, False, False, False)
     assert restored.sidebarWidth == 300
     restored.setUiScale(100)
     assert restored.sidebarWidth == 300

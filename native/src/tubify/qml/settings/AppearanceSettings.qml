@@ -101,6 +101,7 @@ SettingsPage {
                             SettingsCheckBox { objectName: "reducedMotionControl"; text: "Reduce Motion"; checked: appState.reducedMotion; onToggled: appState.setReducedMotion(checked) }
                             SettingsCheckBox { objectName: "artworkBackgroundControl"; text: "Artwork Backgrounds"; checked: appState.artworkBackground; onToggled: appState.setArtworkBackground(checked) }
                             SettingsCheckBox { objectName: "artworkBlurControl"; text: "Blur Artwork Backgrounds"; checked: appState.artworkBlur; enabled: appState.artworkBackground; onToggled: appState.setArtworkBlur(checked) }
+                            SettingsCheckBox { objectName: "artworkTintControl"; text: "Tint with Artwork Colors"; checked: appState.artworkTint; onToggled: appState.setArtworkTint(checked) }
 
                         }
                     }
