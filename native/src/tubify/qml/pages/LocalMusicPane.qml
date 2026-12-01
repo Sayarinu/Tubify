@@ -10,6 +10,8 @@ import "../components"
 // changes or deletes them.
 Item {
     id: root
+    // How far the floating player bar reaches up into the page; lists scroll their ends clear of it.
+    property real bottomInset: 0
     objectName: "localMusicPane"
     // Gutters follow the content-width breakpoint and centre the content past its maximum width.
     readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
@@ -105,12 +107,12 @@ Item {
         objectName: "localGrid"
         WheelScroll { view: grid }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        visible: !root.songs && !root.empty; clip: true; bottomMargin: Theme.space6
+        visible: !root.songs && !root.empty; clip: true; bottomMargin: Theme.space6 + root.bottomInset
         // As many columns as fit, with the cards stretched to fill the row exactly.
         property int columns: Theme.columns(width, Theme.cardWidthFor(root.width), Theme.cardGap)
         readonly property real cardWidth: Theme.span(width, columns, Theme.cardGap)
         cellWidth: width / columns; cellHeight: Theme.cardHeightFor(cardWidth) + Theme.cardRowGap
-        model: localState.cardsModel; ScrollBar.vertical: ScrollBar {}
+        model: localState.cardsModel; ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
         header: Loader { width: grid.width; height: item ? item.implicitHeight : 0; sourceComponent: controls; active: grid.visible }
         delegate: MediaCard {
             required property var modelData
@@ -129,9 +131,9 @@ Item {
         objectName: "localSongs"
         WheelScroll { view: songList }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        visible: root.songs && !root.empty; clip: true; bottomMargin: Theme.space6
+        visible: root.songs && !root.empty; clip: true; bottomMargin: Theme.space6 + root.bottomInset
         model: localState.songsModel
-        ScrollBar.vertical: ScrollBar {}
+        ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
         header: Loader { width: songList.width; height: item ? item.implicitHeight : 0; sourceComponent: controls; active: songList.visible }
         delegate: SongRow {
             required property var modelData
@@ -155,7 +157,7 @@ Item {
         PageHeader { x: root.gutter; y: Theme.pageTop; width: parent.width - root.gutter - root.rightGutter; height: Theme.pageHeaderHeight; title: "Local Music" }
         Column {
             objectName: "localEmptyState"
-            anchors.centerIn: parent; width: Math.min(520, parent.width - 80); spacing: Theme.space4
+            anchors.centerIn: parent; anchors.verticalCenterOffset: -root.bottomInset / 2; width: Math.min(520, parent.width - 80); spacing: Theme.space4
             Text { width: parent.width; text: "Play Your Own Music"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.page; font.capitalization: Font.Capitalize; horizontalAlignment: Text.AlignHCenter }
             Text { width: parent.width; text: "Add a folder with music you already have. Tubify plays the files where they are and never changes them."; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title }
             AppButton {

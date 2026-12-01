@@ -56,7 +56,10 @@ def main():
                         assert window.findChild(QObject, "lyricSource") is None and window.findChild(QObject, "lyricReload") is None
                         # The card lines up with the player bar, and its header divider with the page's.
                         assert panel.x() + panel.width() == bar.x() + bar.width() == size[0] - 12
-                        assert panel.y() + panel.height() + 12 == bar.y()
+                        # The card runs behind the floating bar to the window's margin; its panes stop at the bar.
+                        assert panel.y() + panel.height() + 12 == size[1]
+                        body = window.findChild(QObject, "panelPages")
+                        assert body.mapToScene(QPointF(0, body.height())).y() == bar.y()
                         page_line = window.findChild(QObject, "mainHeaderDivider")
                         panel_line = window.findChild(QObject, "panelHeaderDivider")
                         assert panel_line.mapToScene(QPointF()).y() == page_line.mapToScene(QPointF()).y()

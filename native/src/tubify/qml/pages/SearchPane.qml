@@ -5,6 +5,8 @@ import "../components"
 
 Item {
     id: root
+    // How far the floating player bar reaches up into the page; lists scroll their ends clear of it.
+    property real bottomInset: 0
     // Gutters follow the content-width breakpoint and centre the content past its maximum width.
     readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
     property real gutter: margins.left
@@ -35,8 +37,8 @@ Item {
         objectName: "searchResults"
         WheelScroll { view: results; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        topMargin: Theme.pageTop; bottomMargin: Theme.space7; clip: true; model: root.overview ? root.sections : root.current ? catalogState.itemsModel : null
-        ScrollBar.vertical: ScrollBar {}
+        topMargin: Theme.pageTop; bottomMargin: Theme.space7 + root.bottomInset; clip: true; model: root.overview ? root.sections : root.current ? catalogState.itemsModel : null
+        ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
         header: Column {
             width: results.width; spacing: Theme.pageHeaderGap; bottomPadding: Theme.space5
             PageHeader { objectName: "searchHeader"; width: parent.width; height: Theme.pageHeaderHeight; title: "Results for “" + (root.result.title || appState.query) + "”"; refreshing: catalogState.refreshing }

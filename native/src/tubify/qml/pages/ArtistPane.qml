@@ -5,6 +5,8 @@ import "../components"
 
 Item {
     id: root
+    // How far the floating player bar reaches up into the page; lists scroll their ends clear of it.
+    property real bottomInset: 0
     clip: true
     // Do not incubate delegates for another route while the page is being replaced.
     property var artist: (catalogState.route === "artist") ? catalogState.data : ({})
@@ -27,8 +29,8 @@ Item {
         WheelScroll { view: sections; onScrolled: { root.pinnedTop = false; catalogState.saveScroll(view.contentY) } }
         onMovementStarted: root.pinnedTop = false
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        clip: true; spacing: Theme.space6; bottomMargin: Theme.space7
-        model: root.artist.shelves || []; ScrollBar.vertical: ScrollBar {}
+        clip: true; spacing: Theme.space6; bottomMargin: Theme.space7 + root.bottomInset
+        model: root.artist.shelves || []; ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
         header: Item {
             width: sections.width; height: summary.y + summary.height + 48
             // The header grows as the artist's text arrives; a page opened at the top stays there, banner and all.

@@ -31,6 +31,13 @@ def visual_items(item):
 def fully_visible(item):
     if not item.isVisible():
         return False
+    # Pages run behind the floating player bar, which hides whatever it covers.
+    root = item
+    while root.parentItem():
+        root = root.parentItem()
+    bar = root.findChild(QObject, "playerBar")
+    if bar and bar.isVisible() and not bar.isAncestorOf(item) and item.mapRectToScene(item.boundingRect()).intersects(bar.mapRectToScene(bar.boundingRect())):
+        return False
     parent = item.parentItem()
     while parent:
         if parent.clip():
@@ -439,7 +446,8 @@ def main():
                 assert abs(elapsed.x() - seek.x() - seek.property("leftPadding")) < 0.1
                 assert abs(duration.x() + duration.width() - seek.x() - seek.width() + seek.property("rightPadding")) < 0.1
                 assert transport.y() + transport.height() <= seek.y()
-                assert content.y() + content.height() == player_bar.y()
+                # Pages run behind the floating bar, so its margins show the page rather than a strip of background.
+                assert content.y() + content.height() == window.height()
                 # Explore is part of Home, so the sidebar has no entry for it.
                 assert not next((item for item in visual_items(window.contentItem()) if item.objectName() == "navigationButton-Explore"), None)
                 for label in ("Home", "Library", "Downloads", "Local Music"):
