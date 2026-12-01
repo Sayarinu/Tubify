@@ -11,6 +11,29 @@ from .playlist_ops import apply_change
 from ..util import parse_duration, session_rejected
 
 
+def _keep_home_video_types():
+    """ytmusicapi's Home parser drops each tile's music video type, so music videos would look like
+    plain songs. Read it from the tile's watch endpoint, or its play button, as ytmusicapi does for Explore."""
+    from ytmusicapi.navigation import NAVIGATION_VIDEO_TYPE, PLAY_BUTTON, nav
+    from ytmusicapi.parsers import browsing
+
+    original = browsing.parse_song
+    if getattr(original, "keeps_video_type", False):
+        return
+
+    def parse_song(result):
+        song = original(result)
+        video_type = (nav(result, ["navigationEndpoint", *NAVIGATION_VIDEO_TYPE], True)
+                      or nav(result, [*PLAY_BUTTON, "playNavigationEndpoint", *NAVIGATION_VIDEO_TYPE], True))
+        if video_type:
+            song["videoType"] = video_type
+        return song
+
+    parse_song.keeps_video_type = True
+    browsing.parse_song = parse_song
+
+
+
 class CatalogError(RuntimeError):
     pass
 
@@ -355,6 +378,7 @@ class Catalog:
         # Fetch every shelf once; scrolling pages through this same response
         # instead of splicing a newer, differently ordered one onto it.
         limit = max(limit, HOME_SHELVES)
+        _keep_home_video_types()
         data["shelves"] = arrange_home(fill_album_artists(client, shelves(client.get_home(limit=limit))))
         data["complete"] = True
         for section in data["shelves"]:

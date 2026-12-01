@@ -411,3 +411,26 @@ def test_signed_out_home_is_empty_and_explore_pages_use_a_public_client(tmp_path
     assert catalog.fetch("home")["shelves"] == [] and not public
     assert catalog.fetch("explore")["shelves"][0]["title"] == "New albums & singles" and public
     assert catalog.fetch("moods")["groups"] == {"Moods": []}
+
+
+def test_home_items_keep_their_music_video_type():
+    from ytmusicapi.parsers.browsing import parse_mixed_content
+    from tubify.catalog.catalog import _keep_home_video_types, items
+    from tubify.playback.video_types import has_video
+
+    def tile(video_id, title, video_type):
+        return {"musicTwoRowItemRenderer": {
+            "title": {"runs": [{"text": title}]},
+            "subtitle": {"runs": [{"text": "Fixture artist", "navigationEndpoint": {"browseEndpoint": {"browseId": "UCfixture"}}}, {"text": " • "}, {"text": "2.1M views"}]},
+            "navigationEndpoint": {"watchEndpoint": {"videoId": video_id, "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": video_type}}}},
+        }}
+
+    rows = [{"musicCarouselShelfRenderer": {
+        "header": {"musicCarouselShelfBasicHeaderRenderer": {"title": {"runs": [{"text": "Music videos for you"}]}}},
+        "contents": [tile("live0000001", "Live at the hall", "MUSIC_VIDEO_TYPE_UGC"), tile("video000001", "Official video", "MUSIC_VIDEO_TYPE_OMV"), tile("audio000001", "Album track", "MUSIC_VIDEO_TYPE_ATV")],
+    }}]
+    # Home fetches install the fix before parsing.
+    _keep_home_video_types()
+    parsed = items(parse_mixed_content(rows)[0]["contents"])
+    assert [item["videoType"] for item in parsed] == ["MUSIC_VIDEO_TYPE_UGC", "MUSIC_VIDEO_TYPE_OMV", "MUSIC_VIDEO_TYPE_ATV"]
+    assert [has_video(item) for item in parsed] == [True, True, False]
