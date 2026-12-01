@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Window
 import "../Theme.js" as Theme
 
@@ -52,6 +51,9 @@ Rectangle {
     property color accent: themeState.selected
     property string failedSource: ""
     readonly property bool ready: artwork.status === Image.Ready || artwork.status === Image.Loading && artwork.hasImage
+    readonly property real pixelRatio: Screen.devicePixelRatio * appState.uiScaleFactor
+    // GPU renderers round corners in one shader pass; the software renderer uses the Canvas below.
+    readonly property bool shaderRounded: root.radius > 0 && GraphicsInfo.api !== GraphicsInfo.Software && roundedArtwork.status !== ShaderEffect.Error
     radius: Theme.radiusSmall
     clip: true
     gradient: Gradient {
@@ -62,20 +64,27 @@ Rectangle {
         id: preview
         objectName: "coverPreview"
         anchors.fill: parent
-        visible: root.largeArtwork && !softwareMask.active && status === Image.Ready && artwork.opacity < 1
+        readonly property bool showing: root.largeArtwork && status === Image.Ready && artwork.opacity < 1
+        visible: showing && !softwareMask.active && !root.shaderRounded
         source: root.previewSource
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
+        sourceSize: artwork.sourceSize
         onStatusChanged: if (softwareMask.active) paintAfterLoad.restart()
-        layer.enabled: visible && root.radius > 0 && GraphicsInfo.api !== GraphicsInfo.Software
-        layer.effect: MultiEffect { maskEnabled: true; maskSource: roundedMask; autoPaddingEnabled: false }
+    }
+    RoundedImage {
+        objectName: "coverPreviewRounded"
+        image: preview
+        visible: root.shaderRounded && preview.showing
+        radius: root.radius
+        pixelRatio: root.pixelRatio
     }
     Image {
         id: artwork
         objectName: "coverArtwork"
         property bool hasImage: false
         anchors.fill: parent
-        visible: !softwareMask.active
+        visible: !softwareMask.active && !root.shaderRounded
         source: {
             if (!root.mediaKey) return root.source
             if (!downloadsState.initialized) return ""
@@ -88,9 +97,10 @@ Rectangle {
             return preferred && preferred !== root.failedSource ? preferred : root.source
         }
         retainWhileLoading: true
-        // Artwork fades in over the preview or accent placeholder rather than popping in.
+        // Artwork fades in over the preview or accent placeholder rather than popping in. It leaves at
+        // once, so a cover recycled for another item never shows the previous artwork fading out.
         opacity: root.ready ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.duration(Theme.motionMedium, appState.reducedMotion); easing.type: Easing.OutCubic } }
+        Behavior on opacity { enabled: artwork.opacity < 1; NumberAnimation { duration: Theme.duration(Theme.motionMedium, appState.reducedMotion); easing.type: Easing.OutCubic } }
         onStatusChanged: {
             if (status === Image.Ready) hasImage = true
             if (status === Image.Error) root.failedSource = source.toString()
@@ -102,8 +112,15 @@ Rectangle {
         fillMode: Image.PreserveAspectCrop
         sourceSize.width: Math.ceil(root.width * Screen.devicePixelRatio * appState.uiScaleFactor)
         sourceSize.height: Math.ceil(root.height * Screen.devicePixelRatio * appState.uiScaleFactor)
-        layer.enabled: root.ready && root.radius > 0 && GraphicsInfo.api !== GraphicsInfo.Software
-        layer.effect: MultiEffect { maskEnabled: true; maskSource: roundedMask; autoPaddingEnabled: false }
+    }
+    RoundedImage {
+        id: roundedArtwork
+        objectName: "coverArtworkRounded"
+        image: artwork
+        visible: root.shaderRounded && root.ready
+        opacity: artwork.opacity
+        radius: root.radius
+        pixelRatio: root.pixelRatio
     }
     // Canvas needs the image to finish its first render frame before copying it.
     Timer { id: paintAfterLoad; interval: 16; onTriggered: softwareMask.requestPaint() }
@@ -170,13 +187,6 @@ Rectangle {
             ctx.clip()
             ctx.drawImage(image, (width - artwork.paintedWidth) / 2, (height - artwork.paintedHeight) / 2, artwork.paintedWidth, artwork.paintedHeight)
         }
-    }
-    Image {
-        id: roundedMask
-        visible: false
-        sourceSize.width: Math.ceil(root.width * Screen.devicePixelRatio * appState.uiScaleFactor)
-        sourceSize.height: Math.ceil(root.height * Screen.devicePixelRatio * appState.uiScaleFactor)
-        source: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + root.width + '" height="' + root.height + '"><rect width="' + root.width + '" height="' + root.height + '" rx="' + root.radius + '" fill="white"/></svg>')
     }
     Symbol {
         name: root.placeholder

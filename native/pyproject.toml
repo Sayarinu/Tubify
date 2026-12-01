@@ -43,7 +43,7 @@ tubify-check = "tubify.launcher:compat_main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-tubify = ["qml/*.qml", "qml/*/*.qml", "qml/*.js", "assets/*"]
+tubify = ["qml/*.qml", "qml/*/*.qml", "qml/*.js", "qml/*/shaders/*.qsb", "assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

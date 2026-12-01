@@ -192,3 +192,14 @@ server.server_close()
     except subprocess.TimeoutExpired as error:
         raise AssertionError(f"Cover test hung; stderr so far: {error.stderr!r}") from None
     assert result.returncode == 0, result.stderr
+
+
+def test_artwork_rounds_corners_without_layers_or_mask_images():
+    components = Path(__file__).parents[1] / "src" / "tubify" / "qml" / "components"
+    for name in ("Cover.qml", "RoundedImage.qml"):
+        source = (components / name).read_text(encoding="utf-8")
+        assert "layer." not in source and "MultiEffect" not in source and "image/svg" not in source, name
+    # The GPU path loads compiled shaders; each needs its committed source beside it.
+    for stage in ("vert", "frag"):
+        assert (components / "shaders" / f"rounded_image.{stage}").is_file()
+        assert (components / "shaders" / f"rounded_image.{stage}.qsb").stat().st_size > 0

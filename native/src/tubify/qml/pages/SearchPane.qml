@@ -30,6 +30,7 @@ Item {
         // Route views may be replaced immediately; avoid unfinished offscreen delegates.
         cacheBuffer: 0
         id: results
+        reuseItems: true
         objectName: "searchResults"
         WheelScroll { view: results; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
@@ -54,6 +55,7 @@ Item {
         delegate: Loader {
             required property var modelData
             width: results.width
+            ListView.onReused: if (item && item.resetPosition) item.resetPosition()
             sourceComponent: !root.overview ? resultRow : modelData.type === "top" ? topSection : shelfSection
         }
         Component {
