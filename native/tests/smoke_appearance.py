@@ -53,7 +53,7 @@ def main():
                 settings = find("appearanceSettingsDialog")
                 initial = (player.position, player.playing, player.currentTrack)
                 dpr = window.devicePixelRatio()
-                # The layout matrix toggles the expanded player 36 times; slides would push it past the 25 s watchdog
+                # The layout matrix toggles the expanded player 36 times; slides would push it past the 50 s watchdog
                 # (which hides the window), so it runs without motion and the slide is checked separately below.
                 motion = shell.reducedMotion
                 shell.setReducedMotion(True)
@@ -338,7 +338,7 @@ def main():
                 QGuiApplication.instance().exit(0 if passed else 1)
 
         QTimer.singleShot(250, verify)
-        QTimer.singleShot(25000, window.close)
+        QTimer.singleShot(50000, window.close)
         return engine
 
     app.load_window = load

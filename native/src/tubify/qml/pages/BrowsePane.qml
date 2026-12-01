@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import "../Theme.js" as Theme
+import "../ShelfLayout.js" as ShelfLayout
 import "../components"
 
 Item {
@@ -14,6 +15,12 @@ Item {
     readonly property bool current: ["album", "playlist", "artist", "search", "downloads", "history"].indexOf(catalogState.route) < 0 && catalogState.route.indexOf("library_") !== 0
     property var result: current ? catalogState.data : ({})
     property bool landing: catalogState.route === "home"
+    // Breakpoints use the page width, so shelves get their minimum card width from it.
+    readonly property real cardWidth: Theme.cardWidthFor(width)
+    // Home greets by the time of day, checked each minute while it shows.
+    property int hour: new Date().getHours()
+    readonly property string greeting: hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 18 ? "Good afternoon" : "Good evening"
+    Timer { interval: 60000; repeat: true; running: root.landing && root.visible; onTriggered: root.hour = new Date().getHours() }
     // Home's chips: All, then the provider's moods and genres once Explore has sent them.
     readonly property var homeChips: [{title: "All"}].concat(((root.result.explore || {}).moods || []).length ? root.result.explore.moods
         : ["Energize", "Feel good", "Workout", "Relax", "Party", "Commute", "Romance", "Focus", "Sad"].map(title => ({title: title})))
@@ -21,7 +28,7 @@ Item {
     // While a page loads, the view its route will fill stays visible so its header shows above the skeleton.
     readonly property bool loading: catalogState.busy && !(root.result.items || []).length && !sections.count
     readonly property string loadingLayout: ["home", "charts"].indexOf(catalogState.route) >= 0 ? "shelves" : catalogState.route === "radio" ? "rows" : "grid"
-    function moodItems() {
+    readonly property var moodItems: {
         var values = []
         var groups = root.result.groups || {}
         for (var group in groups) {
@@ -57,18 +64,20 @@ Item {
         AutoPager { view: songList; active: root.current; cursor: root.result.cursor },
         AutoPager { view: collectionGrid; active: root.current; cursor: root.result.cursor }
     ]
-    ListView {
-        // Route views may be replaced immediately; avoid unfinished offscreen delegates.
-        cacheBuffer: 0
+    // Shelves sit in one column at exact heights (ShelfLayout), so the page's length is known up front
+    // and a jump anywhere, such as a restored position or a scrollbar drag, lands on real shelves.
+    // Only shelves within half a screen of the viewport build their cards; the rest are empty placeholders.
+    Flickable {
         id: sections
-        reuseItems: true
-        WheelScroll { view: sections; onScrolled: catalogState.saveScroll(view.contentY) }
         objectName: "browseSections"
+        readonly property int count: shelfRepeater.count
+        readonly property Item headerItem: feedHeader
+        WheelScroll { view: sections; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        topMargin: root.landing ? Theme.space7 : Theme.space6
-        clip: true; spacing: Theme.space6; boundsBehavior: Flickable.StopAtBounds
+        topMargin: Theme.space6
+        clip: true; boundsBehavior: Flickable.StopAtBounds; flickableDirection: Flickable.VerticalFlick
+        contentWidth: width; contentHeight: feed.height
         visible: count > 0 || root.loading && root.loadingLayout === "shelves"
-        model: root.current ? catalogState.shelvesModel : null
         onContentYChanged: if (moving) catalogState.saveScroll(contentY)
         ScrollBar.vertical: ScrollBar {
             objectName: "browseSectionsScrollbar"
@@ -77,78 +86,122 @@ Item {
             anchors.top: sections.top
             anchors.bottom: sections.bottom
         }
-        header: Item {
+        Column {
+            id: feed
             width: sections.width
-            height: root.landing ? 82 : 112
-            EdgeArrows { objectName: "moodArrows"; target: moods; visible: moods.visible; height: 36 }
-            ListView {
-                // Route views may be replaced immediately; avoid unfinished offscreen delegates.
-                cacheBuffer: 0
-                id: moods
-                objectName: "homeMoods"
-                width: parent.width; height: 36; orientation: ListView.Horizontal; spacing: Theme.space3; clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                visible: catalogState.route === "home"
-                model: root.landing ? root.homeChips : []
-                // A chip filters the feed in place; All shows the whole feed again.
-                delegate: FilterChip {
-                    required property var modelData
-                    required property int index
-                    objectName: "homeMood-" + modelData.title
-                    y: (ListView.view.height - height) / 2
-                    text: modelData.title
-                    selected: index === 0 ? !catalogState.filter.title : catalogState.filter.title === modelData.title
-                    onClicked: index === 0 ? browseState.filterHome({}) : modelData.params ? browseState.filterHome(modelData) : browseState.homeMood(modelData.title)
+            Column {
+                id: feedHeader
+                width: parent.width
+                spacing: Theme.space6
+                bottomPadding: Theme.space6
+                PageHeader {
+                    objectName: root.landing ? "homeHeader" : "browseHeader"
+                    width: parent.width; height: 52
+                    title: root.landing ? root.greeting : root.result.title || ""
+                    refreshing: catalogState.refreshing
                 }
-            }
-            PageHeader { width: parent.width; visible: !root.landing; title: root.result.title || ""; refreshing: catalogState.refreshing }
-            // Home has no page title yet; its bar runs under the chip row.
-            RefreshBar { objectName: "landingRefreshBar"; y: moods.height + Theme.space2; width: parent.width; height: 2; running: root.landing && catalogState.refreshing }
-        }
-        delegate: Loader {
-            id: slot
-            required property var modelData
-            width: sections.width
-            sourceComponent: modelData.layout === "moods" ? moodSection : shelfSection
-            ListView.onReused: if (item && item.resetPosition) item.resetPosition()
-            Component {
-                id: shelfSection
-                Shelf {
-                    section: slot.modelData
-                    minimumCardWidth: Theme.cardWidthFor(root.width)
-                    profile: accountState.profile
-                    onActivated: item => browseState.open(item)
-                    onPlayRequested: item => browseState.play(item)
-                    onPlayAllRequested: browseState.playItems(mixed ? songItems : slot.modelData.items)
-                    onMoreRequested: browseState.openSection(slot.modelData)
-                }
-            }
-            Component {
-                id: moodSection
-                // Moods & genres closes the feed: each one filters Home, See all opens the full page.
-                Column {
-                    objectName: "homeMoodSection"
-                    spacing: Theme.space4
-                    Item {
-                        width: parent.width; height: 40
-                        Text { anchors.left: parent.left; anchors.right: moodsSeeAll.left; anchors.rightMargin: Theme.space5; anchors.verticalCenter: parent.verticalCenter; text: slot.modelData.title || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.section }
-                        AppButton { id: moodsSeeAll; objectName: "shelfPrimaryAction"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "See all"; onClicked: browseState.openSection(slot.modelData) }
+                Item {
+                    width: parent.width; height: 36
+                    visible: root.landing
+                    ListView {
+                        // Route views may be replaced immediately; avoid unfinished offscreen delegates.
+                        cacheBuffer: 0
+                        id: moods
+                        objectName: "homeMoods"
+                        anchors.fill: parent; orientation: ListView.Horizontal; spacing: Theme.space3; clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        model: root.landing ? root.homeChips : []
+                        // A chip filters the feed in place; All shows the whole feed again.
+                        delegate: FilterChip {
+                            required property var modelData
+                            required property int index
+                            objectName: "homeMood-" + modelData.title
+                            y: (ListView.view.height - height) / 2
+                            text: modelData.title
+                            selected: index === 0 ? !catalogState.filter.title : catalogState.filter.title === modelData.title
+                            onClicked: index === 0 ? browseState.filterHome({}) : modelData.params ? browseState.filterHome(modelData) : browseState.homeMood(modelData.title)
+                        }
                     }
-                    Flow {
-                        width: parent.width; spacing: Theme.space3
-                        Repeater {
-                            model: slot.modelData.items || []
-                            delegate: FilterChip { required property var modelData; text: modelData.title || ""; onClicked: browseState.filterHome(modelData) }
+                    EdgeArrows { objectName: "moodArrows"; target: moods }
+                }
+            }
+            Column {
+                id: shelves
+                width: parent.width
+                spacing: Theme.space6
+                Repeater {
+                    id: shelfRepeater
+                    model: root.current ? catalogState.shelvesModel : null
+                    delegate: Item {
+                        id: slot
+                        required property var modelData
+                        required property int index
+                        // Listen again becomes the quick-access tiles at the top of the unfiltered Home.
+                        readonly property string kind: modelData.layout === "moods" ? "moods"
+                            : root.landing && !catalogState.filter.title && (modelData.title || "").toLowerCase() === "listen again" ? "quick" : "shelf"
+                        readonly property real place: feed.y + shelves.y + y
+                        // A new delegate sits at y 0 until the column places it; only the first one belongs there.
+                        readonly property bool placed: index === 0 || y > 0
+                        readonly property bool near: placed && place + height > sections.contentY - sections.height / 2 && place < sections.contentY + sections.height * 1.5
+                        width: shelves.width
+                        height: kind === "shelf" ? ShelfLayout.measure(modelData, width, root.cardWidth, 0).height : content.item ? content.item.implicitHeight : 0
+                        Loader {
+                            id: content
+                            width: parent.width
+                            active: slot.kind !== "shelf" || slot.near
+                            sourceComponent: slot.kind === "moods" ? moodSection : slot.kind === "quick" ? quickSection : shelfSection
+                        }
+                        Component {
+                            id: shelfSection
+                            Shelf {
+                                section: slot.modelData
+                                minimumCardWidth: root.cardWidth
+                                profile: accountState.profile
+                                onActivated: item => browseState.open(item)
+                                onPlayRequested: item => browseState.play(item)
+                                onPlayAllRequested: browseState.playItems(mixed ? songItems : slot.modelData.items)
+                                onMoreRequested: browseState.openSection(slot.modelData)
+                            }
+                        }
+                        Component {
+                            id: quickSection
+                            QuickAccessGrid {
+                                items: slot.modelData.items || []
+                                recent: playerState.recentTracks
+                                onPlayRequested: item => browseState.play(item)
+                                onActivated: item => browseState.open(item)
+                            }
+                        }
+                        Component {
+                            id: moodSection
+                            // Moods & genres closes the feed: each one filters Home, See all opens the full page.
+                            Column {
+                                objectName: "homeMoodSection"
+                                spacing: Theme.space4
+                                Item {
+                                    width: parent.width; height: 40
+                                    Text { anchors.left: parent.left; anchors.right: moodsSeeAll.left; anchors.rightMargin: Theme.space5; anchors.verticalCenter: parent.verticalCenter; text: slot.modelData.title || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.section }
+                                    AppButton { id: moodsSeeAll; objectName: "shelfPrimaryAction"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "See all"; onClicked: browseState.openSection(slot.modelData) }
+                                }
+                                Flow {
+                                    width: parent.width; spacing: Theme.space3
+                                    Repeater {
+                                        model: slot.modelData.items || []
+                                        delegate: FilterChip { required property var modelData; text: modelData.title || ""; onClicked: browseState.filterHome(modelData) }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
-        footer: Column {
-            width: sections.width
-            LoadingSkeleton { width: parent.width; view: sections; mode: "shelves"; shelfSpacing: sections.spacing; minimumCardWidth: Theme.cardWidthFor(root.width) }
-            PagingSpinner { width: parent.width }
-            Item { width: parent.width; height: Math.max(64, root.noticeSpace) }
+            Column {
+                width: parent.width
+                topPadding: shelfRepeater.count > 0 ? Theme.space6 : 0
+                LoadingSkeleton { width: parent.width; view: sections; mode: root.landing ? "feed" : "shelves"; shelfSpacing: shelves.spacing; minimumCardWidth: root.cardWidth }
+                PagingSpinner { width: parent.width }
+                Item { width: parent.width; height: Math.max(64, root.noticeSpace) }
+            }
         }
     }
 
@@ -231,15 +284,15 @@ Item {
 
     ScrollView {
         anchors.fill: parent; anchors.margins: root.gutter; anchors.rightMargin: root.rightGutter
-        visible: catalogState.route === "moods" && root.moodItems().length > 0
+        visible: catalogState.route === "moods" && root.moodItems.length > 0
         Flow {
             width: parent.width; spacing: Theme.space4
-            Repeater { model: root.moodItems(); delegate: AppButton { size: "lg"; required property var modelData; text: modelData.title || "Mood"; width: 180; onClicked: browseState.mood(modelData) } }
+            Repeater { model: root.moodItems; delegate: AppButton { size: "lg"; required property var modelData; text: modelData.title || "Mood"; width: 180; onClicked: browseState.mood(modelData) } }
         }
     }
     Column {
         anchors.centerIn: parent; width: Math.min(parent.width - 80, 480); spacing: Theme.space4
-        visible: !catalogState.busy && !(root.result.items || []).length && !sections.count && !root.moodItems().length
+        visible: !catalogState.busy && !(root.result.items || []).length && !sections.count && !root.moodItems.length
         // A mood filter that failed retries; one with nothing in it offers the whole feed again.
         readonly property string filterError: catalogState.filter.error || ""
         readonly property bool filtered: !!catalogState.filter.title

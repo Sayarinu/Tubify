@@ -669,18 +669,43 @@ def main():
                         assert library_button.property("hovered") and not library_button.property("selected"), (size, hover_point, library_button.property("hovered"), library_button.property("selected"), shell.page)
                         assert home.property("selected") and view.route == "home"
                         if size[0] == 1600:
-                            # Listen again mixes songs and playlists: songs as rows, playlists as cards below them.
+                            # Listen again becomes two rows of quick-access tiles under the greeting and chips.
                             sections = window.findChild(QObject, "browseSections")
-                            again = next(item for item in visual_items(window.contentItem()) if item.objectName() == "shelf" and item.property("section").get("title") == "Listen again")
-                            assert again.property("mixed") and again.property("rowMode")
-                            sections.setProperty("contentY", again.y() - 24)
+                            header = window.findChild(QObject, "homeHeader")
+                            assert header.property("title") in {"Good morning", "Good afternoon", "Good evening"}, header.property("title")
+                            assert not any(item.objectName() == "shelf" and item.property("section").get("title") == "Listen again" for item in visual_items(window.contentItem()))
+                            quick = next(item for item in visual_items(window.contentItem()) if item.objectName() == "quickAccess")
+                            tiles = [item for item in visual_items(quick) if item.objectName().startswith("quickTile-")]
+                            entries = quick.property("entries")
+                            entries = entries.toVariant() if hasattr(entries, "toVariant") else entries
+                            assert len(tiles) == len(entries) <= 2 * quick.property("columns") and quick.property("rows") == 2, (len(tiles), quick.property("columns"))
+                            assert header.mapToScene(QPointF(0, 0)).y() < quick.mapToScene(QPointF(0, 0)).y()
+                            # More opens the tile's menu; a click anywhere else on the tile plays it.
+                            tile = next(tile for tile in tiles if tile.property("media").get("kind") == "playlist")
+                            more = next(child for child in visual_items(tile) if child.objectName() == "quickTileMore")
+                            QTest.mouseMove(window, tile.mapToScene(QPointF(tile.width() / 2, tile.height() / 2)).toPoint(), delay=20)
+                            QTest.qWait(40)
+                            assert more.property("opacity") == 1
+                            QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=more.mapToScene(QPointF(more.width() / 2, more.height() / 2)).toPoint())
+                            QTest.qWait(60)
+                            menu = window.findChild(QObject, "mediaMenu")
+                            assert menu.property("opened")
+                            QMetaObject.invokeMethod(menu, "close")
+                            QTest.qWait(60)
+                            QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=tile.mapToScene(QPointF(tile.width() / 3, tile.height() / 2)).toPoint())
+                            QTest.qWait(60)
+                            assert view.route == "home" and player.queue.source_label == tile.property("media")["title"], (view.route, player.queue.source_label)
+                            # A whole card is one click target, title included, with no title link of its own.
+                            # Shelves far from the viewport aren't built, so scroll to the end, where Albums for you is.
+                            sections.setProperty("contentY", sections.property("contentHeight") - sections.property("height"))
                             QTest.qWait(80)
-                            assert any(item.metaObject().className().startswith("SongRow") for item in visual_items(again))
-                            assert any(item.metaObject().className().startswith("MediaCard") and fully_visible(item) for item in visual_items(again))
+                            again = next(item for item in visual_items(window.contentItem()) if item.objectName() == "shelf" and item.property("section").get("title") == "Albums for you")
+                            sections.setProperty("contentY", again.mapToItem(sections.property("contentItem"), QPointF(0, 0)).y() - 24)
+                            QTest.qWait(80)
+                            assert not any(item.metaObject().className().startswith("Link") and item.objectName() != "cardArtist" for card in visual_items(again) if card.metaObject().className().startswith("MediaCard") for item in visual_items(card))
                             if args.output_dir:
                                 args.output_dir.mkdir(parents=True, exist_ok=True)
-                                assert window.grabWindow().save(str(args.output_dir / "home-mixed-shelf.png"))
-                            # Keyboard focus rings a card; a click on its artwork opens the playlist without a ring.
+                                assert window.grabWindow().save(str(args.output_dir / "home-cards-shelf.png"))
                             card = next(item for item in visual_items(again) if item.metaObject().className().startswith("MediaCard") and fully_visible(item))
                             card.forceActiveFocus(Qt.FocusReason.TabFocusReason)
                             QTest.qWait(20)
@@ -694,7 +719,7 @@ def main():
                             assert not card.property("activeFocus")
                             QTest.mouseRelease(window, Qt.MouseButton.LeftButton, pos=artwork)
                             QTest.qWait(80)
-                            assert view.route == "playlist", view.route
+                            assert view.route == "album", view.route
                             shell.navigate("Home")
                             QTest.qWait(80)
                             sections = window.findChild(QObject, "browseSections")
