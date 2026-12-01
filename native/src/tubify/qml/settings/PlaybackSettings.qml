@@ -32,7 +32,7 @@ SettingsPage {
             enabled: !!playerState.audioOptions.available || checked
             onToggled: playbackOptions.setSpeakerFill(checked)
         }
-        SettingsNote { text: playerState.audioOptions.message || "Play a stereo song on a 5.1 or 7.1 output to use speaker fill." }
+        SettingsNote { objectName: "speakerFillStatus"; text: playerState.audioOptions.message || "" }
         AppButton {
             objectName: "retrySpeakerFill"
             visible: !!playerState.audioOptions.failed
@@ -45,7 +45,6 @@ SettingsPage {
             checked: playbackOptions.skipDisliked
             onToggled: playbackOptions.setSkipDisliked(checked)
         }
-        SettingsNote { text: "Changing skip behavior leaves the current song playing. Previous remains available." }
     }
     }
 }

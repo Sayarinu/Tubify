@@ -33,12 +33,6 @@ SettingsPage {
             spacing: Theme.space3
             SettingsHeading { text: "Download To" }
             DownloadStyleChoice {}
-            SettingsNote {
-                objectName: "downloadStyleDescription"
-                text: downloadsState.downloadStyle === "files"
-                    ? "Each download is saved as a tagged audio file, with artwork, in the folder below. Tubify plays it from there, and other apps and devices can use it too. Switching moves your existing downloads into the folder without downloading them again."
-                    : "Downloads are kept privately inside Tubify and play without a connection, even when you're signed out. Switching copies any audio files back into Tubify and leaves them in their folder."
-            }
             Rectangle { Layout.fillWidth: true; height: 1; color: themeState.borderSubtle }
             // The space downloads take in the chosen style, then anything still on its way between the two.
             SettingsHeading { text: "Storage" }
@@ -73,10 +67,8 @@ SettingsPage {
             }
             Rectangle { Layout.fillWidth: true; height: 1; color: themeState.borderSubtle }
             SettingsCheckBox { objectName: "downloadVideosOption"; text: "Also Download Music Videos"; checked: downloadsState.downloadVideos; onToggled: downloadsState.setDownloadVideos(checked) }
-            SettingsNote { text: "Songs that have a music video download it too, at up to 720p, so the Video switch works offline. A video takes about ten times the space of its song. Applies to new downloads; choose Refresh Download to add videos to one you have." }
             Rectangle { Layout.fillWidth: true; height: 1; color: themeState.borderSubtle }
             SettingsHeading { text: "Audio Files Folder" }
-            SettingsNote { text: "Where audio files are saved. In either style, choose Save as Audio Files from a song, album or playlist's menu to save it here too." }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.space3
@@ -84,7 +76,6 @@ SettingsPage {
                 AppButton { objectName: "audioFilesFolderChange"; text: "Change…"; onClicked: folderDialog.open() }
                 AppButton { text: "Open"; onClicked: downloadsState.openFilesFolder() }
             }
-            SettingsNote { text: "Saved files belong to you. Tubify never overwrites or moves them, and they appear in Local Music." }
         }
     }
 }
