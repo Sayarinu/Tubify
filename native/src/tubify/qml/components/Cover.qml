@@ -20,6 +20,7 @@ Rectangle {
     // shows (often 120 or 226 px from the catalog) asks for the size bucket that fills it instead,
     // using the same buckets as artwork_sources.py so the disk cache shares the answers.
     readonly property string sharpSource: {
+        if (physicalSize > 0 && root.source.indexOf("https://music.youtube.com/image/mixart?r=") === 0) return mixartAt(root.source, physicalSize)
         var match = /^(https:\/\/(?:lh\d+\.googleusercontent\.com|yt\d+\.(?:ggpht|googleusercontent)\.com)\/[^=?#\s]+)=([a-zA-Z0-9_-]*)$/.exec(root.source)
         if (!match || physicalSize <= 0) return root.source
         var w = /(?:^|-)w(\d+)/.exec(match[2]), h = /(?:^|-)h(\d+)/.exec(match[2]), s = /(?:^|-)s(\d+)/.exec(match[2])
@@ -27,6 +28,31 @@ Rectangle {
         if (current < 0 || current >= physicalSize) return root.source
         var size = [256, 544, 1080, 1440, 2048].find(value => value >= physicalSize) || 2048
         return match[1] + "=w" + size + "-h" + size + "-l90-rj"
+    }
+    // Mix covers (YouTube Music's mixart) are drawn at the size their r= message opens with: field 2 (width)
+    // and field 3 (height). Every bucket is a 2-byte varint, so those six bytes are exactly the first
+    // eight base64 characters, and only they change. artwork_sources.py does the same for the worker.
+    function mixartAt(url, pixels) {
+        var prefix = "https://music.youtube.com/image/mixart?r="
+        var code = url.slice(prefix.length)
+        var alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+        if (!/^[A-Za-z0-9_-]{9,}$/.test(code)) return url
+        var bits = 0, value = 0, bytes = []
+        for (var i = 0; i < 8; i++) {
+            value = (value << 6) | alphabet.indexOf(code[i]); bits += 6
+            if (bits >= 8) { bits -= 8; bytes.push((value >> bits) & 0xFF) }
+        }
+        var twoByte = (low, high) => (low & 0x80) && !(high & 0x80)
+        if (bytes[0] !== 0x10 || bytes[3] !== 0x18 || !twoByte(bytes[1], bytes[2]) || !twoByte(bytes[4], bytes[5])) return url
+        var current = (bytes[1] & 0x7F) | (bytes[2] << 7)
+        if (current >= pixels) return url
+        var size = [256, 544, 1080, 1440, 2048].find(value => value >= pixels) || 2048
+        var out = [0x10, (size & 0x7F) | 0x80, size >> 7, 0x18, (size & 0x7F) | 0x80, size >> 7], head = ""
+        for (var j = 0; j < 6; j += 3) {
+            var group = (out[j] << 16) | (out[j + 1] << 8) | out[j + 2]
+            head += alphabet[(group >> 18) & 63] + alphabet[(group >> 12) & 63] + alphabet[(group >> 6) & 63] + alphabet[group & 63]
+        }
+        return prefix + head + code.slice(8)
     }
     readonly property string displaySource: sharpSource !== failedSource ? sharpSource : source
     onPhysicalSizeChanged: requestUpgrade(true)

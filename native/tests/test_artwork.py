@@ -55,3 +55,30 @@ def test_artwork_sizes_snap_to_shared_buckets():
     values = [{"url": "https://lh3.googleusercontent.com/abc123=w120-h120"}]
     # Different windows and scales request the same URL, so the disk cache answers.
     assert resized(values, 601) == resized(values, 1000) == [{"url": "https://lh3.googleusercontent.com/abc123=w1080-h1080-l90-rj", "width": 1080, "height": 1080}]
+
+
+def mixart(size, rest=b"2\x08\x08\x01\x1a\x04mixA"):
+    import base64
+
+    def varint(number):
+        out = bytearray()
+        while True:
+            low, number = number & 0x7F, number >> 7
+            out.append(low | (0x80 if number else 0))
+            if not number:
+                return bytes(out)
+
+    body = b"\x10" + varint(size) + b"\x18" + varint(size) + rest
+    return "https://music.youtube.com/image/mixart?r=" + base64.urlsafe_b64encode(body).decode().rstrip("=")
+
+
+def test_mix_artwork_is_resized_like_google_artwork():
+    from tubify.artwork.artwork_sources import choose, resized, with_resized
+
+    values = [{"url": mixart(200), "width": 200, "height": 200}, {"url": mixart(600), "width": 600, "height": 600}]
+    # YouTube Music renders a mix cover at whatever size its URL asks for, keeping everything else.
+    assert resized(values, 1000) == [{"url": mixart(1080), "width": 1080, "height": 1080}]
+    assert choose(with_resized(values, 1300), 1300) == {"url": mixart(1440), "width": 1440, "height": 1440}
+    assert with_resized(values, 500) == values
+    # An address that isn't a well-formed mix cover is left alone.
+    assert resized([{"url": "https://music.youtube.com/image/mixart?r=bm90LWEtbWl4", "width": 600, "height": 600}], 1000) == []

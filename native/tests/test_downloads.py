@@ -227,6 +227,17 @@ def test_download_saves_largest_original_and_variants_for_offline_covers(service
     assert factory.calls == [IDS[0]]
 
 
+def test_download_saves_its_cover_at_full_size_when_the_source_can_be_resized(service):
+    service, factory = service
+    fetched = []
+    service.artwork_fetch = lambda url, folder: fetched.append(url) or ""
+    small = "https://lh3.googleusercontent.com/cover123=w544-h544-l90-rj"
+    identifier = service.schedule({"kind": "song", "id": IDS[0], "title": "Fixture", "thumbnail": small, "largeThumbnail": small,
+                                   "artworkVariants": [{"url": small, "width": 544, "height": 544}]})
+    service.run(identifier)
+    assert fetched and set(fetched) == {"https://lh3.googleusercontent.com/cover123=w1440-h1440-l90-rj"}
+
+
 def test_run_queue_downloads_every_queued_collection_in_one_call(service):
     service, factory = service
     notified = []

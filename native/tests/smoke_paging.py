@@ -230,6 +230,18 @@ def main():
                 assert wait(lambda: find("browseSections") and find("browseSections").property("count") == 12)
                 home = find("browseSections")
                 QTest.qWait(100)
+                # A mix cover asks YouTube Music for the size that fills it, as artwork_sources does for downloads.
+                import base64
+                from tubify.artwork.artwork_sources import resized
+                head = lambda size: bytes([0x10, (size & 0x7F) | 0x80, size >> 7, 0x18, (size & 0x7F) | 0x80, size >> 7])
+                small = "https://music.youtube.com/image/mixart?r=" + base64.urlsafe_b64encode(head(130) + b"2\x08\x08\x01\x1a\x04mixA").decode().rstrip("=")
+                cover = max((item for item in visual_items(window.contentItem()) if item.metaObject().className().startswith("Cover") and item.isVisible()), key=lambda item: item.property("physicalSize"))
+                assert cover.property("physicalSize") > 100
+                original = cover.property("source")
+                cover.setProperty("source", small)
+                expected = resized([{"url": small, "width": 130, "height": 130}], cover.property("physicalSize"))[0]["url"]
+                assert cover.property("sharpSource") == expected != small, (cover.property("sharpSource"), expected)
+                cover.setProperty("source", original)
                 home.setProperty("contentY", 1500.0)
                 button = next(item for item in visual_items(window.contentItem()) if item.objectName() == "navigationButton-Home")
                 assert QMetaObject.invokeMethod(button, "clicked")
