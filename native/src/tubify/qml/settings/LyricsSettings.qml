@@ -39,17 +39,20 @@ SettingsPage {
             Rectangle { Layout.fillWidth: true; height: 1; color: themeState.borderSubtle }
             SettingsHeading { text: "Display" }
             SettingsCheckBox { objectName: "lyricTimestampsOption"; text: "Show Timestamps"; checked: lyricState.options.timestamps; onClicked: lyricState.setOption("timestamps", checked) }
-            RowLayout {
-                Label { text: "Timing Style"; color: themeState.foreground }
+            // A label over a full-width dropdown, as Updates lays out its channel.
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.space2
+                Label { objectName: "lyricStyleLabel"; text: "Timing Style"; color: themeState.foreground }
                 ThemedComboBox {
                     objectName: "lyricStyleOption"
                     Layout.fillWidth: true
                     model: ["Line", "Word", "Syllable"]
                     currentIndex: ["line", "word", "syllable"].indexOf(lyricState.options.style)
+                    Accessible.name: "Timing style"
                     onActivated: lyricState.setOption("style", ["line", "word", "syllable"][currentIndex])
                 }
             }
-            SettingsNote { text: "Word and syllable highlighting use supplied timestamps only. Other lyrics keep line highlighting." }
             SettingsCheckBox { text: "Open Lyrics When a Song Starts"; checked: lyricState.options.autoOpen; onClicked: lyricState.setOption("autoOpen", checked) }
             Rectangle { Layout.fillWidth: true; height: 1; color: themeState.borderSubtle }
             SettingsHeading { text: "Better Lyrics API Key" }
