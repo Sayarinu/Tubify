@@ -3,17 +3,22 @@ import "../Theme.js" as Theme
 import "../ShelfLayout.js" as ShelfLayout
 
 // Home's first block: two rows of compact tiles from Listen again, then songs played this session.
+// Those session songs are taken when Home opens or its feed refreshes, so playing on never changes a tile.
 // A tile plays its song, album or playlist (an artist opens instead); More or a right-click opens its menu.
 Item {
     id: root
     objectName: "quickAccess"
     property var items: []
     property var recent: []
+    property var shownRecent: []
+    function takeRecent() { shownRecent = (recent || []).slice() }
+    Component.onCompleted: takeRecent()
+    onItemsChanged: takeRecent()
     readonly property int columns: ShelfLayout.quickColumns(width)
     readonly property real tileWidth: Theme.span(width, columns, Theme.space3)
     readonly property var entries: {
         var seen = {}, values = []
-        var sources = (items || []).concat(recent || [])
+        var sources = (items || []).concat(shownRecent)
         for (var i = 0; i < sources.length && values.length < columns * 2; i++) {
             var media = sources[i]
             var key = (media.kind || "song") + ":" + (media.videoId || media.id || media.title || "")
