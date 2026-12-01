@@ -96,12 +96,14 @@ FocusScope {
                     required property var modelData
                     required property int index
                     height: metadata.height; spacing: 0
+                    readonly property real artistRoom: Math.max(0, metadata.width - x - separator.implicitWidth)
                     Link {
+                        width: Math.min(implicitWidth, parent.artistRoom)
                         text: modelData.name || ""; font.pixelSize: Theme.body
                         linked: !!text && (!root.localSong || root.hasLocal)
                         onActivated: root.localSong ? localState.openArtist(root.media.localId) : browseState.openArtist(modelData)
                     }
-                    Text { text: index < root.artistItems.length - 1 ? " • " : ""; color: themeState.secondary; font.pixelSize: Theme.body }
+                    Text { id: separator; text: index < root.artistItems.length - 1 ? " • " : ""; color: themeState.secondary; font.pixelSize: Theme.body }
                 }
             }
             Text {
