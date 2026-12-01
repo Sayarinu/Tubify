@@ -99,7 +99,7 @@ ApplicationWindow {
     Loader {
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: volumeRow.bottom; anchors.topMargin: Theme.space3; anchors.bottom: parent.bottom
         active: trayState.queueOpen
-        sourceComponent: QueuePane { showCloseButton: false }
+        sourceComponent: QueuePane {}
     }
         }
     }

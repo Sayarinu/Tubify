@@ -7,7 +7,6 @@ import "../components"
 Item {
     id: root
     objectName: "queuePane"
-    property bool showCloseButton: true
     property real gutter: Theme.space4
     property var draggedTrack: ({})
     property string draggingKey: ""
@@ -22,6 +21,10 @@ Item {
     readonly property var queueModel: playerState.queueModel
     readonly property var currentEntry: queueModel.current
     readonly property bool dragging: draggingKey.length > 0
+    // Every row, the pinned one included, keeps this slot at the right edge so trailing controls share one column.
+    readonly property real handleSlot: Theme.space5
+    // Pending additions show here rather than as a toast while the queue is open.
+    readonly property var inlineMessages: browseState.queueBusy ? [browseState.queueMessage] : []
     Component.onCompleted: queueModel.watch()
     Component.onDestruction: queueModel.release()
     // An empty "Next in queue" section stays hidden; while dragging, the drop band stands in for it.
@@ -105,68 +108,97 @@ Item {
         }
     }
 
+    // Count, length and Autoplay sit above the pinned song in the dock and in the tray alike: the
+    // dock header's tabs leave too little room for them at the narrowest panel widths.
     Item {
-        id: nowPanel
-        objectName: "queueNowPlayingPanel"
+        id: queueHeader
+        objectName: "queueHeaderBar"
         x: root.gutter
         width: queueList.width
-        height: nowHeading.height + nowContent.height + autoplaySwitch.height + 8
-        Item {
-            id: nowHeading
-            width: parent.width; height: 36
-            Text {
-                text: "Now playing"
-                color: themeState.foreground
-                font.pixelSize: Theme.title
-                font.bold: true
-                y: 12
-            }
-            IconButton {
-                objectName: "queueCollapseButton"
-                visible: root.showCloseButton
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                size: "md"
-                iconName: "right"
-                tip: "Close Queue"
-                onClicked: appState.toggleQueue()
-            }
-        }
-        Item {
-            id: nowContent
-            y: nowHeading.height
-            width: parent.width
-            height: 68
-            SongRow {
-                objectName: "queueSidebarSong-" + (root.currentEntry.key || "current")
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: 64
-                visible: playerState.hasTrack
-                queueRow: true
-                media: root.currentEntry
-                menuContext: root.currentEntry.key ? ({queueKey: root.currentEntry.key}) : ({})
-                onActivated: if (root.currentEntry.key) playerState.selectKey(root.currentEntry.key)
-            }
-            Text {
-                y: 18
-                visible: !playerState.hasTrack
-                text: "Choose a song to start listening"
-                width: parent.width
-                elide: Text.ElideRight
-                color: themeState.secondary
-                font.pixelSize: Theme.body
-            }
+        height: autoplaySwitch.height
+        Text {
+            objectName: "queueSummary"
+            anchors.left: parent.left
+            anchors.right: autoplaySwitch.left; anchors.rightMargin: Theme.space2
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.queueModel.summary
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: themeState.textSecondary
+            font.pixelSize: Theme.small
         }
         ThemedSwitch {
             id: autoplaySwitch
             objectName: "queueAutoplay"
-            y: nowContent.y + nowContent.height; width: parent.width
+            anchors.right: parent.right
             text: "Autoplay"
             checked: playerState.autoplay
             Accessible.name: "Autoplay similar music"
             Accessible.description: checked ? "On. Play similar music after the queue." : "Off. Stop when the queue ends."
             onClicked: playerState.toggleAutoplay()
+        }
+    }
+    Item {
+        id: nowPanel
+        objectName: "queueNowPlayingPanel"
+        x: root.gutter
+        y: queueHeader.height
+        width: queueList.width
+        height: Theme.rowSong
+        RowHighlight {
+            anchors.fill: parent
+            visible: playerState.hasTrack
+            hovered: true
+        }
+        SongRow {
+            objectName: "queueSidebarSong-" + (root.currentEntry.key || "current")
+            anchors.fill: parent
+            trailingInset: root.handleSlot
+            visible: playerState.hasTrack
+            queueRow: true
+            media: root.currentEntry
+            menuContext: root.currentEntry.key ? ({queueKey: root.currentEntry.key}) : ({})
+            onActivated: if (root.currentEntry.key) playerState.selectKey(root.currentEntry.key)
+        }
+        Text {
+            anchors.fill: parent
+            visible: !playerState.hasTrack
+            text: "Choose a song to start listening"
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+            color: themeState.textSecondary
+            font.pixelSize: Theme.body
+        }
+    }
+    Item {
+        id: addingStatus
+        objectName: "queueAddingStatus"
+        x: root.gutter
+        y: nowPanel.y + nowPanel.height
+        width: queueList.width
+        height: browseState.queueBusy ? Theme.rowCompact : 0
+        visible: browseState.queueBusy
+        Text {
+            objectName: "queueAddingText"
+            anchors.left: parent.left
+            anchors.right: cancelAdding.left; anchors.rightMargin: Theme.space2
+            anchors.verticalCenter: parent.verticalCenter
+            text: browseState.queueMessage
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: themeState.textSecondary
+            font.pixelSize: Theme.body
+        }
+        AppButton {
+            id: cancelAdding
+            objectName: "queueAddingCancel"
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            variant: "tertiary"
+            size: "sm"
+            text: "Cancel"
+            Accessible.name: "Cancel adding songs to the queue"
+            onClicked: browseState.cancelQueueAdditions()
         }
     }
 
@@ -175,7 +207,7 @@ Item {
         objectName: "queueUpcomingList"
         WheelScroll { view: queueList }
         anchors.fill: parent
-        anchors.topMargin: nowPanel.height
+        anchors.topMargin: addingStatus.y + addingStatus.height
         anchors.leftMargin: root.gutter
         anchors.rightMargin: root.gutter
         clip: true
@@ -219,7 +251,7 @@ Item {
             property bool dropTarget: root.dropIndex === index && root.draggingKey !== modelData.key
             readonly property bool actionsShown: rowHover.hovered || activeFocus || root.draggingKey === modelData.key
             width: queueList.width
-            height: songRow ? 64 : modelData.rowType === "empty" ? 72 : 44
+            height: songRow ? Theme.rowSong : modelData.rowType === "empty" ? 72 : Theme.rowCompact
             opacity: songRow && root.draggingKey === modelData.key ? 0.38 : 1
             function focusEntry() { if (songRow) song.forceActiveFocus() }
             HoverHandler { id: rowHover }
@@ -239,10 +271,10 @@ Item {
             AppButton {
                 id: clearQueue
                 objectName: modelData.rowType === "manualHeading" ? "queueClearButton" : ""
-                visible: modelData.rowType === "manualHeading" && (playerState.manualCount > 0 || browseState.queueBusy)
+                visible: modelData.rowType === "manualHeading" && playerState.manualCount > 0
                 variant: "tertiary"
                 size: "sm"
-                text: browseState.queueBusy ? "Cancel" : "Clear queue"
+                text: "Clear queue"
                 Accessible.name: "Clear queued songs and cancel pending additions"
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
@@ -284,8 +316,7 @@ Item {
                 visible: queueEntry.songRow
                 focus: queueEntry.songRow
                 anchors.fill: parent
-                // The text runs under the drag handle's space until the handle shows.
-                anchors.rightMargin: queueEntry.actionsShown ? Theme.iconButtonSmall : 0
+                trailingInset: root.handleSlot
                 actionsHeld: queueEntry.actionsShown
                 reorderable: queueEntry.songRow
                 queueRow: true
@@ -315,18 +346,27 @@ Item {
                 }
                 onActiveFocusChanged: if (activeFocus) { queueList.currentIndex = queueEntry.index; queueList.focusKey = queueEntry.modelData.key }
             }
-            IconButton {
+            // Drag only: the row's More button opens the menu, and Alt+arrows reorder from the keyboard.
+            Item {
                 objectName: queueEntry.songRow ? "queueSidebarDrag-" + queueEntry.modelData.key : ""
                 visible: queueEntry.songRow
-                // Hidden at rest only: it stays clickable, draggable and focusable.
+                // Hidden at rest only: it stays draggable.
                 opacity: queueEntry.actionsShown ? 1 : 0
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                size: "sm"
-                quiet: true
-                iconName: "drag"
-                tip: "Reorder song: Alt+Up/Down; Alt+Right moves to queued songs"
-                onClicked: appState.showMenu(queueEntry.modelData, {queueKey: queueEntry.modelData.key})
+                width: root.handleSlot
+                height: Theme.iconButtonSmall
+                Accessible.ignored: true
+                Symbol {
+                    anchors.centerIn: parent
+                    width: Theme.iconSmall; height: width
+                    name: "drag"
+                    color: dragHover.hovered ? themeState.foreground : themeState.textSecondary
+                }
+                HoverHandler { id: dragHover; cursorShape: Qt.OpenHandCursor }
+                ToolTip.text: "Drag to reorder. Alt+Up/Down moves the song; Alt+Right moves it to queued songs"
+                ToolTip.visible: dragHover.hovered && !root.dragging
+                ToolTip.delay: 600
                 DragHandler {
                     target: null
                     onCentroidChanged: if (active) { root.lastHandlePosition = centroid.scenePosition; root.updateDrag(root.lastHandlePosition.x, root.lastHandlePosition.y) }

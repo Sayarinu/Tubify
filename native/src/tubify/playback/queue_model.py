@@ -3,8 +3,22 @@
 from PySide6.QtCore import Property, Qt, Signal, Slot
 
 from ..catalog.page_model import PageModel
+from ..util import parse_duration
 
 MANUAL = "Next in queue"
+
+
+def summary_label(count, seconds):
+    """"12 songs · 48 min" for the songs after the current one; empty when there are none."""
+    if not count:
+        return ""
+    songs = f"{count:,} song" + ("" if count == 1 else "s")
+    minutes = max(1, round(seconds / 60)) if seconds else 0
+    if not minutes:
+        return songs
+    hours, minutes = divmod(minutes, 60)
+    length = f"{hours:,} hr {minutes} min" if hours and minutes else f"{hours:,} hr" if hours else f"{minutes} min"
+    return f"{songs} · {length}"
 
 
 class QueueModel(PageModel):
@@ -22,10 +36,12 @@ class QueueModel(PageModel):
 
     currentChanged = Signal()
     manualBusyChanged = Signal()
+    summaryChanged = Signal()
 
     def __init__(self, playback, parent=None):
         super().__init__(parent)
         self._playback, self._watchers, self._busy, self._current = playback, 0, False, {}
+        self._summary = ""
         playback.entriesChanged.connect(self._refresh)
 
     def roleNames(self):
@@ -58,6 +74,8 @@ class QueueModel(PageModel):
         entries = self._playback.entries
         current = next((entry for entry in entries if entry["current"]), {})
         self.sync(self.rows_for(entries))
+        upcoming = [entry for entry in entries if not entry["current"]]
+        self._set_summary(summary_label(len(upcoming), sum(parse_duration(entry.get("duration")) for entry in upcoming)))
         if current != self._current:
             self._current = current
             self.currentChanged.emit()
@@ -76,6 +94,17 @@ class QueueModel(PageModel):
         if not self._watchers:
             self.sync([], reset=True)
             self._current = {}
+            self._set_summary("")
+
+    def _set_summary(self, summary):
+        if summary != self._summary:
+            self._summary = summary
+            self.summaryChanged.emit()
+
+    @Property(str, notify=summaryChanged)
+    def summary(self):
+        """How many songs come after the current one and how long they last, for the panel header."""
+        return self._summary
 
     @Property("QVariantMap", notify=currentChanged)
     def current(self):
