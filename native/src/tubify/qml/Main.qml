@@ -21,7 +21,7 @@ ApplicationWindow {
     minimumHeight: 620
     title: appState.fixtureMode ? "Tubify · Visual Fixture" : "Tubify"
     color: themeState.background
-    font.pixelSize: Theme.textBody
+    font.pixelSize: Theme.body
     palette.window: themeState.surface
     palette.base: themeState.background
     palette.alternateBase: themeState.surface
@@ -60,7 +60,7 @@ ApplicationWindow {
     onCompactNavigationChanged: navigationDrawer.close()
     readonly property bool panelOpen: appState.panel !== ""
     // The panel card keeps the player bar's margin from the window edge, from the bar and from the page.
-    readonly property real panelGap: 12
+    readonly property real panelGap: Theme.space3
     // The panel never takes the last 480 px from the page; below that it stops at its 280 px minimum.
     readonly property real panelBudget: Math.max(280, uiRoot.width - navigationEdge.width - 480 - 2 * panelGap)
     readonly property real panelWidth: Math.min(appState.panelWidth, panelBudget)
@@ -256,14 +256,14 @@ ApplicationWindow {
         color: renewing ? themeState.surface : Qt.tint(themeState.surface, Qt.alpha(themeState.error, 0.16))
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: reconnectBanner.renewing ? themeState.border : Qt.alpha(themeState.error, 0.4) }
         Text {
-            anchors.left: parent.left; anchors.leftMargin: 24
-            anchors.right: reconnectButton.left; anchors.rightMargin: 16
+            anchors.left: parent.left; anchors.leftMargin: Theme.space5
+            anchors.right: reconnectButton.left; anchors.rightMargin: Theme.space4
             anchors.verticalCenter: parent.verticalCenter
             text: reconnectBanner.renewing ? "Reconnecting to YouTube Music…" : "Reconnect your account. Downloaded music remains available."
             textFormat: Text.PlainText
-            color: themeState.foreground; font.pixelSize: Theme.textBody; elide: Text.ElideRight
+            color: themeState.foreground; font.pixelSize: Theme.body; elide: Text.ElideRight
         }
-        AppButton { id: reconnectButton; visible: !reconnectBanner.renewing; variant: "primary"; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; text: accountState.signInAvailable ? "Sign In Again" : "Reconnect"; enabled: !accountState.busy && !accountState.signingIn; onClicked: accountState.signInAvailable ? accountState.signIn() : appState.openAccount() }
+        AppButton { id: reconnectButton; visible: !reconnectBanner.renewing; variant: "primary"; anchors.right: parent.right; anchors.rightMargin: Theme.space4; anchors.verticalCenter: parent.verticalCenter; text: accountState.signInAvailable ? "Sign In Again" : "Reconnect"; enabled: !accountState.busy && !accountState.signingIn; onClicked: accountState.signInAvailable ? accountState.signIn() : appState.openAccount() }
     }
 
     Item {
@@ -448,7 +448,7 @@ ApplicationWindow {
                 anchors.topMargin: panelHeader.height
                 transform: Translate { x: panelPages.shift }
                 // Each pane is built only while the panel shows it, including its slide out.
-                Loader { active: sidePanel.visible && sidePanel.shownPage === "Lyrics"; anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16; sourceComponent: LyricsPane {} }
+                Loader { active: sidePanel.visible && sidePanel.shownPage === "Lyrics"; anchors.fill: parent; anchors.leftMargin: Theme.space4; anchors.rightMargin: Theme.space4; sourceComponent: LyricsPane {} }
                 Loader { active: sidePanel.visible && sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Queue"; anchors.fill: parent; sourceComponent: QueuePane { showCloseButton: false } }
                 Loader { active: sidePanel.visible && sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Recently played"; anchors.fill: parent; sourceComponent: RecentlyPlayedPane {} }
                 Loader { active: sidePanel.visible && sidePanel.shownPage === "NowPlaying"; anchors.fill: parent; sourceComponent: NowPlayingPane {} }
@@ -486,15 +486,15 @@ ApplicationWindow {
     PlayerBar {
         id: player
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        anchors.margins: 12
+        anchors.margins: Theme.space3
     }
 
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: player.top; anchors.bottomMargin: 16
+        anchors.bottom: player.top; anchors.bottomMargin: Theme.space4
         width: Math.min(600, uiRoot.width - 80); height: playbackMessage.implicitHeight + 24
-        radius: 6; color: themeState.hover; visible: playbackMessage.text.length > 0
-        Text { id: playbackMessage; anchors.fill: parent; anchors.margins: 12; text: browseState.queueMessage || actionsState.message || libraryState.message || playerState.message || downloadsState.message; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.foreground; font.pixelSize: Theme.textBody }
+        radius: Theme.radiusSurface; color: themeState.hover; visible: playbackMessage.text.length > 0
+        Text { id: playbackMessage; anchors.fill: parent; anchors.margins: Theme.space3; text: browseState.queueMessage || actionsState.message || libraryState.message || playerState.message || downloadsState.message; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.foreground; font.pixelSize: Theme.body }
     }
 
     AccountDialog { id: accountDialog }

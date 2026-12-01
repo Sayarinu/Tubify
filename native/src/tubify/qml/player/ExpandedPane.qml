@@ -18,7 +18,7 @@ Item {
     readonly property var album: typeof track.album === "object" && track.album ? track.album : ({})
     readonly property string albumName: typeof track.album === "string" ? track.album : album.name || track.albumName || track.albumTitle || ""
     readonly property string albumId: album.id || album.browseId || ""
-    readonly property real coverSize: Math.max(80, Math.min(stageWidth - 48, height - metadata.height - 64 - (modeSwitch.visible ? 52 : 0), 720))
+    readonly property real coverSize: Math.max(80, Math.min(stageWidth - 48, height - metadata.height - 64 - (modeSwitch.visible ? modeSwitch.height + Theme.space5 : 0), 720))
     // Music videos play here once they have a picture; leaving the expanded player returns to audio only.
     readonly property bool videoShown: playerState.showingVideo
     readonly property real videoWidth: Math.max(160, Math.min(stageWidth - 48, (height - metadata.height - 116) * 16 / 9, 1280))
@@ -36,30 +36,23 @@ Item {
         x: (root.width - root.slidingInset - width) / 2
         anchors.verticalCenter: parent.verticalCenter
         width: Math.min(root.stageWidth - 48, 760)
-        spacing: 24
-        Row {
+        spacing: Theme.space5
+        SegmentedToggle {
             id: modeSwitch
             objectName: "videoModeSwitch"
             anchors.horizontalCenter: parent.horizontalCenter
             visible: playerState.videoAvailable
-            spacing: 4
-            Repeater {
-                model: [{ label: "Song", video: false }, { label: "Video", video: true }]
-                delegate: FilterChip {
-                    required property var modelData
-                    selected: playerState.videoPreferred === modelData.video
-                    text: modelData.label; height: 32; leftPadding: 18; rightPadding: 18
-                    Accessible.name: "Play " + modelData.label.toLowerCase()
-                    onClicked: playerState.setVideoPreferred(modelData.video)
-                }
-            }
+            Accessible.name: "Play song or video"
+            options: [{value: "song", label: "Song", description: "Play the song"}, {value: "video", label: "Video", description: "Play the music video"}]
+            current: playerState.videoPreferred ? "video" : "song"
+            onChosen: value => playerState.setVideoPreferred(value === "video")
         }
         Item {
             objectName: "videoStage"
             anchors.horizontalCenter: parent.horizontalCenter
             visible: root.videoShown
             width: root.videoWidth; height: width * 9 / 16
-            Rectangle { anchors.fill: parent; radius: Theme.radiusMedium; color: "black" }
+            Rectangle { anchors.fill: parent; radius: Theme.radiusArt; color: "black" }
             VideoSurface {
                 objectName: "videoSurface"
                 anchors.fill: parent
@@ -72,7 +65,7 @@ Item {
             objectName: "immersiveArtwork"
             anchors.horizontalCenter: parent.horizontalCenter
             visible: !root.videoShown
-            width: root.coverSize; height: width; radius: Theme.radiusMedium
+            width: root.coverSize; height: width; radius: Theme.radiusArt
             largeArtwork: true
             media: root.track
             source: root.track.largeThumbnail || root.track.thumbnail || ""
@@ -108,7 +101,7 @@ Item {
         Column {
             id: metadata
             width: parent.width
-            spacing: 4
+            spacing: Theme.space1
             Link {
                 id: title
                 objectName: "immersiveTrackTitle"
@@ -117,7 +110,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 text: root.track.title || "Nothing Playing"
                 restColor: themeState.foreground
-                font.pixelSize: root.stageWidth < 600 ? 24 : 32; font.bold: true
+                font.pixelSize: root.stageWidth < 600 ? Theme.section : Theme.page; font.bold: true
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 Accessible.role: Accessible.Button
@@ -146,10 +139,10 @@ Item {
                                 verticalAlignment: Text.AlignVCenter
                                 text: modelData.name || ""
                                 restColor: themeState.foreground
-                                font.pixelSize: 16
+                                font.pixelSize: Theme.title
                                 onActivated: browseState.openArtist(modelData)
                             }
-                            Text { visible: index < root.artists.length - 1; height: parent.height; text: "•"; color: themeState.secondary; font.pixelSize: 16; verticalAlignment: Text.AlignVCenter }
+                            Text { visible: index < root.artists.length - 1; height: parent.height; text: "•"; color: themeState.secondary; font.pixelSize: Theme.title; verticalAlignment: Text.AlignVCenter }
                         }
                     }
                 }

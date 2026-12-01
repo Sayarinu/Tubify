@@ -17,12 +17,12 @@ AbstractButton {
     onClicked: catalogState.sortBy(sortKey)
     contentItem: Row {
         id: row
-        spacing: 4
+        spacing: Theme.space1
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: root.label
             color: root.active || root.hovered ? themeState.foreground : themeState.secondary
-            font.pixelSize: Theme.textSmall; font.letterSpacing: 1; font.bold: root.active
+            font.pixelSize: Theme.small; font.letterSpacing: 1; font.bold: root.active
         }
         Symbol {
             anchors.verticalCenter: parent.verticalCenter
@@ -33,7 +33,7 @@ AbstractButton {
         }
     }
     background: Rectangle {
-        radius: 6
+        radius: Theme.radiusControl
         color: "transparent"
         border.width: root.visualFocus ? 2 : 0
         border.color: themeState.accent

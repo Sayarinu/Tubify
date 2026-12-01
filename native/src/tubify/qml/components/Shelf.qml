@@ -73,7 +73,7 @@ Item {
     Row {
         id: heading
         width: parent.width - actions.width - 24
-        spacing: Theme.spacingLarge
+        spacing: Theme.space4
         height: root.section.subtitle ? 56 : 40
         Avatar {
             width: 56; height: 56; visible: !!root.section.subtitle
@@ -81,14 +81,14 @@ Item {
         }
         Column {
             width: parent.width - (root.section.subtitle ? 72 : 0)
-            anchors.verticalCenter: parent.verticalCenter; spacing: 4
-            Text { width: parent.width; visible: !!root.section.subtitle; text: root.section.subtitle || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: themeState.secondary; font.pixelSize: Theme.textBody }
-            Text { width: parent.width; text: root.section.title || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: themeState.foreground; font.bold: true; font.pixelSize: 24 }
+            anchors.verticalCenter: parent.verticalCenter; spacing: Theme.space1
+            Text { width: parent.width; visible: !!root.section.subtitle; text: root.section.subtitle || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: themeState.secondary; font.pixelSize: Theme.body }
+            Text { width: parent.width; text: root.section.title || ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.section }
         }
     }
     Row {
         id: actions
-        anchors.right: parent.right; anchors.verticalCenter: heading.verticalCenter; spacing: Theme.spacingLarge
+        anchors.right: parent.right; anchors.verticalCenter: heading.verticalCenter; spacing: Theme.space4
         AppButton {
             id: more
             objectName: "shelfPrimaryAction"
@@ -104,9 +104,9 @@ Item {
         cacheBuffer: 0
         id: cards
         reuseItems: true
-        anchors.top: root.mixed ? collections.bottom : heading.bottom; anchors.topMargin: root.mixed ? 32 : root.rowMode ? 4 : 16
+        anchors.top: root.mixed ? collections.bottom : heading.bottom; anchors.topMargin: root.mixed ? Theme.space6 : root.rowMode ? Theme.space1 : Theme.space4
         width: parent.width; height: root.rowMode ? root.rowsHeight : Theme.cardHeight
-        clip: true; orientation: ListView.Horizontal; spacing: root.rowMode ? 28 : 24
+        clip: true; orientation: ListView.Horizontal; spacing: root.rowMode ? Theme.space6 : Theme.space5
         model: root.rowMode ? root.columnCount : (root.section.items || [])
         boundsBehavior: Flickable.StopAtBounds
         interactive: !root.grid
@@ -143,9 +143,9 @@ Item {
         reuseItems: true
         objectName: "shelfCollections"
         visible: root.mixed
-        anchors.top: heading.bottom; anchors.topMargin: 16
+        anchors.top: heading.bottom; anchors.topMargin: Theme.space4
         width: parent.width; height: root.mixed ? Theme.cardHeight : 0
-        clip: true; orientation: ListView.Horizontal; spacing: 24
+        clip: true; orientation: ListView.Horizontal; spacing: Theme.space5
         boundsBehavior: Flickable.StopAtBounds
         model: root.mixed ? root.collectionItems : []
         delegate: MediaCard {

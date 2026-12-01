@@ -18,7 +18,7 @@ SettingsPage {
         ColumnLayout {
             id: options
             width: optionsScroll.availableWidth
-            spacing: Theme.spacingLarge
+            spacing: Theme.space4
             SettingsCheckBox { objectName: "trayEnabledOption"; text: "Enable Tray Player"; checked: trayState.enabled; onToggled: trayState.setEnabled(checked) }
             Text { Layout.fillWidth: true; text: "Control music from the system tray. Pin the player to keep it open, or drag its title bar to move it."; color: themeState.secondary; wrapMode: Text.Wrap }
             AppButton { text: "Open Tray Player"; enabled: trayState.active; onClicked: { root.close(); trayState.showPlayer() } }

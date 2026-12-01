@@ -8,7 +8,7 @@ Item {
     id: root
     objectName: "queuePane"
     property bool showCloseButton: true
-    property real gutter: 16
+    property real gutter: Theme.space4
     property var draggedTrack: ({})
     property string draggingKey: ""
     property string dropKey: ""
@@ -117,7 +117,7 @@ Item {
             Text {
                 text: "Now playing"
                 color: themeState.foreground
-                font.pixelSize: 16
+                font.pixelSize: Theme.title
                 font.bold: true
                 y: 12
             }
@@ -155,7 +155,7 @@ Item {
                 width: parent.width
                 elide: Text.ElideRight
                 color: themeState.secondary
-                font.pixelSize: 13
+                font.pixelSize: Theme.body
             }
         }
         ThemedSwitch {
@@ -233,7 +233,7 @@ Item {
                 width: parent.width - (clearQueue.visible ? clearQueue.width + 8 : 0)
                 elide: Text.ElideRight
                 color: themeState.foreground
-                font.pixelSize: 16
+                font.pixelSize: Theme.title
                 font.bold: true
             }
             AppButton {
@@ -253,16 +253,15 @@ Item {
                 anchors.centerIn: parent
                 text: "No Upcoming Songs"
                 color: themeState.secondary
-                font.pixelSize: 13
+                font.pixelSize: Theme.body
             }
-            Rectangle {
+            RowHighlight {
                 objectName: songRow ? "queueSidebarRowHighlight-" + modelData.key : ""
                 visible: queueEntry.songRow
                 anchors.fill: parent
-                radius: 6
-                color: queueEntry.dropTarget ? themeState.selected : rowHover.hovered || queueEntry.activeFocus ? themeState.hover : "transparent"
-                border.color: queueEntry.dropTarget || queueEntry.activeFocus ? themeState.accent : "transparent"
-                border.width: queueEntry.dropTarget || queueEntry.activeFocus ? 1 : 0
+                selected: queueEntry.dropTarget
+                hovered: rowHover.hovered || queueEntry.activeFocus
+                focused: queueEntry.dropTarget || queueEntry.activeFocus
             }
             Rectangle {
                 objectName: songRow ? "queueSidebarDropBefore-" + modelData.key : ""
@@ -286,7 +285,7 @@ Item {
                 focus: queueEntry.songRow
                 anchors.fill: parent
                 // The text runs under the drag handle's space until the handle shows.
-                anchors.rightMargin: queueEntry.actionsShown ? 28 : 0
+                anchors.rightMargin: queueEntry.actionsShown ? Theme.iconButtonSmall : 0
                 actionsHeld: queueEntry.actionsShown
                 reorderable: queueEntry.songRow
                 queueRow: true
@@ -346,16 +345,16 @@ Item {
         visible: root.dragging
         x: queueList.x; y: queueList.y
         width: queueList.width; height: 44
-        radius: Theme.radiusSmall
+        radius: Theme.radiusControl
         color: root.dropToManual ? themeState.selected : themeState.surface
         border.color: root.dropToManual ? themeState.accent : themeState.border
         border.width: root.dropToManual ? 2 : 1
         Text {
             anchors.fill: parent
-            anchors.margins: 8
+            anchors.margins: Theme.space2
             text: root.dropToManual ? "Drop to queue" : "Drop here to add to queue"
             color: themeState.foreground
-            font.pixelSize: 13
+            font.pixelSize: Theme.body
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight

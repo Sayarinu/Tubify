@@ -19,13 +19,13 @@ Item {
     property bool showTitle: false
     // Rows match SongRow: 64px tall, cover inset from the row edge, text after the cover.
     property real rowHeight: 64
-    property real coverInset: 8
+    property real coverInset: Theme.space2
     property real coverSize: 48
-    property real textInset: coverSize > 0 ? coverInset + coverSize + 16 : coverInset
+    property real textInset: coverSize > 0 ? coverInset + coverSize + Theme.space4 : coverInset
     property bool showDuration: false
     // Shelves match Shelf.qml inside a list using shelfSpacing between delegates.
     property real headingHeight: 40
-    property real shelfSpacing: 80
+    property real shelfSpacing: Theme.space6
     // Grids match the page's GridView cells; each card fills its cell less the 24px gap.
     property real cellWidth: Theme.cardWidth + 24
     property real cellHeight: Theme.cardHeight + 24
@@ -64,7 +64,7 @@ Item {
             NumberAnimation { from: 0.5; to: 1; duration: 750; easing.type: Easing.InOutSine }
         }
 
-        Rectangle { visible: root.showTitle; y: 12; width: Math.min(parent.width, 320); height: 30; radius: Theme.radiusSmall; color: root.block }
+        Rectangle { visible: root.showTitle; y: 12; width: Math.min(parent.width, 320); height: 30; radius: Theme.radiusControl; color: root.block }
 
         Column {
             y: root.titleHeight; width: parent.width; spacing: 0
@@ -73,13 +73,13 @@ Item {
                 model: root.mode === "rows" ? Math.max(1, Math.ceil((root.height - root.titleHeight) / root.rowHeight)) : 0
                 Item {
                     width: parent.width; height: root.rowHeight
-                    Rectangle { x: root.coverInset; anchors.verticalCenter: parent.verticalCenter; width: root.coverSize; height: width; radius: 6; visible: root.coverSize > 0; color: root.block }
+                    Rectangle { x: root.coverInset; anchors.verticalCenter: parent.verticalCenter; width: root.coverSize; height: width; radius: Theme.radiusArtSmall; visible: root.coverSize > 0; color: root.block }
                     Column {
-                        x: root.textInset; anchors.verticalCenter: parent.verticalCenter; spacing: Theme.spacingSmall
-                        Rectangle { width: Math.max(0, Math.min(280, root.contentWidth * 0.4)); height: 12; radius: 6; color: root.block }
-                        Rectangle { width: Math.max(0, Math.min(180, root.contentWidth * 0.25)); height: 10; radius: 5; color: root.block; opacity: 0.7 }
+                        x: root.textInset; anchors.verticalCenter: parent.verticalCenter; spacing: Theme.space2
+                        Rectangle { width: Math.max(0, Math.min(280, root.contentWidth * 0.4)); height: 12; radius: height / 2; color: root.block }
+                        Rectangle { width: Math.max(0, Math.min(180, root.contentWidth * 0.25)); height: 10; radius: height / 2; color: root.block; opacity: 0.7 }
                     }
-                    Rectangle { visible: root.showDuration; anchors.right: parent.right; anchors.rightMargin: 56; anchors.verticalCenter: parent.verticalCenter; width: 32; height: 10; radius: 5; color: root.block; opacity: 0.7 }
+                    Rectangle { visible: root.showDuration; anchors.right: parent.right; anchors.rightMargin: Theme.iconButtonLarge + Theme.space2; anchors.verticalCenter: parent.verticalCenter; width: 32; height: 10; radius: height / 2; color: root.block; opacity: 0.7 }
                 }
             }
         }
@@ -90,10 +90,10 @@ Item {
             Repeater {
                 model: root.mode === "shelves" ? Math.max(1, Math.ceil((root.height - root.titleHeight + root.shelfSpacing) / (root.headingHeight + 16 + Theme.cardHeight + root.shelfSpacing))) : 0
                 Column {
-                    width: parent.width; spacing: Theme.spacingLarge
-                    Item { width: parent.width; height: root.headingHeight; Rectangle { anchors.verticalCenter: parent.verticalCenter; width: Math.min(parent.width, 220); height: 26; radius: Theme.radiusSmall; color: root.block } }
+                    width: parent.width; spacing: Theme.space4
+                    Item { width: parent.width; height: root.headingHeight; Rectangle { anchors.verticalCenter: parent.verticalCenter; width: Math.min(parent.width, 220); height: 26; radius: Theme.radiusControl; color: root.block } }
                     Row {
-                        width: parent.width; height: Theme.cardHeight; spacing: 24; clip: true
+                        width: parent.width; height: Theme.cardHeight; spacing: Theme.space5; clip: true
                         Repeater {
                             model: Math.max(1, Math.ceil((root.contentWidth + 24) / (Theme.cardWidth + 24)))
                             SkeletonCard { width: Theme.cardWidth; height: Theme.cardHeight; block: root.block }
@@ -117,8 +117,8 @@ Item {
     component SkeletonCard: Item {
         id: card
         property color block
-        Rectangle { id: art; width: parent.width; height: width; radius: Theme.radiusMedium; color: card.block }
-        Rectangle { y: art.height + 13; width: art.width * 0.7; height: 12; radius: 6; color: card.block }
-        Rectangle { y: art.height + 34; width: art.width * 0.45; height: 10; radius: 5; color: card.block; opacity: 0.7 }
+        Rectangle { id: art; width: parent.width; height: width; radius: Theme.radiusArt; color: card.block }
+        Rectangle { y: art.height + 13; width: art.width * 0.7; height: 12; radius: height / 2; color: card.block }
+        Rectangle { y: art.height + 34; width: art.width * 0.45; height: 10; radius: height / 2; color: card.block; opacity: 0.7 }
     }
 }

@@ -5,7 +5,7 @@
 // Colours are not here: they come from themeState (palette roles plus runtime roles such
 // as textSecondary, hoverOverlay and artTint, which are derived and never saved).
 
-// The app font (Roboto, 14 px) is set once in app.py; components inherit it.
+// The app font (Roboto, 13 px, Theme.body) is set once in app.py; components inherit it.
 var cardWidth = 208
 var cardHeight = 260
 function gutter(width) { return width > 1200 ? 40 : 24 }
@@ -74,15 +74,3 @@ var motionMedium = 200
 var motionSlow = 280
 function duration(ms, reduced) { return reduced ? 0 : ms }
 
-// Older names, kept with their current values until every caller moves to the tokens above.
-// Where a value differs from the nearest token, migrating changes the look on purpose.
-var radiusSmall = 8        // -> radiusArt / radiusControl
-var radiusMedium = 12      // -> radiusSurface
-var radiusLarge = 16       // no token; move to radiusSurface
-var spacingSmall = space2
-var spacingMedium = space3
-var spacingLarge = space4
-var textSmall = small
-var textBody = 14          // -> body (13)
-var textTitle = title
-var textHeading = page

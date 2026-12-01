@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import "../components"
+import "../Theme.js" as Theme
 
 // The now-playing side panel: artwork, song and a preview of the first artist.
 Item {
@@ -11,7 +12,7 @@ Item {
         objectName: "nowPlayingScroll"
         WheelScroll { view: scroller.contentItem }
         anchors.fill: parent
-        anchors.leftMargin: 16; anchors.rightMargin: 16
+        anchors.leftMargin: Theme.space4; anchors.rightMargin: Theme.space4
         visible: playerState.hasTrack
         clip: true
         contentWidth: availableWidth
@@ -20,12 +21,12 @@ Item {
     }
     Text {
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.margins: 16; y: 16
+        anchors.margins: Theme.space4; y: 16
         visible: !playerState.hasTrack
         text: "Choose a song to start listening"
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         color: themeState.secondary
-        font.pixelSize: 13
+        font.pixelSize: Theme.body
     }
 }

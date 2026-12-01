@@ -68,7 +68,7 @@ Rectangle {
     readonly property real pixelRatio: Screen.devicePixelRatio * appState.uiScaleFactor
     // GPU renderers round corners in one shader pass; the software renderer uses the Canvas below.
     readonly property bool shaderRounded: root.radius > 0 && GraphicsInfo.api !== GraphicsInfo.Software && roundedArtwork.status !== ShaderEffect.Error
-    radius: Theme.radiusSmall
+    radius: Theme.radiusArt
     clip: true
     gradient: Gradient {
         GradientStop { position: 0; color: root.accent }

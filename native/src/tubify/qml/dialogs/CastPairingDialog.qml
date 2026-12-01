@@ -19,18 +19,18 @@ ThemedDialog {
         function onChanged() { if (!root.service.pairingPending) root.close() }
     }
     contentItem: ColumnLayout {
-        spacing: Theme.spacingLarge
+        spacing: Theme.space4
         Label {
             Layout.fillWidth: true; wrapMode: Text.Wrap; color: themeState.foreground
             text: "A device on your network wants to connect to Tubify. It will be able to see and control what's playing."
         }
         Label {
-            Layout.fillWidth: true; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.textSmall
+            Layout.fillWidth: true; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.small
             text: "Only allow this if you just chose Tubify from Cast in the YouTube Music app."
         }
         RowLayout {
             Layout.alignment: Qt.AlignRight
-            spacing: Theme.spacingSmall
+            spacing: Theme.space2
             AppButton { objectName: "castPairingDecline"; text: "Don't Allow"; onClicked: root.close() }
             AppButton { objectName: "castPairingAllow"; text: "Allow"; onClicked: root.service.approvePairing() }
         }

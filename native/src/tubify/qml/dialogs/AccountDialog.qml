@@ -12,9 +12,9 @@ ThemedDialog {
     width: Math.min(parent ? parent.width - 64 : 440, 440)
     title: "Connection Settings"
     contentItem: ColumnLayout {
-        spacing: 14
-        Label { Layout.fillWidth: true; text: "Current User:"; horizontalAlignment: Text.AlignHCenter; color: themeState.secondary; font.pixelSize: 13 }
-        Label { Layout.fillWidth: true; text: accountState.profile.name || "Not Signed In"; horizontalAlignment: Text.AlignHCenter; color: themeState.foreground; font.pixelSize: 21; font.bold: true; elide: Text.ElideRight }
+        spacing: Theme.space3
+        Label { Layout.fillWidth: true; text: "Current User:"; horizontalAlignment: Text.AlignHCenter; color: themeState.secondary; font.pixelSize: Theme.body }
+        Label { Layout.fillWidth: true; text: accountState.profile.name || "Not Signed In"; horizontalAlignment: Text.AlignHCenter; color: themeState.foreground; font.pixelSize: Theme.section; font.bold: true; elide: Text.ElideRight }
         AppButton {
             objectName: "browserSignIn"
             Layout.fillWidth: true; size: "lg"

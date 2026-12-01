@@ -9,7 +9,7 @@ Item {
     readonly property bool hasLyrics: !!lyricState.data.available
     readonly property bool timed: hasLyrics && !!lyricState.data.timed
     readonly property bool following: !resumeFollow.running
-    readonly property int lyricFontSize: width < 360 ? 22 : width < 520 ? 26 : 30
+    readonly property int lyricFontSize: Theme.lyricSizes[width < 360 ? 0 : width < 520 ? 1 : 2]
 
     function centerCurrent() {
         if (!visible || !timed || !following || lyricState.currentLine < 0) return
@@ -83,7 +83,7 @@ Item {
         objectName: "lyricEmptyState"
         anchors.centerIn: parent
         width: Math.max(0, parent.width - 32)
-        spacing: Theme.spacingMedium
+        spacing: Theme.space3
         visible: !root.hasLyrics
         BusyIndicator { anchors.horizontalCenter: parent.horizontalCenter; width: 28; height: 28; running: lyricState.busy; visible: running }
         Text {
@@ -93,7 +93,7 @@ Item {
             color: themeState.secondary
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: Theme.textBody
+            font.pixelSize: Theme.body
         }
         AppButton {
             objectName: "lyricRetry"
@@ -110,10 +110,10 @@ Item {
         anchors.fill: parent
         visible: root.hasLyrics
         clip: true
-        spacing: Theme.spacingSmall
+        spacing: Theme.space2
         // Space at both ends lets the first and final lines sit in the same reading position.
-        topMargin: root.timed ? height / 2 : 16
-        bottomMargin: root.timed ? height / 2 : 16
+        topMargin: root.timed ? height / 2 : Theme.space4
+        bottomMargin: root.timed ? height / 2 : Theme.space4
         model: lyricState.data.lines || []
         boundsBehavior: Flickable.StopAtBounds
         // Avoid pending offscreen delegates when the side panel unloads the pane.
@@ -145,12 +145,12 @@ Item {
             objectName: "lyricLine-" + index
             readonly property bool seekable: root.timed && modelData.start >= 0
             width: Math.max(0, lines.width - scrollBar.width - 8)
-            height: Math.max(44, lineContent.implicitHeight + 20)
+            height: Math.max(44, lineContent.implicitHeight + topPadding + bottomPadding)
             onHeightChanged: if (index === lyricState.currentLine) Qt.callLater(root.centerCurrent)
-            leftPadding: 16
-            rightPadding: 8
-            topPadding: 10
-            bottomPadding: 10
+            leftPadding: Theme.space4
+            rightPadding: Theme.space2
+            topPadding: Theme.space3
+            bottomPadding: Theme.space3
             hoverEnabled: seekable
             focusPolicy: seekable ? Qt.StrongFocus : Qt.NoFocus
             Accessible.role: seekable ? Accessible.Button : Accessible.StaticText
@@ -169,13 +169,13 @@ Item {
             Keys.onEnterPressed: if (seekable) clicked()
             contentItem: Column {
                 id: lineContent
-                spacing: 4
+                spacing: Theme.space1
                 Text {
                     objectName: "lyricTimestamp-" + line.index
                     visible: line.seekable && lyricState.options.timestamps
                     text: Theme.timeLabel(line.modelData.start)
                     color: themeState.secondary
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.caption
                 }
                 Text {
                 width: parent.width
@@ -201,7 +201,7 @@ Item {
                 color: "transparent"
                 border.color: line.visualFocus ? themeState.accent : "transparent"
                 border.width: 1
-                radius: 6
+                radius: Theme.radiusControl
             }
         }
     }
@@ -210,7 +210,7 @@ Item {
         objectName: "followLyrics"
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 12
+        anchors.bottomMargin: Theme.space3
         visible: root.timed && !root.following
         text: "Follow Lyrics"
         onClicked: root.followCurrent()

@@ -79,7 +79,7 @@ Item {
                     text: option.text
                     textFormat: Text.PlainText
                     color: option.selected ? themeState.onAccent : themeState.foreground
-                    font.pixelSize: Theme.textBody
+                    font.pixelSize: Theme.body
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     Behavior on color { enabled: !appState.reducedMotion; ColorAnimation { duration: Theme.motionMedium } }

@@ -18,13 +18,13 @@ Item {
         id: controls
         Item {
             LibraryTabs { width: parent.width; current: "Library"; visible: !root.history }
-            Row { spacing: Theme.spacingLarge; visible: root.history; height: 72; Text { text: "History"; color: themeState.foreground; font.bold: true; font.pixelSize: 30 } }
+            PageHeader { objectName: "historyHeader"; visible: root.history; width: parent.width; height: 72; title: "History"; refreshing: catalogState.revalidating }
             ListView {
                 // Route views may be replaced immediately; avoid unfinished offscreen delegates.
                 cacheBuffer: 0
                 id: filters
                 y: 84; width: parent.width - (sortOrder.visible ? 216 : 0); height: 36
-                visible: !root.history; orientation: ListView.Horizontal; spacing: Theme.spacingMedium; clip: true
+                visible: !root.history; orientation: ListView.Horizontal; spacing: Theme.space3; clip: true
                 model: libraryState.sections
                 delegate: FilterChip {
                     required property string modelData
@@ -67,7 +67,7 @@ Item {
         reuseItems: true
         WheelScroll { view: grid; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        visible: !root.rows; clip: true; bottomMargin: 32
+        visible: !root.rows; clip: true; bottomMargin: Theme.space6
         property int columns: Math.max(1, Math.floor((width + 24) / (Theme.cardWidth + 24)))
         cellWidth: width / columns; cellHeight: cellWidth + 84
         model: root.current ? catalogState.itemsModel : null; ScrollBar.vertical: ScrollBar {}
@@ -92,7 +92,7 @@ Item {
         WheelScroll { view: songs; onScrolled: catalogState.saveScroll(view.contentY) }
         objectName: "librarySongs"
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        visible: root.rows; clip: true; bottomMargin: 32; model: root.current ? catalogState.itemsModel : null
+        visible: root.rows; clip: true; bottomMargin: Theme.space6; model: root.current ? catalogState.itemsModel : null
         ScrollBar.vertical: ScrollBar {}
         header: Loader { width: songs.width; height: root.headerHeight; sourceComponent: controls }
         delegate: SongRow {
@@ -115,16 +115,16 @@ Item {
         width: parent.width - 80
         visible: root.current && !!catalogState.query && !root.history && !catalogState.busy && (root.result.items || []).length > 0 && (root.rows ? songs.count : grid.count) === 0
         text: "No " + libraryState.selectedSection.toLowerCase() + " match “" + catalogState.query + "”."
-        textFormat: Text.PlainText; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.textTitle
+        textFormat: Text.PlainText; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title
     }
     Column {
-        anchors.centerIn: parent; width: parent.width - 80; spacing: 20
+        anchors.centerIn: parent; width: parent.width - 80; spacing: Theme.space5
         visible: !catalogState.busy && !(root.result.items || []).length
-        Text { width: parent.width; text: catalogState.error || (!accountState.connected && !appState.fixtureMode ? "Connect YouTube Music to browse your library." : root.history ? "No listening history yet." : "Your " + libraryState.selectedSection.toLowerCase() + " will appear here."); textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: 16; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter }
+        Text { width: parent.width; text: catalogState.error || (!accountState.connected && !appState.fixtureMode ? "Connect YouTube Music to browse your library." : root.history ? "No listening history yet." : "Your " + libraryState.selectedSection.toLowerCase() + " will appear here."); textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: Theme.title; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter }
         AppButton { anchors.horizontalCenter: parent.horizontalCenter; text: "Retry"; visible: !!catalogState.error; onClicked: catalogState.refresh() }
         AppButton { anchors.horizontalCenter: parent.horizontalCenter; variant: "primary"; text: "Connect YouTube Music"; visible: !accountState.connected && !appState.fixtureMode; onClicked: appState.openAccount() }
     }
-    BusyIndicator { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 16; running: catalogState.busy && !catalogState.revalidating; visible: running && (root.result.items || []).length > 0 }
+    BusyIndicator { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.space4; running: catalogState.busy && !catalogState.revalidating; visible: running && (root.result.items || []).length > 0 }
     property int revision: -1
     function restoreScroll() {
         if (catalogState.busy || revision === catalogState.revision) return

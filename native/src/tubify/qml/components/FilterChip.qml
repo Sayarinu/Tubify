@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "../Theme.js" as Theme
 
 // Pill that selects one filter in a row of filters; the selected chip is filled with the accent.
 // For an action that selects nothing, use AppButton.
@@ -7,8 +8,8 @@ Button {
     id: root
     property bool selected: false
     height: 36
-    leftPadding: 14
-    rightPadding: 14
+    leftPadding: Theme.space4
+    rightPadding: Theme.space4
     Accessible.name: text
     Accessible.checkable: true
     Accessible.checked: selected

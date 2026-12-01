@@ -60,20 +60,20 @@ ApplicationWindow {
         id: content
         width: viewport.contentWidth
         height: viewport.contentHeight
-    Rectangle { anchors.fill: parent; color: "transparent"; border.color: themeState.border; border.width: 1; radius: Theme.radiusMedium }
+    Rectangle { anchors.fill: parent; color: "transparent"; border.color: themeState.border; border.width: 1; radius: Theme.radiusSurface }
     Item {
         id: titleBar
         width: parent.width; height: 44
-        Text { x: 16; anchors.verticalCenter: parent.verticalCenter; text: "Tubify"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.textBody }
+        Text { x: 16; anchors.verticalCenter: parent.verticalCenter; text: "Tubify"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.body }
         DragHandler { id: moving; target: null; onActiveChanged: if (active) root.startSystemMove() }
         IconButton { x: parent.width - 88; anchors.verticalCenter: parent.verticalCenter; iconName: "pin"; tip: trayState.pinned ? "Unpin Player" : "Keep Player on Top"; iconColor: trayState.pinned ? themeState.accent : themeState.secondary; onClicked: trayState.setPinned(!trayState.pinned) }
         IconButton { x: parent.width - 44; anchors.verticalCenter: parent.verticalCenter; iconName: "close"; tip: "Close Tray Player"; onClicked: root.hide() }
     }
     Cover { id: artwork; x: 16; y: 52; width: 76; height: 76; media: playerState.currentTrack; mediaKey: playerState.currentTrack.videoId || playerState.currentTrack.id || ""; source: playerState.currentTrack.thumbnail || "" }
     Column {
-        x: 108; y: 56; width: parent.width - x - 16; spacing: 6
-        Text { width: parent.width; text: playerState.currentTrack.title || "Nothing Playing"; textFormat: Text.PlainText; color: themeState.foreground; font.bold: true; font.pixelSize: 16; elide: Text.ElideRight }
-        Text { width: parent.width; text: playerState.currentTrack.artist || (playerState.currentTrack.artists || []).map(item => item.name).join(" · "); textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: 13; elide: Text.ElideRight }
+        x: 108; y: 56; width: parent.width - x - 16; spacing: Theme.space2
+        Text { width: parent.width; text: playerState.currentTrack.title || "Nothing Playing"; textFormat: Text.PlainText; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.title; elide: Text.ElideRight }
+        Text { width: parent.width; text: playerState.currentTrack.artist || (playerState.currentTrack.artists || []).map(item => item.name).join(" · "); textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: Theme.body; elide: Text.ElideRight }
         Row {
             IconButton { objectName: "trayLike"; size: "md"; iconName: "like"; tip: "Like"; enabled: playerState.hasTrack && !actionsState.busy && (accountState.connected || appState.fixtureMode); iconColor: playerState.currentTrack.rating === "LIKE" ? themeState.accent : themeState.secondary; onClicked: libraryState.rate(playerState.currentTrack, "LIKE") }
             IconButton { size: "md"; iconName: "dislike"; tip: "Dislike"; enabled: playerState.hasTrack && !actionsState.busy && (accountState.connected || appState.fixtureMode); iconColor: playerState.currentTrack.rating === "DISLIKE" ? themeState.accent : themeState.secondary; onClicked: libraryState.rate(playerState.currentTrack, "DISLIKE") }
@@ -81,7 +81,7 @@ ApplicationWindow {
         }
     }
     Row {
-        anchors.horizontalCenter: parent.horizontalCenter; y: 136; spacing: Theme.spacingSmall
+        anchors.horizontalCenter: parent.horizontalCenter; y: 136; spacing: Theme.space2
         IconButton { size: "transport"; iconName: "shuffle"; tip: "Shuffle"; iconColor: playerState.shuffled ? themeState.accent : themeState.secondary; onClicked: playerState.setShuffle(!playerState.shuffled) }
         IconButton { objectName: "trayPrevious"; size: "transport"; iconName: "previous"; tip: "Previous"; enabled: playerState.hasTrack; onClicked: playerState.previous() }
         PlayButton { objectName: "trayPlayPause"; size: "bar"; playing: playerState.playing; enabled: playerState.hasTrack; onClicked: playerState.togglePlayback() }
@@ -89,15 +89,15 @@ ApplicationWindow {
         IconButton { size: "transport"; iconName: playerState.repeat === "one" ? "repeatOne" : "repeat"; tip: "Repeat: " + playerState.repeat; iconColor: playerState.repeat !== "off" ? themeState.accent : themeState.secondary; onClicked: playerState.handleAction("repeat") }
     }
     AccentSlider { id: seek; objectName: "traySeek"; x: 16; y: 184; width: parent.width - 32; height: 24; from: 0; to: 1; value: playerState.progress; enabled: playerState.hasTrack; Accessible.name: "Playback position"; onMoved: playerState.seekFraction(value) }
-    Text { x: 20; y: 212; text: playerState.progressText; color: themeState.secondary; font.pixelSize: 11 }
+    Text { x: 20; y: 212; text: playerState.progressText; color: themeState.secondary; font.pixelSize: Theme.caption }
     Row {
-        x: 16; y: 236; spacing: Theme.spacingSmall
+        id: volumeRow; x: 16; y: 236; spacing: Theme.space2
         IconButton { size: "md"; anchors.verticalCenter: parent.verticalCenter; iconName: appState.volume ? "volume" : "muted"; tip: appState.volume ? "Mute" : "Unmute"; onClicked: appState.toggleMute() }
         AccentSlider { objectName: "trayVolume"; width: 204; height: 36; from: 0; to: 100; value: appState.volume; Accessible.name: "Volume"; onMoved: appState.setVolume(Math.round(value)) }
         IconButton { objectName: "trayQueueToggle"; size: "md"; anchors.verticalCenter: parent.verticalCenter; iconName: "queue"; tip: trayState.queueOpen ? "Close Queue" : "Open Queue"; iconColor: trayState.queueOpen ? themeState.accent : themeState.secondary; onClicked: trayState.setQueueOpen(!trayState.queueOpen) }
     }
     Loader {
-        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.topMargin: 284; anchors.bottom: parent.bottom
+        anchors.left: parent.left; anchors.right: parent.right; anchors.top: volumeRow.bottom; anchors.topMargin: Theme.space3; anchors.bottom: parent.bottom
         active: trayState.queueOpen
         sourceComponent: QueuePane { showCloseButton: false }
     }
