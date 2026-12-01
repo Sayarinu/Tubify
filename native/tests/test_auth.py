@@ -181,3 +181,19 @@ def test_artist_pages_with_an_untitled_promo_carousel_still_read_their_sections(
     assert len(sections["songs"]["results"]) == 1
     # When Top songs leads the page, ytmusicapi reads it itself.
     assert "songs" not in parser.parse_channel_contents([top_songs, albums])
+
+
+def test_account_warmup_restores_the_session_and_builds_the_client_ahead_of_browsing(monkeypatch):
+    from types import SimpleNamespace
+
+    from tubify import worker
+
+    calls = []
+    service = SimpleNamespace(session=None, restore=lambda: calls.append("restore"), catalog=lambda: calls.append("catalog"))
+    monkeypatch.setattr(worker.sys, "platform", "linux")
+    assert worker.handle(service, {"operation": "account_warmup"}) == {"ready": False} and calls == ["restore"]
+    service.session = object()
+    assert worker.handle(service, {"operation": "account_warmup"}) == {"ready": True} and calls == ["restore", "catalog"]
+    service.session, calls[:] = None, []
+    monkeypatch.setattr(worker.sys, "platform", "darwin")
+    assert worker.handle(service, {"operation": "account_warmup"}) == {"ready": False} and calls == []

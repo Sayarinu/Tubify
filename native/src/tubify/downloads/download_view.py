@@ -598,6 +598,11 @@ class DownloadView(QObject):
         if not self._status_pending:
             self._send("status")
 
+    @Slot("QVariantMap")
+    def playbackStarted(self, track):
+        if self._paused or track.get("videoId") in self._track_states:
+            self.refresh()
+
     @Slot()
     def refreshIfStale(self):
         if self._stale:

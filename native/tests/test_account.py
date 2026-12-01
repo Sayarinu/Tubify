@@ -217,6 +217,37 @@ def test_kept_warm_worker_comes_back_after_idling_out_and_reports_ready():
 
 
 
+def test_held_worker_stays_up_and_idles_out_once_released():
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker = scripted_worker(idle_ms=5, warmup=("warmup", {}))
+    loop = QEventLoop()
+    starts = []
+    worker.process.started.connect(lambda: starts.append(True))
+    worker.hold(True)
+    QTimer.singleShot(1000, loop.quit)
+    loop.exec()
+    assert len(starts) == 1 and worker.ready() and not worker.idle_timer.isActive()
+    worker.hold(False)
+    QTimer.singleShot(1500, loop.quit)
+    loop.exec()
+    assert worker.process.state() == worker.process.ProcessState.NotRunning
+    worker.close()
+
+
+def test_account_holds_its_worker_only_while_the_window_is_active(tmp_path):
+    from PySide6.QtCore import Qt
+
+    QCoreApplication.instance() or QCoreApplication([])
+    worker = FakeWorker()
+    held = []
+    worker.hold = held.append
+    account = Account(tmp_path / "settings.ini", worker=worker)
+    account._activated(Qt.ApplicationState.ApplicationActive)
+    account._activated(Qt.ApplicationState.ApplicationInactive)
+    account._activated(Qt.ApplicationState.ApplicationHidden)
+    assert held == [True, False, False]
+
+
 def browser_account(tmp_path, clock, default="firefox"):
     app = QCoreApplication.instance() or QCoreApplication([])
     worker, opened = FakeWorker(), []
