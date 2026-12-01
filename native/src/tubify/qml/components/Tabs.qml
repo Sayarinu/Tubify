@@ -52,7 +52,7 @@ Item {
                     color: tab.active || tab.hovered ? themeState.foreground : themeState.textSecondary
                     font.pixelSize: root.fontSize
                     font.weight: Font.DemiBold
-                    font.capitalization: Font.AllUppercase
+                    font.capitalization: Font.Capitalize
                     verticalAlignment: Text.AlignVCenter
                 }
                 background: Rectangle {

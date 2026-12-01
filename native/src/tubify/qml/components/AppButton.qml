@@ -26,7 +26,7 @@ Button {
     hoverEnabled: true
     font.pixelSize: size === "sm" ? Theme.small : Theme.body
     font.weight: Font.DemiBold
-    font.capitalization: Font.AllUppercase
+    font.capitalization: Font.Capitalize
     Accessible.name: text
     ToolTip.text: !root.enabled ? root.disabledReason : ""
     ToolTip.visible: !root.enabled && root.disabledReason.length > 0 && disabledHover.hovered

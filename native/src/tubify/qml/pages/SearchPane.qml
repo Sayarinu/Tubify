@@ -74,7 +74,7 @@ Item {
                     id: topColumn
                     width: parent.stacked ? parent.width : Math.min(460, parent.width * 0.42)
                     spacing: Theme.space4
-                    Text { text: "Top result"; color: themeState.foreground; font.pixelSize: Theme.section; font.bold: true; font.capitalization: Font.AllUppercase }
+                    Text { text: "Top result"; color: themeState.foreground; font.pixelSize: Theme.section; font.bold: true; font.capitalization: Font.Capitalize }
                     TopResultCard { id: top; width: parent.width; media: root.result.topResult || ({}) }
                 }
                 Column {
@@ -87,7 +87,7 @@ Item {
                     visible: parent.songs.length > 0
                     Item {
                         width: parent.width; height: 40
-                        Text { anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; text: "Songs"; color: themeState.foreground; font.pixelSize: Theme.section; font.bold: true; font.capitalization: Font.AllUppercase }
+                        Text { anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; text: "Songs"; color: themeState.foreground; font.pixelSize: Theme.section; font.bold: true; font.capitalization: Font.Capitalize }
                         AppButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "Show all"; visible: (root.groups.song || []).length > 4; onClicked: searchState.selectFilter("Songs") }
                     }
                     Repeater {

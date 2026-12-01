@@ -267,7 +267,7 @@ Item {
                 color: themeState.foreground
                 font.pixelSize: Theme.title
                 font.bold: true
-                font.capitalization: Font.AllUppercase
+                font.capitalization: Font.Capitalize
             }
             AppButton {
                 id: clearQueue
