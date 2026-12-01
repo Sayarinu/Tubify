@@ -6,6 +6,8 @@ import "../components"
 
 Item {
     id: root
+    // How far the floating player bar reaches up into the page; lists scroll their ends clear of it.
+    property real bottomInset: 0
     objectName: "browsePane"
     // Gutters follow the content-width breakpoint and centre the content past its maximum width.
     readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
@@ -74,12 +76,13 @@ Item {
         readonly property Item headerItem: feedHeader
         WheelScroll { view: sections; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        topMargin: Theme.pageTop
+        topMargin: Theme.pageTop; bottomMargin: root.bottomInset
         clip: true; boundsBehavior: Flickable.StopAtBounds; flickableDirection: Flickable.VerticalFlick
         contentWidth: width; contentHeight: feed.height
         visible: count > 0 || root.loading && root.loadingLayout === "shelves"
         onContentYChanged: if (moving) catalogState.saveScroll(contentY)
         ScrollBar.vertical: ScrollBar {
+            bottomPadding: padding + root.bottomInset
             objectName: "browseSectionsScrollbar"
             parent: root
             anchors.left: sections.right
@@ -216,9 +219,10 @@ Item {
         reuseItems: true
         WheelScroll { view: songList; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        topMargin: Theme.pageTop; bottomMargin: Theme.space7; clip: true; visible: root.songs || root.loading && root.loadingLayout === "rows"
+        topMargin: Theme.pageTop; bottomMargin: Theme.space7 + root.bottomInset; clip: true; visible: root.songs || root.loading && root.loadingLayout === "rows"
         model: root.current ? catalogState.itemsModel : null; boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {
+            bottomPadding: padding + root.bottomInset
             parent: root
             anchors.left: songList.right
             anchors.top: songList.top
@@ -255,13 +259,14 @@ Item {
         reuseItems: true
         WheelScroll { view: collectionGrid; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        topMargin: Theme.pageTop; bottomMargin: Theme.space7; clip: true
+        topMargin: Theme.pageTop; bottomMargin: Theme.space7 + root.bottomInset; clip: true
         visible: !root.songs && (root.result.items || []).length > 0 || root.loading && root.loadingLayout === "grid"
         // As many columns as fit, with the cards stretched to fill the row exactly.
         property int columns: Theme.columns(width, Theme.cardWidthFor(root.width), Theme.cardGap)
         readonly property real cardWidth: Theme.span(width, columns, Theme.cardGap)
         cellWidth: width / columns; cellHeight: Theme.cardHeightFor(cardWidth) + Theme.cardRowGap; model: root.current ? catalogState.itemsModel : null
         ScrollBar.vertical: ScrollBar {
+            bottomPadding: padding + root.bottomInset
             parent: root
             anchors.left: collectionGrid.right
             anchors.top: collectionGrid.top
@@ -285,7 +290,7 @@ Item {
     }
 
     ScrollView {
-        anchors.fill: parent; anchors.margins: root.gutter; anchors.rightMargin: root.rightGutter
+        anchors.fill: parent; anchors.margins: root.gutter; anchors.rightMargin: root.rightGutter; anchors.bottomMargin: root.gutter + root.bottomInset
         visible: catalogState.route === "moods" && root.moodItems.length > 0
         Flow {
             width: parent.width; spacing: Theme.space4
@@ -293,7 +298,7 @@ Item {
         }
     }
     Column {
-        anchors.centerIn: parent; width: Math.min(parent.width - 80, 480); spacing: Theme.space4
+        anchors.centerIn: parent; anchors.verticalCenterOffset: -root.bottomInset / 2; width: Math.min(parent.width - 80, 480); spacing: Theme.space4
         visible: !catalogState.busy && !(root.result.items || []).length && !sections.count && !root.moodItems.length
         // A mood filter that failed retries; one with nothing in it offers the whole feed again.
         readonly property string filterError: catalogState.filter.error || ""

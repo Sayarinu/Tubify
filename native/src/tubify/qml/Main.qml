@@ -69,6 +69,8 @@ ApplicationWindow {
     readonly property real panelSpace: panelOpen ? panelWidth + 2 * panelGap : 0
     // The same space, following the panel while it slides.
     readonly property real panelSlideSpace: (panelWidth + 2 * panelGap) * sidePanel.revealed
+    // The pages, the sidebar and the panel run behind the floating bar; this is how far up it reaches.
+    readonly property real playerInset: player.height + player.anchors.bottomMargin
     function restorePanelFocus() {
         Qt.callLater(function() {
             // A panel sliding out is disabled at once, which drops its focus to the window root.
@@ -190,7 +192,8 @@ ApplicationWindow {
         collapsed: window.chromeHidden
         width: window.chromeHidden ? 0 : window.compactNavigation ? navigationDrawer.width : !window.wideNavigation ? Theme.railWidth : Math.min(appState.sidebarWidth, Math.max(180, uiRoot.width - (window.panelOpen ? 280 + 480 + 2 * window.panelGap : 320)))
         anchors.top: parent.top
-        anchors.bottom: window.compactNavigation ? parent.bottom : player.top
+        anchors.bottom: parent.bottom
+        bottomInset: window.compactNavigation ? 0 : window.playerInset
         onNavigated: navigationDrawer.close()
     }
 
@@ -282,9 +285,8 @@ ApplicationWindow {
         anchors.right: window.panelOpen ? sidePanel.left : parent.right
         anchors.rightMargin: window.panelOpen ? window.panelGap : 0
         anchors.top: reconnectBanner.bottom
-        // Pages scroll right up to the floating bar, so nothing is cut off by a strip of background above it.
-        anchors.bottom: player.top
-        anchors.bottomMargin: 0
+        // Pages show through the margins around the floating bar and scroll their ends clear of it.
+        anchors.bottom: parent.bottom
         Loader {
             id: pages
             objectName: "browseLoader"
@@ -328,6 +330,7 @@ ApplicationWindow {
             Component { id: searchPage; SearchPane {} }
             Component { id: libraryPage; LibraryPane {} }
             Component { id: browsePage; BrowsePane {} }
+            Binding { target: pages.item; property: "bottomInset"; value: window.playerInset; when: pages.item !== null }
         }
 
         Loader {
@@ -341,7 +344,7 @@ ApplicationWindow {
             y: covering ? coverArea.y - content.y : 0
             width: covering ? coverArea.width : parent.width + window.panelSpace
             // The player reaches the bar; pages keep their gap above it.
-            height: covering ? coverArea.height : parent.height + content.anchors.bottomMargin
+            height: covering ? coverArea.height : parent.height - window.playerInset
             z: 1
             // Loaded only while open or sliding; the page beneath keeps its route, scroll and focus.
             active: appState.expanded || window.immersiveOpening || window.immersiveClosing
@@ -359,7 +362,8 @@ ApplicationWindow {
                 if (!covering) {
                     // Opening computes the area the pane will fill once the sidebar and header have gone.
                     var bannerHeight = reconnectBanner.visible ? reconnectBanner.height : 0
-                    var gap = content.anchors.bottomMargin
+                    // The page runs behind the bar; the pane covers only what is above it.
+                    var gap = -window.playerInset
                     // Once open, the player bar drops its bottom margin and runs edge to edge, so the pane reaches that much lower.
                     coverArea = entering ? Qt.rect(0, bannerHeight, content.x + content.width + window.panelSpace, content.y + content.height + gap + player.anchors.bottomMargin - bannerHeight)
                                          : Qt.rect(content.x, content.y, content.width + window.panelSpace, content.height + gap)
@@ -428,7 +432,7 @@ ApplicationWindow {
         shown: window.panelOpen
         anchors.top: parent.top; anchors.topMargin: window.panelGap
         anchors.right: parent.right; anchors.rightMargin: window.panelGap
-        anchors.bottom: player.top; anchors.bottomMargin: window.panelGap
+        anchors.bottom: parent.bottom; anchors.bottomMargin: window.panelGap
         width: window.panelWidth
         Item {
             id: panelBody
@@ -438,9 +442,12 @@ ApplicationWindow {
             clip: pageSwitch.running
             Item {
                 id: panelPages
+                objectName: "panelPages"
                 property real shift: 0
                 anchors.fill: parent
                 anchors.topMargin: panelHeader.height
+                // The card runs behind the bar; its panes stop at the bar's top.
+                anchors.bottomMargin: window.playerInset - window.panelGap
                 transform: Translate { x: panelPages.shift }
                 // Each pane is built only while the panel shows it, including its slide out.
                 Loader { active: sidePanel.visible && sidePanel.shownPage === "Lyrics"; anchors.fill: parent; sourceComponent: LyricsPane {} }
@@ -480,6 +487,8 @@ ApplicationWindow {
 
     PlayerBar {
         id: player
+        // The sidebar is reparented here after the bar is built, which would stack it on top; the bar floats over it.
+        z: 1
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         fullWidth: appState.expanded && !immersive.covering
         anchors.margins: fullWidth ? 0 : Theme.space3

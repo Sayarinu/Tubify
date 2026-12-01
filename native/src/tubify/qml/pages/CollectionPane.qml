@@ -7,6 +7,8 @@ import "../player"
 
 Item {
     id: root
+    // How far the floating player bar reaches up into the page; lists scroll their ends clear of it.
+    property real bottomInset: 0
     objectName: "collectionPane"
     property bool playlist: catalogState.route === "playlist"
     // Do not incubate delegates for another route while the page is being replaced.
@@ -41,9 +43,9 @@ Item {
         reuseItems: true
         WheelScroll { view: songs; onScrolled: catalogState.saveScroll(view.contentY) }
         objectName: "collectionSongs"
-        anchors.fill: parent; clip: true; bottomMargin: Theme.space5
+        anchors.fill: parent; clip: true; bottomMargin: Theme.space5 + root.bottomInset
         model: root.current ? catalogState.itemsModel : null
-        ScrollBar.vertical: ScrollBar {}
+        ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
         header: Column {
             width: songs.width
             Item {

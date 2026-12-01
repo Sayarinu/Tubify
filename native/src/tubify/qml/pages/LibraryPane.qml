@@ -5,6 +5,8 @@ import "../components"
 
 Item {
     id: root
+    // How far the floating player bar reaches up into the page; lists scroll their ends clear of it.
+    property real bottomInset: 0
     objectName: "libraryPane"
     // Gutters follow the content-width breakpoint and centre the content past its maximum width.
     readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
@@ -60,12 +62,12 @@ Item {
         reuseItems: true
         WheelScroll { view: grid; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        visible: !root.rows; clip: true; bottomMargin: Theme.space6
+        visible: !root.rows; clip: true; bottomMargin: Theme.space6 + root.bottomInset
         // As many columns as fit, with the cards stretched to fill the row exactly.
         property int columns: Theme.columns(width, Theme.cardWidthFor(root.width), Theme.cardGap)
         readonly property real cardWidth: Theme.span(width, columns, Theme.cardGap)
         cellWidth: width / columns; cellHeight: Theme.cardHeightFor(cardWidth) + Theme.cardRowGap
-        model: root.current ? catalogState.itemsModel : null; ScrollBar.vertical: ScrollBar {}
+        model: root.current ? catalogState.itemsModel : null; ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
         header: Loader { width: grid.width; height: item ? item.implicitHeight : 0; sourceComponent: controls }
         delegate: MediaCard {
             required property var modelData
@@ -91,8 +93,8 @@ Item {
         WheelScroll { view: songs; onScrolled: catalogState.saveScroll(view.contentY) }
         objectName: "librarySongs"
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        visible: root.rows; clip: true; bottomMargin: Theme.space6; model: root.current ? catalogState.itemsModel : null
-        ScrollBar.vertical: ScrollBar {}
+        visible: root.rows; clip: true; bottomMargin: Theme.space6 + root.bottomInset; model: root.current ? catalogState.itemsModel : null
+        ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
         header: Loader { width: songs.width; height: item ? item.implicitHeight : 0; sourceComponent: controls }
         delegate: SongRow {
             required property var modelData

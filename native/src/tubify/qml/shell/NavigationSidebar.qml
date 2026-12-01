@@ -14,6 +14,8 @@ Rectangle {
     signal navigated()
     focus: true
     property bool collapsed: false
+    // How far the floating player bar reaches up into the sidebar; the playlists scroll clear of it.
+    property real bottomInset: 0
     visible: !collapsed
     // A step dimmer than the page, so the content leads.
     color: themeState.surfaceSunken
@@ -127,6 +129,7 @@ Rectangle {
         anchors.top: newPlaylist.bottom
         anchors.topMargin: Theme.space3
         anchors.bottom: parent.bottom
+        bottomMargin: sidebar.bottomInset
         // Inset like the navigation items so hover highlights never cover the sidebar border.
         x: 8; width: parent.width - 16
         clip: true

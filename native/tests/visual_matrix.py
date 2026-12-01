@@ -173,6 +173,9 @@ def overlaps(boxes, margin):
 
 def check_text(engine, window_rect, everything, active_popup):
     problems, texts = [], []
+    # The page runs behind the floating player bar, so text the bar covers is hidden, not overlapping.
+    bar = next((item for item in everything if item.objectName() == "playerBar"), None)
+    bar_box = scene(bar) if bar is not None else QRectF()
     for text in everything:
         if not text.inherits("QQuickText") or not text.property("text") or popup_of(text) is not active_popup:
             continue
@@ -180,7 +183,9 @@ def check_text(engine, window_rect, everything, active_popup):
         box = painted(text, modes)
         area = clip_rect(text, window_rect)
         visible = box.intersected(area)
-        if visible.isEmpty() or box.width() < 1:
+        if bar is not None and not under(text, bar) and visible.intersects(bar_box):
+            visible.setBottom(bar_box.top())
+        if visible.isEmpty() or visible.height() <= 0 or box.width() < 1:
             continue
         name = text.objectName() or repr(text.property("text"))[:40]
         if modes[0] == ELIDE_NONE and not modes[1] and text.property("contentWidth") > text.width() + 1 and text.width() > 0:

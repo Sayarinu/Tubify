@@ -14,8 +14,6 @@ Rectangle {
     property bool fullWidth: false
     radius: fullWidth ? 0 : Theme.radiusSurface
     color: themeState.surface
-    border.color: themeState.border
-    border.width: fullWidth ? 0 : 1
     Rectangle { objectName: "playerBarTopLine"; visible: root.fullWidth; width: parent.width; height: 1; color: themeState.border }
     readonly property bool sleepMenuOpen: sleepMenu.opened
     // As the bar narrows it drops controls in a fixed order, so it never wraps or clips:

@@ -9,6 +9,8 @@ import "../settings"
 // and every downloaded song as a row.
 Item {
     id: root
+    // How far the floating player bar reaches up into the page; lists scroll their ends clear of it.
+    property real bottomInset: 0
     objectName: "downloadsPane"
     // Gutters follow the content-width breakpoint and centre the content past its maximum width.
     readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
@@ -118,12 +120,12 @@ Item {
         objectName: "downloadsGrid"
         WheelScroll { view: grid }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        visible: !root.songs; clip: true; bottomMargin: Theme.space6
+        visible: !root.songs; clip: true; bottomMargin: Theme.space6 + root.bottomInset
         // As many columns as fit, with the cards stretched to fill the row exactly.
         property int columns: Theme.columns(width, Theme.cardWidthFor(root.width), Theme.cardGap)
         readonly property real cardWidth: Theme.span(width, columns, Theme.cardGap)
         cellWidth: width / columns; cellHeight: Theme.cardHeightFor(cardWidth) + Theme.cardRowGap
-        model: downloadsState.collectionsModel; ScrollBar.vertical: ScrollBar {}
+        model: downloadsState.collectionsModel; ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
         header: Loader { width: grid.width; height: item ? item.implicitHeight : 220; sourceComponent: controls; active: grid.visible }
         delegate: MediaCard {
             required property var modelData
@@ -144,9 +146,9 @@ Item {
         objectName: "downloadsSongs"
         WheelScroll { view: songList }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        visible: root.songs; clip: true; bottomMargin: Theme.space6
+        visible: root.songs; clip: true; bottomMargin: Theme.space6 + root.bottomInset
         model: downloadsState.songsModel
-        ScrollBar.vertical: ScrollBar {}
+        ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
         header: Loader { width: songList.width; height: item ? item.implicitHeight : 220; sourceComponent: controls; active: songList.visible }
         delegate: SongRow {
             required property var modelData
@@ -157,7 +159,7 @@ Item {
         footer: LoadingSkeleton { width: songList.width; view: songList; active: !downloadsState.initialized && !populated }
     }
     Column {
-        anchors.centerIn: parent; width: parent.width - 80; spacing: Theme.space4
+        anchors.centerIn: parent; anchors.verticalCenterOffset: -root.bottomInset / 2; width: parent.width - 80; spacing: Theme.space4
         visible: downloadsState.initialized && downloadsState.count === 0
         Text { width: parent.width; visible: !downloadsState.query; text: "Music Wherever You Go"; color: themeState.foreground; font.bold: true; font.pixelSize: Theme.page; font.capitalization: Font.Capitalize; horizontalAlignment: Text.AlignHCenter }
         Text { width: parent.width; text: downloadsState.query && downloadsState.collections.length ? "No downloaded " + downloadsState.filter.toLowerCase() + " match “" + downloadsState.query + "”." : downloadsState.collections.length ? "No downloaded " + downloadsState.filter.toLowerCase() + " yet." : "Download songs, albums and playlists from their menus.\nCompleted music stays available offline."; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title }
