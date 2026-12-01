@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import "../components"
 import "../Theme.js" as Theme
 
-// The two download styles: private offline copies inside Tubify, or tagged audio files in a folder.
+// The two download styles: private offline copies kept by the app, or tagged audio files in a folder.
 SettingsPage {
     id: root
     property alias scrollView: optionsScroll
@@ -34,37 +34,16 @@ SettingsPage {
             SettingsHeading { text: "Download To" }
             DownloadStyleChoice {}
             Rectangle { Layout.fillWidth: true; height: 1; color: themeState.borderSubtle }
-            // The space downloads take in the chosen style, then anything still on its way between the two.
+            // The total space downloads take, then how much is local audio files and how much the app keeps, videos included.
             SettingsHeading { text: "Storage" }
             Text {
-                objectName: "downloadStorageUsed"
+                objectName: "downloadStorageTotal"
                 Layout.fillWidth: true
-                text: root.asFiles ? "Songs: " + root.bytesLabel(downloadsState.fileBytes) + " as audio files in the folder below"
-                                   : "Songs: " + root.bytesLabel(downloadsState.usedBytes) + " inside Tubify"
+                text: "Total: " + root.bytesLabel(downloadsState.fileBytes + downloadsState.usedBytes + downloadsState.videoBytes)
                 textFormat: Text.PlainText; color: themeState.foreground; wrapMode: Text.Wrap
             }
-            Text {
-                objectName: "downloadStorageVideos"
-                Layout.fillWidth: true
-                visible: downloadsState.videoBytes > 0
-                text: "Music videos: " + root.bytesLabel(downloadsState.videoBytes) + " inside Tubify"
-                textFormat: Text.PlainText; color: themeState.foreground; wrapMode: Text.Wrap
-            }
-            SettingsNote {
-                objectName: "downloadStorageMoving"
-                Layout.fillWidth: true
-                readonly property real waiting: root.asFiles ? downloadsState.usedBytes : downloadsState.fileBytes
-                visible: waiting > 0
-                text: root.asFiles ? root.bytesLabel(waiting) + " is still inside Tubify, waiting to be saved as audio files."
-                                   : root.bytesLabel(waiting) + " still plays from audio files, waiting to be copied into Tubify."
-                textFormat: Text.PlainText
-            }
-            SettingsNote {
-                objectName: "downloadStorageFree"
-                Layout.fillWidth: true
-                text: root.bytesLabel(downloadsState.freeBytes) + " free"
-                textFormat: Text.PlainText
-            }
+            SettingsNote { objectName: "downloadStorageLocal"; text: "Local: " + root.bytesLabel(downloadsState.fileBytes) }
+            SettingsNote { objectName: "downloadStorageApp"; text: "App: " + root.bytesLabel(downloadsState.usedBytes + downloadsState.videoBytes) }
             Rectangle { Layout.fillWidth: true; height: 1; color: themeState.borderSubtle }
             SettingsCheckBox { objectName: "downloadVideosOption"; text: "Also Download Music Videos"; checked: downloadsState.downloadVideos; onToggled: downloadsState.setDownloadVideos(checked) }
             Rectangle { Layout.fillWidth: true; height: 1; color: themeState.borderSubtle }
