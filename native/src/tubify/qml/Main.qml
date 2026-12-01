@@ -490,8 +490,7 @@ ApplicationWindow {
         // The sidebar is reparented here after the bar is built, which would stack it on top; the bar floats over it.
         z: 1
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        fullWidth: appState.expanded && !immersive.covering
-        anchors.margins: fullWidth ? 0 : Theme.space3
+        anchors.margins: Theme.space3
     }
 
     Toast {
