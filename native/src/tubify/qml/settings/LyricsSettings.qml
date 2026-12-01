@@ -30,8 +30,8 @@ SettingsPage {
                     Layout.fillWidth: true
                     enabled: lyricState.options.external
                     SettingsCheckBox { Layout.fillWidth: true; text: modelData.name; checked: modelData.enabled; onClicked: lyricState.setProviderEnabled(modelData.id, checked) }
-                    AppButton { text: "Up"; enabled: index > 0; Accessible.name: "Move " + modelData.name + " earlier"; onClicked: lyricState.moveProvider(modelData.id, -1) }
-                    AppButton { text: "Down"; enabled: index < 2; Accessible.name: "Move " + modelData.name + " later"; onClicked: lyricState.moveProvider(modelData.id, 1) }
+                    IconButton { objectName: "lyricProviderUp-" + modelData.id; size: "md"; iconName: "up"; enabled: index > 0; tip: "Move " + modelData.name + " Earlier"; onClicked: lyricState.moveProvider(modelData.id, -1) }
+                    IconButton { objectName: "lyricProviderDown-" + modelData.id; size: "md"; iconName: "down"; enabled: index < lyricState.providers.length - 1; tip: "Move " + modelData.name + " Later"; onClicked: lyricState.moveProvider(modelData.id, 1) }
                 }
             }
             SettingsCheckBox { text: "Allow Approximate Recording Matches"; enabled: lyricState.options.external; checked: lyricState.options.approximate; onClicked: lyricState.setOption("approximate", checked) }
