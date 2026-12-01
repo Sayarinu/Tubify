@@ -51,7 +51,18 @@ SettingsPage {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.space3
-                Text { objectName: "audioFilesFolder"; Layout.fillWidth: true; text: downloadsState.filesFolder; textFormat: Text.PlainText; color: themeState.foreground; elide: Text.ElideMiddle }
+                // Typing a path and pressing Enter, or leaving the field, applies it; a path that can't be used reverts.
+                ThemedTextField {
+                    id: folderField
+                    objectName: "audioFilesFolder"
+                    Layout.fillWidth: true
+                    text: downloadsState.filesFolder
+                    Accessible.name: "Audio files folder"
+                    onEditingFinished: {
+                        if (text.trim() !== downloadsState.filesFolder) downloadsState.setFilesFolder(text.trim())
+                        text = Qt.binding(() => downloadsState.filesFolder)
+                    }
+                }
                 AppButton { objectName: "audioFilesFolderChange"; text: "Change…"; onClicked: folderDialog.open() }
                 AppButton { text: "Open"; onClicked: downloadsState.openFilesFolder() }
             }
