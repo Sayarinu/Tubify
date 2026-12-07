@@ -483,9 +483,20 @@ def main():
                 transport = window.findChild(QObject, "playerTransport")
                 assert not window.findChild(QObject, "playerLike") and not window.findChild(QObject, "playerDislike")
                 assert elapsed and duration and seek and transport
-                assert abs(elapsed.x() - seek.x() - seek.property("leftPadding")) < 0.1
-                assert abs(duration.x() + duration.width() - seek.x() - seek.width() + seek.property("rightPadding")) < 0.1
-                assert transport.y() + transport.height() <= seek.y()
+                # The seek bar spans the bar's top edge; the transport sits centered on the bar with the times either side.
+                scene = lambda item: item.mapRectToScene(item.boundingRect())
+                bar_rect, seek_rect, transport_rect = scene(player_bar), scene(seek), scene(transport)
+                assert (seek_rect.left(), seek_rect.top(), seek_rect.width()) == (bar_rect.left(), bar_rect.top(), bar_rect.width())
+                assert abs(transport_rect.center().y() - bar_rect.center().y()) <= 1, (transport_rect.getRect(), bar_rect.getRect())
+                assert seek_rect.bottom() <= transport_rect.top()
+                assert scene(elapsed).right() <= transport_rect.left() and scene(duration).left() >= transport_rect.right()
+                assert abs(scene(elapsed).center().y() - transport_rect.center().y()) <= 1, (scene(elapsed).getRect(), transport_rect.getRect())
+                assert seek.property("fillColor").name().upper() == theme_state.progressFill
+                # The strip is drawn over the bar, not hidden behind it.
+                track_y = round((seek_rect.top() + seek.property("topPadding") + seek.property("availableHeight") / 2) * window.devicePixelRatio())
+                track_x = round((seek_rect.left() + seek.property("leftPadding") + 2) * window.devicePixelRatio())
+                drawn = window.grabWindow().pixelColor(track_x, track_y).name().upper()
+                assert drawn in (theme_state.progressFill, theme_state.progressTrack), (drawn, theme_state.surface)
                 # Pages run behind the floating bar, so its margins show the page rather than a strip of background.
                 assert content.y() + content.height() == window.height()
                 # Explore is part of Home, so the sidebar has no entry for it.

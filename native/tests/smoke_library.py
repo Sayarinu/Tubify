@@ -98,7 +98,7 @@ def main():
                 # Right-clicking the player bar or its song opens the playing song's menu.
                 player.playTracks([track])
                 QTest.qWait(50)
-                for name in ("playerTitleText", "playerBar"):
+                for name in ("playerTitleText", "playerBar", "playbackSeek"):
                     target = shown_item(window, name)
                     QTest.mouseClick(window, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, target.mapToScene(QPointF(4, 4)).toPoint())
                     QTest.qWait(50)

@@ -261,6 +261,16 @@ class ThemeState(QObject):
         # Custom themes can give surface and foreground the same luminance.
         return max(("#000000", "#FFFFFF"), key=lambda color: self._contrast(self.surface, color))
 
+    @Property(str, notify=paletteChanged)
+    def progressFill(self):
+        """The accent for progress drawn on the surface, moved toward the text colour until it stands out at 3:1."""
+        ink = self._ink()
+        for percent in range(0, 101):
+            color = self._blend(self.accent, ink, percent / 100)
+            if self._contrast(self.surface, color) >= 3:
+                return color
+        return ink
+
     # Runtime roles. Like progressTrack they are derived from the active palette on every
     # read and are never saved into themes, settings or theme files, nor listed in palette.
     def _ink(self):

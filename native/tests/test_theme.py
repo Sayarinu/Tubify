@@ -216,6 +216,21 @@ def test_progress_track_handles_low_contrast_custom_themes_and_import(surface, e
     assert imported.progressTrack == expected
 
 
+def test_progress_fill_keeps_a_visible_accent_and_steps_toward_text_when_it_blends_in(tmp_path):
+    _app()
+    theme = ThemeState(tmp_path / "theme.ini")
+    for preset in PRESETS:
+        theme.selectTheme(preset["id"])
+        assert ThemeState._contrast(theme.progressFill, theme.surface) >= 3, preset["id"]
+    theme.selectTheme("classic-dark")
+    assert theme.progressFill == theme.accent
+    assert theme.createCustomTheme("Hidden accent")
+    theme.setColor("surface", "#202020")
+    theme.setColor("accent", "#222222")
+    assert theme.progressFill not in (theme.accent, theme.surface)
+    assert ThemeState._contrast(theme.progressFill, theme.surface) >= 3
+
+
 RUNTIME_ROLES = ("textSecondary", "textTertiary", "hoverOverlay", "pressedOverlay", "selectedOverlay",
                  "borderSubtle", "surfaceRaised", "surfaceSunken", "artTint", "textTertiaryOnTint")
 # Custom themes that push the palette to its limits: one colour everywhere, saturated clashes, near-black.
