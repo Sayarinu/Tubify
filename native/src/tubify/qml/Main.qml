@@ -59,8 +59,9 @@ ApplicationWindow {
     // this window; it is never drawn, but stays visible so the cover asks for its large artwork.
     Cover {
         objectName: "stageArtworkPreload"
-        width: Math.max(80, Math.min(720, uiRoot.width - window.panelSpace - 48, uiRoot.height - window.playerInset - 200))
-        height: width
+        // The full-screen player's artwork box, so this loads the size it will show.
+        width: Math.min(Math.max(80, Math.min(1280, uiRoot.width - window.panelSpace - 48)), Math.max(80, Math.min(720, uiRoot.height - window.playerInset - 200)) * artworkAspect)
+        height: width / artworkAspect
         opacity: 0
         enabled: false
         Accessible.ignored: true
