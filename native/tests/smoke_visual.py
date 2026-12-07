@@ -8,9 +8,10 @@ import time
 import traceback
 import wave
 
-from PySide6.QtCore import QObject, QMetaObject, QPoint, QPointF, QTimer, Qt
+from PySide6.QtCore import QObject, QMetaObject, QPoint, QPointF, QRectF, QTimer, Qt
 from PySide6.QtGui import QAccessible, QColor, QGuiApplication, QImage
 from PySide6.QtQml import QQmlProperty
+from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QTest
 
 from tubify import app
@@ -31,6 +32,19 @@ def visual_items(item):
 def fully_visible(item):
     if not item.isVisible():
         return False
+    # Items drawn at no opacity, such as the hidden cover that preloads full-screen artwork, show nothing.
+    parent = item
+    while parent:
+        if parent.opacity() == 0:
+            return False
+        parent = parent.parentItem()
+    # Pages run behind the floating player bar, which hides whatever it covers.
+    root = item
+    while root.parentItem():
+        root = root.parentItem()
+    bar = root.findChild(QObject, "playerBar")
+    if bar and bar.isVisible() and not bar.isAncestorOf(item) and item.mapRectToScene(item.boundingRect()).intersects(bar.mapRectToScene(bar.boundingRect())):
+        return False
     parent = item.parentItem()
     while parent:
         if parent.clip():
@@ -41,15 +55,55 @@ def fully_visible(item):
     return True
 
 
+def item_label(item):
+    return item.metaObject().className().split("_QML")[0] + (":" + item.objectName() if item.objectName() else "")
+
+
+def topmost(item, point):
+    """The deepest visible item at a scene point. Later siblings and higher z draw on top, so they are tried first."""
+    children = [child for child in item.childItems() if child.isVisible() and child.opacity() > 0]
+    for _, _, child in sorted(((child.z(), index, child) for index, child in enumerate(children)), key=lambda entry: entry[:2], reverse=True):
+        found = topmost(child, point)
+        if found is not None:
+            return found
+        # Items without contents draw nothing themselves, so a point inside one is decided by what lies beneath.
+        if child.contains(child.mapFromScene(point)) and child.flags() & QQuickItem.Flag.ItemHasContents:
+            return child
+    return None
+
+
+def cover_report(window, item, fraction, pixel, point, shell, view):
+    """Everything needed to tell what drew over a cover that should have been visible."""
+    chain, parent = [], item
+    while parent:
+        chain.append(item_label(parent))
+        parent = parent.parentItem()
+    above = topmost(window.contentItem(), point)
+    stack, parent = [], above
+    while parent:
+        stack.append(item_label(parent))
+        parent = parent.parentItem()
+    return {"width": item.width(), "fraction": fraction, "pixel": pixel.name(), "page": shell.page, "route": view.route,
+            "cover": " < ".join(chain[:8]), "topmost": " < ".join(stack[:10])}
+
+
 def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
+    # The pane is built once a panel switch has faded the previous one out, and settles as it fades in.
+    deadline = time.monotonic() + 2
+    while not (window.findChild(QObject, "queuePane") and window.findChild(QObject, "panelBody").property("opacity") == 1) and time.monotonic() < deadline:
+        QTest.qWait(10)
     pane = window.findChild(QObject, "queuePane")
     listing = window.findChild(QObject, "queueUpcomingList")
     now = window.findChild(QObject, "queueNowPlayingPanel")
     sidebar = window.findChild(QObject, "sidePanel")
     bar = window.findChild(QObject, "queueSidebarScrollbar")
     assert pane and listing and now and sidebar and sidebar.isVisible()
-    # The now-playing row is pinned above the list.
+    # The now-playing row is pinned above the list as one compact row, under the count and Autoplay.
     assert listing.mapToScene(QPointF()).y() == now.mapToScene(QPointF()).y() + now.height()
+    assert now.height() == 56 and not window.findChild(QObject, "queueCollapseButton")
+    header = window.findChild(QObject, "queueHeaderBar")
+    assert header.mapToScene(QPointF()).y() + header.height() == now.mapToScene(QPointF()).y()
+    assert window.findChild(QObject, "queueSummary").property("text") == player.queueModel.summary
     assert not window.findChild(QObject, "queueHistoryList")
     assert not window.findChild(QObject, "pinnedQueueNextList")
     assert not any(entry["group"] == "Previously played" for entry in player.entries)
@@ -61,16 +115,21 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
     if not exercise:
         return
 
+    # Panes are built only while their panel shows them.
+    def shown(name):
+        item = window.findChild(QObject, name)
+        return bool(item) and item.isVisible()
+
     # The now-playing panel replaces the queue and shows the artwork at the full width of the panel.
     toggle = window.findChild(QObject, "nowPlayingViewToggle")
     QMetaObject.invokeMethod(toggle, "clicked")
     # The panel switch takes a moment to land.
     body = window.findChild(QObject, "panelBody")
     for _ in range(200):
-        if not pane.isVisible() and body.property("opacity") == 1:
+        if not shown("queuePane") and body.property("opacity") == 1:
             break
         QTest.qWait(10)
-    assert shell.nowPlayingOpen and not pane.isVisible()
+    assert shell.nowPlayingOpen and not shown("queuePane")
     artwork = next(child for child in visual_items(window.contentItem()) if child.objectName() == "queueNowPlayingArtwork")
     assert artwork.isVisible() and artwork.height() == artwork.width() and artwork.width() >= sidebar.width() - 48
     if output_dir:
@@ -79,14 +138,13 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
     QTest.qWait(40)
     shell.setQueueOpen(True)
     QTest.qWait(40)
-    assert pane.isVisible()
+    assert shown("queuePane")
 
     # The second tab lists earlier songs; choosing one plays it and returns nothing else to the queue.
     tab = next(child for child in visual_items(window.contentItem()) if child.objectName() == "dockTab-Recently played")
     QMetaObject.invokeMethod(tab, "clicked")
     QTest.qWait(40)
-    recent = window.findChild(QObject, "recentlyPlayedPane")
-    assert recent.isVisible() and not pane.isVisible()
+    assert shown("recentlyPlayedPane") and not shown("queuePane")
     replayed = dict(player.currentTrack)
     player.trackStarted.emit({**replayed, "videoId": "recent000001", "title": "Earlier fixture song"})
     player.trackStarted.emit(replayed)
@@ -96,7 +154,11 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
         assert window.grabWindow().save(str(output_dir / "queue-recently-played.png"))
     QMetaObject.invokeMethod(next(child for child in visual_items(window.contentItem()) if child.objectName() == "dockTab-Queue"), "clicked")
     QTest.qWait(40)
-    assert pane.isVisible() and not recent.isVisible()
+    assert shown("queuePane") and not shown("recentlyPlayedPane")
+    # The queue pane was rebuilt when its tab came back.
+    pane = window.findChild(QObject, "queuePane")
+    listing = window.findChild(QObject, "queueUpcomingList")
+    now = window.findChild(QObject, "queueNowPlayingPanel")
 
     snapshot = player.queue.snapshot(player.position)
     fixture = dict(player.currentTrack)
@@ -119,7 +181,7 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
             output_dir.mkdir(parents=True, exist_ok=True)
             window.grabWindow().save(str(output_dir / (name + ".png")))
 
-    def drag(key, target, handle=True):
+    def drag(key, target, handle=True, before_release=None):
         origin = item("queueSidebarDrag-" + key) if handle else row(key)
         point = origin.boundingRect().center() if handle else QPointF(20, origin.height() / 2)
         start = origin.mapToScene(point).toPoint()
@@ -133,6 +195,8 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
         preview = item("queueDragPreview")
         assert preview.isVisible() and pane.property("draggingKey") == key
         assert pane.property("dropKey") or pane.property("dropToManual")
+        if before_release:
+            before_release()
         QTest.mouseRelease(window, Qt.MouseButton.LeftButton, pos=target)
         settle()
         assert not pane.property("draggingKey")
@@ -167,7 +231,13 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
     # The empty section stays out of the way until a drag needs somewhere to land.
     assert not item_visible("queueSidebarAddToQueueDrop")
     assert not item_visible("queueSectionHeading")
-    drag(source_key, lambda: item("queueSidebarAddToQueueDrop").mapToScene(item("queueSidebarAddToQueueDrop").boundingRect().center()).toPoint(), handle=False)
+    # The drop target reads as a queue row: no outline, and the row highlight turns to the selected colour when targeted.
+    def check_drop_band(targeted):
+        band = item("queueSidebarAddToQueueDrop")
+        assert QQmlProperty(band, "border.width").read() == 0
+        assert item("queueDropHighlight").property("selected") == targeted == pane.property("dropToManual")
+        save("queue-drop-" + ("targeted" if targeted else "idle"))
+    drag(source_key, lambda: (check_drop_band(False), item("queueSidebarAddToQueueDrop").mapToScene(item("queueSidebarAddToQueueDrop").boundingRect().center()).toPoint())[1], handle=False, before_release=lambda: check_drop_band(True))
     assert player.manualCount == 1 and player.queue.manual[-1]["key"] == source_key
     another = player.queue.remaining[0]["key"]
     row(another).forceActiveFocus()
@@ -182,13 +252,25 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
     QTest.keyClick(window, Qt.Key.Key_Delete)
     settle()
     assert [entry["key"] for entry in player.queue.manual] == [source_key]
-    # The clear control must stay available while an asynchronous addition is pending.
+    # A pending addition shows inline at the top of the queue with Cancel, and is not also toasted.
+    toast = window.findChild(QObject, "toast")
     browse.additions.jobs.append({"media": {"kind": "playlist", "id": "PLfixture"}})
     browse.additions.changed.emit()
     settle()
-    clear = item("queueClearButton")
-    assert clear.isEnabled() and clear.property("text") == "Cancel"
-    clear.clicked.emit()
+    status, cancel = item("queueAddingStatus"), item("queueAddingCancel")
+    assert item("queueAddingText").property("text") == "Adding to queue…" and cancel.isEnabled()
+    assert status.mapToScene(QPointF()).y() == now.mapToScene(QPointF()).y() + now.height()
+    assert listing.mapToScene(QPointF()).y() == status.mapToScene(QPointF()).y() + status.height()
+    assert toast.property("text") != "Adding to queue…"
+    save("queue-adding")
+    cancel.clicked.emit()
+    settle()
+    assert not browse.queueBusy and player.manualCount == 1 and not item_visible("queueAddingStatus")
+    # Clear queue empties the queued songs and cancels additions still pending.
+    browse.additions.jobs.append({"media": {"kind": "playlist", "id": "PLfixture"}})
+    browse.additions.changed.emit()
+    settle()
+    item("queueClearButton").clicked.emit()
     settle()
     assert not browse.queueBusy and not player.manualCount
     # Queue text uses the whole row until hovering makes room for the row's actions.
@@ -202,7 +284,11 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
     settle()
     more = item("queueRowMore-" + (resting_row.property("media")["videoId"] or resting_row.property("media")["id"]))
     assert more.isVisible() and resting_text.x() + resting_text.width() <= more.x() - 32
-    assert resting_row.width() == resting_row.parentItem().width() - 28
+    # The drag handle shows in its own slot: the row and its More button keep their places.
+    handle = item("queueSidebarDrag-" + upcoming)
+    assert handle.property("opacity") == 1 and resting_row.width() == resting_row.parentItem().width()
+    assert more.mapToScene(QPointF(more.width(), 0)).x() <= handle.mapToScene(QPointF()).x()
+    assert not handle.metaObject().className().startswith(("IconButton", "QQuickAbstractButton"))
     QTest.mouseMove(window, QPoint(1, 1))
     settle()
     # Completed/progress indicators stay present without hovering, including narrow docks.
@@ -222,6 +308,9 @@ def check_queue(window, shell, player, browse, downloads, output_dir, exercise):
     # Rows hold two lines, so a song with an album cannot overlap the row below it.
     assert metadata.height() <= row(player.queue.current["key"]).height()
     assert metadata.x() + metadata.width() <= download.x()
+    # The pinned row's trailing controls share one column with the rows below.
+    below = item("queueRowDownload-" + player.queue.remaining[0]["key"])
+    assert abs(download.mapToScene(QPointF()).x() - below.mapToScene(QPointF()).x()) < 0.5
     save("queue-narrow-downloaded")
     downloads._track_states = {fixture["videoId"]: "downloading"}
     downloads._states_changed()
@@ -279,7 +368,15 @@ def main():
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--native-gpu", action="store_true")
     parser.add_argument("--soak-seconds", type=int, default=0)
+    parser.add_argument("--matrix", choices=("ci", "full"), help="check every screen's layout across window sizes, densities, scales and panels instead of the interaction checks")
+    parser.add_argument("--density", type=float, help=argparse.SUPPRESS)
+    parser.add_argument("--theme", help="with --matrix: a built-in theme id, or 'extreme' for an extreme custom theme")
     args = parser.parse_args()
+    if args.matrix:
+        import visual_matrix
+        if args.density:
+            raise SystemExit(visual_matrix.run_one_density(args.matrix, args.density, args.output_dir, args.theme))
+        raise SystemExit(visual_matrix.run_all_densities(args.matrix, args.output_dir, args.theme))
     original = app.load_window
     passed, results = [], []
     if args.native_gpu:
@@ -339,7 +436,7 @@ def main():
             player.changed.emit()
             scenarios = [
                 ("home", lambda: shell.navigate("Home")),
-                ("explore", lambda: shell.navigate("Explore")),
+                ("homeMood", lambda: (shell.navigate("Home"), browse.filterHome({"title": "Chill", "params": "fixture-chill"}))),
                 ("search", lambda: shell.search("fixture music")),
                 ("library", lambda: shell.navigate("Library")),
                 ("artists", lambda: library.select("Artists")),
@@ -382,19 +479,32 @@ def main():
                 assert not engine.property("qmlWarnings"), engine.property("qmlWarnings")
                 player_bar = window.findChild(QObject, "playerBar")
                 content = window.findChild(QObject, "pageContent")
-                assert player_bar.x() == 12 and player_bar.width() == window.width() - 24
-                assert player_bar.height() == 92 and player_bar.y() + 104 == window.height()
+                # The bar floats with a 12 px margin in every view, the full-screen player included.
+                margin = 12
+                assert player_bar.x() == margin and player_bar.width() == window.width() - 2 * margin
+                assert player_bar.height() == 92 and player_bar.y() + 92 + margin == window.height()
                 seek = window.findChild(QObject, "playbackSeek")
-                elapsed = window.findChild(QObject, "playbackElapsed")
-                duration = window.findChild(QObject, "playbackDuration")
                 transport = window.findChild(QObject, "playerTransport")
                 assert not window.findChild(QObject, "playerLike") and not window.findChild(QObject, "playerDislike")
-                assert elapsed and duration and seek and transport
-                assert abs(elapsed.x() - seek.x() - seek.property("leftPadding")) < 0.1
-                assert abs(duration.x() + duration.width() - seek.x() - seek.width() + seek.property("rightPadding")) < 0.1
-                assert transport.y() + transport.height() <= seek.y()
-                assert content.y() + content.height() == player_bar.y()
-                for label in ("Home", "Explore", "Library", "Downloads", "Local Music"):
+                # Times show only above the cursor on the seek bar, not in the bar.
+                assert seek and transport and not window.findChild(QObject, "playbackElapsed") and not window.findChild(QObject, "playbackDuration")
+                # The seek bar spans the bar's top edge; the transport sits centered on the bar.
+                scene = lambda item: item.mapRectToScene(item.boundingRect())
+                bar_rect, seek_rect, transport_rect = scene(player_bar), scene(seek), scene(transport)
+                assert (seek_rect.left(), seek_rect.top(), seek_rect.width()) == (bar_rect.left(), bar_rect.top(), bar_rect.width())
+                assert abs(transport_rect.center().y() - bar_rect.center().y()) <= 1, (transport_rect.getRect(), bar_rect.getRect())
+                assert seek_rect.bottom() <= transport_rect.top()
+                assert seek.property("fillColor").name().upper() == theme_state.progressFill
+                # The strip is drawn over the bar, not hidden behind it.
+                track_y = round((seek_rect.top() + seek.property("topPadding") + seek.property("availableHeight") / 2) * window.devicePixelRatio())
+                track_x = round((seek_rect.left() + seek.property("leftPadding") + 2) * window.devicePixelRatio())
+                drawn = window.grabWindow().pixelColor(track_x, track_y).name().upper()
+                assert drawn in (theme_state.progressFill, theme_state.progressTrack), (drawn, theme_state.surface)
+                # Pages run behind the floating bar, so its margins show the page rather than a strip of background.
+                assert content.y() + content.height() == window.height()
+                # Explore is part of Home, so the sidebar has no entry for it.
+                assert not next((item for item in visual_items(window.contentItem()) if item.objectName() == "navigationButton-Explore"), None)
+                for label in ("Home", "Library", "Downloads", "Local Music"):
                     button = next(item for item in visual_items(window.contentItem()) if item.objectName() == "navigationButton-" + label)
                     background = button.findChild(QObject, "navigationBackground-" + label)
                     marker = button.findChild(QObject, "navigationMarker-" + label)
@@ -408,9 +518,17 @@ def main():
                     assert marker.x() >= 0 and marker.x() + marker.width() <= background.width()
                     assert marker.y() + marker.height() / 2 == background.height() / 2
                     if button.property("selected"):
-                        assert background.property("color").name().upper() == theme_state.selected
+                        assert background.property("selected")
+                        colour = lambda: background.property("color").name(QColor.NameFormat.HexArgb).upper()
+                        # The highlight eases between states; a loaded host can run the animation late.
+                        deadline = time.monotonic() + 2
+                        while colour() != theme_state.selectedOverlay and time.monotonic() < deadline:
+                            QTest.qWait(20)
+                        assert colour() == theme_state.selectedOverlay
                 rail = window.findChild(QObject, "navigationRail")
                 if rail.isVisible():
+                    # The sidebar sits a step dimmer than the page.
+                    assert rail.property("color").name().upper() == theme_state.surfaceSunken != theme_state.background
                     # Sidebar controls share the navigation inset and stay clear of the border.
                     left = rail.mapToScene(QPointF()).x()
                     for name in ("newPlaylistButton", "sidebarPlaylists", "navigationDivider"):
@@ -433,7 +551,7 @@ def main():
                                     QTest.qWait(30)
                                     image = window.grabWindow()
                                     pixel = image.pixelColor(px, py)
-                                assert pixel.red() + pixel.blue() > 240, (item.width(), fraction, pixel.name())
+                                assert pixel.red() + pixel.blue() > 240, cover_report(window, item, fraction, pixel, QPointF(px / scale, py / scale), shell, view)
                     if args.native_gpu and item.property("mediaKey") is not None and item.property("ready") and item.width() > 80 and abs(item.property("radius") - item.width() / 2) < 1 and fully_visible(item):
                         position = item.mapToScene(item.boundingRect().topLeft())
                         x, y = round(position.x() * scale), round(position.y() * scale)
@@ -556,7 +674,9 @@ def main():
                     for width in (1280, 920, 1280):
                         window.resize(width, 820)
                         QTest.qWait(30)
-                        assert rail.width() == shell.sidebarWidth
+                        # The sidebar collapses to an icon rail once the page would fall in the compact breakpoint (under 760).
+                        compact = width - shell.sidebarWidth < 760
+                        assert rail.width() == (72 if compact else shell.sidebarWidth) and rail.property("wide") != compact
                     assert window.findChild(QObject, "sidebarToggleButton") is None
                     resize_handle = window.findChild(QObject, "sidebarResizeHandle")
                     assert resize_handle and resize_handle.isVisible()
@@ -615,18 +735,81 @@ def main():
                         assert library_button.property("hovered") and not library_button.property("selected"), (size, hover_point, library_button.property("hovered"), library_button.property("selected"), shell.page)
                         assert home.property("selected") and view.route == "home"
                         if size[0] == 1600:
-                            # Listen again mixes songs and playlists: songs as rows, playlists as cards below them.
+                            # Listen again becomes two rows of quick-access tiles under the greeting and chips.
                             sections = window.findChild(QObject, "browseSections")
-                            again = next(item for item in visual_items(window.contentItem()) if item.objectName() == "shelf" and item.property("section").get("title") == "Listen again")
-                            assert again.property("mixed") and again.property("rowMode")
-                            sections.setProperty("contentY", again.y() - 24)
+                            header = window.findChild(QObject, "homeHeader")
+                            # Home has no greeting: the mood chips start the page.
+                            assert header.property("title") == "" and header.height() == 0
+                            chips = window.findChild(QObject, "homeMoods")
+                            assert abs(chips.mapToScene(QPointF(0, 0)).y() - header.mapToScene(QPointF(0, 0)).y()) < 1
+                            assert not any(item.objectName() == "shelf" and item.property("section").get("title") == "Listen again" for item in visual_items(window.contentItem()))
+                            quick = next(item for item in visual_items(window.contentItem()) if item.objectName() == "quickAccess")
+                            tiles = [item for item in visual_items(quick) if item.objectName().startswith("quickTile-")]
+                            entries = quick.property("entries")
+                            entries = entries.toVariant() if hasattr(entries, "toVariant") else entries
+                            assert len(tiles) == len(entries) <= 2 * quick.property("columns") and quick.property("rows") == 2, (len(tiles), quick.property("columns"))
+                            assert header.mapToScene(QPointF(0, 0)).y() < quick.mapToScene(QPointF(0, 0)).y()
+                            # Session songs fill the slots Listen again leaves, chosen once: playing on does not change a tile.
+                            def quick_keys():
+                                values = quick.property("entries")
+                                values = values.toVariant() if hasattr(values, "toVariant") else values
+                                return [(entry.get("kind"), entry.get("videoId") or entry.get("id") or entry.get("title")) for entry in values]
+                            listen_again = quick.property("items")
+                            listen_again = listen_again.toVariant() if hasattr(listen_again, "toVariant") else listen_again
+                            quick.setProperty("items", listen_again[:1])
+                            QTest.qWait(20)
+                            before = quick_keys()
+                            started = len(player.recentTracks)
+                            for index in range(3):
+                                player.trackStarted.emit({**dict(player.currentTrack), "videoId": "quickSkip" + str(index), "title": "Skipped " + str(index)})
+                                QTest.qWait(40)
+                            assert len(player.recentTracks) >= started + 2, len(player.recentTracks)
+                            assert quick_keys() == before, (before, quick_keys())
+                            quick.setProperty("items", listen_again)
+                            QTest.qWait(20)
+                            tiles = [item for item in visual_items(quick) if item.objectName().startswith("quickTile-")]
+                            # More opens the tile's menu; a click anywhere else on the tile plays it.
+                            tile = next(tile for tile in tiles if tile.property("media").get("kind") == "playlist")
+                            more = next(child for child in visual_items(tile) if child.objectName() == "quickTileMore")
+                            QTest.mouseMove(window, tile.mapToScene(QPointF(tile.width() / 2, tile.height() / 2)).toPoint(), delay=20)
+                            QTest.qWait(40)
+                            assert more.property("opacity") == 1
+                            QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=more.mapToScene(QPointF(more.width() / 2, more.height() / 2)).toPoint())
+                            QTest.qWait(60)
+                            menu = window.findChild(QObject, "mediaMenu")
+                            assert menu.property("opened")
+                            QMetaObject.invokeMethod(menu, "close")
+                            QTest.qWait(60)
+                            QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=tile.mapToScene(QPointF(tile.width() / 3, tile.height() / 2)).toPoint())
+                            QTest.qWait(60)
+                            assert view.route == "home" and player.queue.source_label == tile.property("media")["title"], (view.route, player.queue.source_label)
+                            # A whole card is one click target, title included, with no title link of its own.
+                            # Shelves far from the viewport aren't built, so scroll to the end, where Albums for you is.
+                            sections.setProperty("contentY", sections.property("contentHeight") - sections.property("height"))
                             QTest.qWait(80)
-                            assert any(item.metaObject().className().startswith("SongRow") for item in visual_items(again))
-                            assert any(item.metaObject().className().startswith("MediaCard") and fully_visible(item) for item in visual_items(again))
+                            again = next(item for item in visual_items(window.contentItem()) if item.objectName() == "shelf" and item.property("section").get("title") == "Albums for you")
+                            sections.setProperty("contentY", again.mapToItem(sections.property("contentItem"), QPointF(0, 0)).y() - 24)
+                            QTest.qWait(80)
+                            assert not any(item.metaObject().className().startswith("Link") and item.objectName() != "cardArtist" for card in visual_items(again) if card.metaObject().className().startswith("MediaCard") for item in visual_items(card))
                             if args.output_dir:
                                 args.output_dir.mkdir(parents=True, exist_ok=True)
-                                assert window.grabWindow().save(str(args.output_dir / "home-mixed-shelf.png"))
-                            # Keyboard focus rings a card; a click on its artwork opens the playlist without a ring.
+                                assert window.grabWindow().save(str(args.output_dir / "home-cards-shelf.png"))
+                            # A card half behind the player bar does not react to the pointer over the bar.
+                            resting_y = sections.property("contentY")
+                            behind = next(item for item in visual_items(again) if item.metaObject().className().startswith("MediaCard"))
+                            bar_rect = window.findChild(QObject, "playerBar").mapRectToScene(window.findChild(QObject, "playerBar").boundingRect())
+                            sections.setProperty("contentY", resting_y + behind.mapToScene(QPointF(0, 0)).y() - (bar_rect.top() - 40))
+                            QTest.qWait(80)
+                            behind_rect = behind.mapRectToScene(behind.boundingRect())
+                            assert behind_rect.top() < bar_rect.top() < behind_rect.bottom(), (behind_rect, bar_rect)
+                            QTest.mouseMove(window, QPointF(behind_rect.center().x(), bar_rect.top() + 30).toPoint(), delay=20)
+                            QTest.qWait(40)
+                            assert not behind.property("engaged")
+                            QTest.mouseMove(window, QPointF(behind_rect.center().x(), bar_rect.top() - 20).toPoint(), delay=20)
+                            QTest.qWait(40)
+                            assert behind.property("engaged")
+                            sections.setProperty("contentY", resting_y)
+                            QTest.qWait(80)
                             card = next(item for item in visual_items(again) if item.metaObject().className().startswith("MediaCard") and fully_visible(item))
                             card.forceActiveFocus(Qt.FocusReason.TabFocusReason)
                             QTest.qWait(20)
@@ -640,19 +823,21 @@ def main():
                             assert not card.property("activeFocus")
                             QTest.mouseRelease(window, Qt.MouseButton.LeftButton, pos=artwork)
                             QTest.qWait(80)
-                            assert view.route == "playlist", view.route
+                            assert view.route == "album", view.route
                             shell.navigate("Home")
                             QTest.qWait(80)
                             sections = window.findChild(QObject, "browseSections")
                             sections.setProperty("contentY", sections.property("originY") - sections.property("topMargin"))
                             QTest.mouseMove(window, hover_point, delay=20)
                             QTest.qWait(30)
-                        assert library_background.property("color").name().upper() == theme_state.hover
+                        assert library_background.property("hovered")
+                        QTest.qWait(160)
+                        assert library_background.property("color").name(QColor.NameFormat.HexArgb).upper() == theme_state.hoverOverlay
                         # Immersive return may already have restored mouse focus to Library.
                         home.forceActiveFocus()
                         library_button.forceActiveFocus(Qt.FocusReason.TabFocusReason)
                         assert library_button.property("visualFocus")
-                        assert QQmlProperty(library_background, "border.width").read() == 2
+                        assert QQmlProperty(library_background, "focused").read() and QQmlProperty(library_background, "border.width").read() == 2
                         check()
                         QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=hover_point)
                         QTest.qWait(30)
@@ -692,6 +877,20 @@ def main():
                                 assert rows
                                 assert all(row.x() == collection.property("margin") for row in rows)
                                 assert all(row.property("showAlbum") == (name == "playlist" and not collection.property("compact")) for row in rows)
+                            if name in {"library", "downloads", "localMusic"}:
+                                # Every library page has a visible Refresh in its header and one toolbar
+                                # order: search, sort, then the page's actions.
+                                fields = {"library": ("libraryRefresh", "libraryFilterField"), "downloads": ("refreshDownloads", "downloadFilterField"), "localMusic": ("localRescan", "localFilterField")}[name]
+                                refresh, search = (next(item for item in visual_items(window.contentItem()) if item.objectName() == found) for found in fields)
+                                assert refresh.isVisible() and refresh.parentItem().objectName() == "pageHeaderActions", name
+                                toolbar = search.parentItem()
+                                sort = next(item for item in toolbar.childItems() if item.metaObject().className().startswith("ThemedComboBox"))
+                                actions = next(item for item in toolbar.childItems() if item.objectName() == "pageToolbarActions")
+                                if toolbar.property("roomy"):
+                                    assert search.property("x") + search.property("width") <= sort.property("x"), name
+                                    assert actions.property("width") == 0 or sort.property("x") + sort.property("width") <= actions.property("x"), name
+                                else:
+                                    assert search.property("y") > sort.property("y") and actions.property("y") == search.property("y"), name
                             if name == "downloads":
                                 # The download style and the space it uses live in Settings, not on the page.
                                 assert not [item for item in visual_items(window.contentItem()) if item.objectName() in {"downloadStyles", "audioFilesStatus"}]
@@ -700,20 +899,28 @@ def main():
                                 if window.findChild(QObject, "downloadsPane").property("width") >= 700:
                                     assert abs(field.property("y") + field.property("height") / 2 - order.property("y") - order.property("height") / 2) < 1
                                     assert field.property("x") + field.property("width") <= order.property("x")
-                                # Page actions live in the More menu, whose badge counts failed downloads like the tab and sidebar do.
+                                # Refresh is a header action; the other page actions live in the More menu.
+                                # The failed count shows only in the sidebar and the page header.
                                 assert window.findChild(QObject, "downloadsMore").isVisible()
-                                # The More menu ends the row, just right of the sort order.
+                                refresh = window.findChild(QObject, "refreshDownloads")
+                                assert refresh.isVisible() and refresh.parentItem().objectName() == "pageHeaderActions"
+                                # The More menu ends the row: just right of the sort order, or of the search
+                                # when a narrow page puts the search on a row of its own.
                                 more = window.findChild(QObject, "downloadsMore")
-                                assert 0 < more.property("x") - order.property("x") - order.property("width") <= 16
-                                assert abs(more.property("y") + more.property("height") / 2 - order.property("y") - order.property("height") / 2) < 1
+                                beside = order if field.parentItem().property("roomy") else field
+                                shown_more, shown_beside = (item.mapRectToScene(QRectF(0, 0, item.width(), item.height())) for item in (more, beside))
+                                assert 0 < shown_more.x() - shown_beside.right() <= 16
+                                assert abs(shown_more.center().y() - shown_beside.center().y()) < 1
                                 named = lambda name: next(item for item in visual_items(window.contentItem()) if item.objectName() == name)
                                 sidebar_badge = "navigationBadge-Downloads" if named("navigationButton-Downloads").property("badgeBeside") else None
                                 assert sidebar_badge or named("navigationFailedDot-Downloads").isVisible()
-                                for badge in ("downloadsMoreBadge", "downloadsTabBadge") + ((sidebar_badge,) if sidebar_badge else ()):
+                                for badge in ("pageTitleBadge",) + ((sidebar_badge,) if sidebar_badge else ()):
                                     found = [item for item in visual_items(window.contentItem()) if item.objectName() == badge and item.isVisible()]
                                     assert found and found[0].property("count") == downloads.retryableCount == 1, badge
-                                # The More menu's badge is never cut off by the page's right edge, panel open or not.
-                                badge, grid = named("downloadsMoreBadge"), named("downloadsGrid")
+                                badges = [item.objectName() for item in visual_items(window.contentItem()) if item.metaObject().className().startswith("CountBadge") and item.isVisible()]
+                                assert sorted(badges) == sorted(["pageTitleBadge"] + ([sidebar_badge] if sidebar_badge else [])), badges
+                                # The header's badge is never cut off by the page's right edge, panel open or not.
+                                badge, grid = named("pageTitleBadge"), named("downloadsGrid")
                                 lyrics_open = shell.lyricsOpen
                                 for panel in (lyrics_open, not lyrics_open, lyrics_open):
                                     shell.setLyricsOpen(panel)
@@ -834,9 +1041,9 @@ def main():
                     QTest.qWait(80)
                     toggle = window.findChild(QObject, "descriptionToggle")
                     assert toggle.isVisible()
-                    toggle.clicked.emit()
+                    toggle.activated.emit()
                     QTest.qWait(30)
-                    assert toggle.isVisible() and toggle.property("text") == "Less"
+                    assert toggle.isVisible() and toggle.property("text") == "Show less"
                     assert not window.findChild(QObject, "collectionDescription").property("truncated")
                     downloads._initialized = False
                     downloads.changed.emit(); downloads._artwork_changed()
@@ -886,6 +1093,10 @@ def main():
                     name, action = scenarios[state["index"] % len(scenarios)]
                     action()
                     QTest.qWait(50)
+                    # As in the matrix, the expanded player finishes sliding before the check.
+                    deadline = time.monotonic() + 2
+                    while time.monotonic() < deadline and (window.property("immersiveClosing") or window.property("immersiveOpening") or immersive_offset(window)):
+                        QTest.qWait(10)
                     check()
                     state["index"] += 1
                     state["audio_position"] = max(state["audio_position"], player.position)

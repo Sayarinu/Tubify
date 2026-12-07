@@ -248,7 +248,7 @@ class Maintenance(QObject):
 
     @Property(str, constant=True)
     def updateGuidance(self):
-        return "Updates preserve settings and downloaded music. Installation may request OS authorization." if updates.supported() else "This installation needs a manual upgrade using Release Details. In-app updates support the packaged Linux, Windows and macOS apps."
+        return "" if updates.supported() else "This installation needs a manual upgrade using Release Details. In-app updates support the packaged Linux, Windows and macOS apps."
 
     @Property(bool, notify=changed)
     def automaticChecks(self):

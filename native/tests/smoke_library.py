@@ -50,16 +50,25 @@ def main():
                 browse.open({"kind": "playlist", "id": "PLfixture", "title": "Fixture playlist"})
                 QTest.qWait(50)
                 assert window.findChild(QObject, "collectionPane") and view.data["editable"]
-                # The # column sorts by number, with its direction showing and the arrow beside the dropdown.
-                number_header, direction = window.findChild(QObject, "sortDefault"), window.findChild(QObject, "collectionSortDirection")
-                assert number_header.property("active") and direction.property("visible")
+                # Column headers are the only sort control: every sort key has one, and # flips the direction.
+                assert not window.findChild(QObject, "collectionSort") and not window.findChild(QObject, "collectionSortDirection")
+                headers = {name: window.findChild(QObject, name) for name in ("sortDefault", "sortTitle", "sortArtist", "sortAlbum", "sortDuration")}
+                assert all(header and header.property("visible") for header in headers.values()), headers
+                assert {header.property("sortKey") for header in headers.values()} == {"number", "title", "artist", "album", "duration"}
+                number_header = headers["sortDefault"]
+                assert number_header.property("active")
                 assert QMetaObject.invokeMethod(number_header, "clicked")
                 QTest.qWait(50)
                 positions = [item["position"] for item in view.data["items"]]
                 assert view.sortKey == "number" and view.sortDescending and positions == sorted(positions, reverse=True)
-                assert QMetaObject.invokeMethod(direction, "clicked")
+                assert QMetaObject.invokeMethod(number_header, "clicked")
                 QTest.qWait(50)
                 assert not view.sortDescending and [item["position"] for item in view.data["items"]] == sorted(positions)
+                assert QMetaObject.invokeMethod(headers["sortArtist"], "clicked")
+                QTest.qWait(50)
+                assert view.sortKey == "artist" and not view.sortDescending
+                view.setSort("number", False)
+                QTest.qWait(50)
                 shell.requestAction("newPlaylist")
                 QTest.qWait(50)
                 field = window.findChild(QObject, "playlistNameField")
@@ -89,7 +98,7 @@ def main():
                 # Right-clicking the player bar or its song opens the playing song's menu.
                 player.playTracks([track])
                 QTest.qWait(50)
-                for name in ("playerTitleText", "playerBar"):
+                for name in ("playerTitleText", "playerBar", "playbackSeek"):
                     target = shown_item(window, name)
                     QTest.mouseClick(window, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, target.mapToScene(QPointF(4, 4)).toPoint())
                     QTest.qWait(50)
@@ -116,7 +125,7 @@ def main():
                 library.choosePlaylist(track)
                 QTest.qWait(50)
                 chooser = window.findChild(QObject, "playlistChooser")
-                assert chooser.property("opened") and chooser.property("background").property("radius") == 16
+                assert chooser.property("opened") and chooser.property("background").property("radius") == 12
                 assert window.findChild(QObject, "playlistChooserFind").property("activeFocus")
                 # Each choice shows its playlist cover beside the title.
                 cover_path = Path(tempfile.mkdtemp(prefix="youtube-music-chooser-")) / "cover.png"

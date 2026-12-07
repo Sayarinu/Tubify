@@ -11,6 +11,29 @@ from .playlist_ops import apply_change
 from ..util import parse_duration, session_rejected
 
 
+def _keep_home_video_types():
+    """ytmusicapi's Home parser drops each tile's music video type, so music videos would look like
+    plain songs. Read it from the tile's watch endpoint, or its play button, as ytmusicapi does for Explore."""
+    from ytmusicapi.navigation import NAVIGATION_VIDEO_TYPE, PLAY_BUTTON, nav
+    from ytmusicapi.parsers import browsing
+
+    original = browsing.parse_song
+    if getattr(original, "keeps_video_type", False):
+        return
+
+    def parse_song(result):
+        song = original(result)
+        video_type = (nav(result, ["navigationEndpoint", *NAVIGATION_VIDEO_TYPE], True)
+                      or nav(result, [*PLAY_BUTTON, "playNavigationEndpoint", *NAVIGATION_VIDEO_TYPE], True))
+        if video_type:
+            song["videoType"] = video_type
+        return song
+
+    parse_song.keeps_video_type = True
+    browsing.parse_song = parse_song
+
+
+
 class CatalogError(RuntimeError):
     pass
 
@@ -135,6 +158,19 @@ HOME_SHELVES = 30
 HOME_TTL = 6 * 60 * 60
 # Routes whose content does not depend on likes, playlist edits or listening history.
 STABLE_ROUTES = ("home", "explore", "charts", "moods", "mood")
+# Routes YouTube Music also serves without an account, so signed-out people can browse them.
+PUBLIC_ROUTES = ("explore", "charts", "moods", "mood")
+# Explore's sections join Home at fixed places: New releases and Charts after this many personal
+# shelves, the rest after the last one. Cached and fresh loads line up, and Explore arriving after
+# the personal shelves never moves the shelves above it.
+EXPLORE_AFTER = 2
+# Explore shelf title -> (Home title, layout, where it goes, what See all opens).
+EXPLORE_SECTIONS = {
+    "New albums & singles": ("New releases", "cards", "lead", "releases"),
+    "Top songs": ("Charts", "rows", "lead", "charts"),
+    "Trending": ("Trending", "rows", "tail", ""),
+    "New music videos": ("New music videos", "cards", "tail", ""),
+}
 
 
 def fill_album_artists(client, sections):
@@ -189,6 +225,28 @@ def arrange_home(sections, previous=()):
 
     ordered = [section for _, section in sorted(enumerate(sections), key=rank)]
     return [{**section, "layout": shelf_layout(section)} for section in ordered]
+
+
+def home_feed(personal, explore=None, complete=True):
+    """Home's personal shelves with Explore's sections merged in at their fixed places.
+
+    Moods & genres closes the feed, so it waits for the last page of personal shelves.
+    An Explore shelf whose title Home already has is left out instead of shown twice.
+    """
+    personal = list(personal or [])
+    if not explore:
+        return personal
+    titles = {section["title"].strip().casefold() for section in personal}
+    lead, tail = [], []
+    for section in explore.get("shelves") or []:
+        known = EXPLORE_SECTIONS.get(section.get("title"))
+        if not known or not section.get("items") or known[0].casefold() in titles:
+            continue
+        title, layout, place, see_all = known
+        (lead if place == "lead" else tail).append({**section, "title": title, "subtitle": "", "layout": layout, "seeAll": see_all})
+    if explore.get("moods"):
+        tail.append({"title": "Moods & genres", "subtitle": "", "layout": "moods", "items": list(explore["moods"]), "seeAll": "moods"})
+    return personal[:EXPLORE_AFTER] + lead + personal[EXPLORE_AFTER:] + (tail if complete else [])
 
 
 ARTIST_TOP_SONGS = 5
@@ -253,6 +311,10 @@ class Catalog:
         identity = {k: self.auth.profile.get(k, "") for k in ("name", "handle")}
         scope = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
         key = json.dumps([scope, route, params], sort_keys=True)
+        signed_out = getattr(self.auth, "session", "") is None
+        if route == "home" and signed_out:
+            # Signed out there are no personal shelves; Home is Explore's sections alone.
+            return {"title": "Home", "items": [], "shelves": [], "complete": True, "cursor": None, "stale": False, "warning": ""}
         cached = self.store.read(key)
         if page_size is not None and (not isinstance(page_size, int) or not 1 <= page_size <= 100000):
             raise CatalogError("This catalog page size is invalid.")
@@ -266,7 +328,8 @@ class Catalog:
             data = cached["data"]
         else:
             try:
-                data = self._fetch(self.auth.catalog(), route, params, target + 1)
+                client = self.auth.public_catalog() if signed_out and route in PUBLIC_ROUTES else self.auth.catalog()
+                data = self._fetch(client, route, params, target + 1)
             except Exception as error:
                 if not cached:
                     raise
@@ -315,6 +378,7 @@ class Catalog:
         # Fetch every shelf once; scrolling pages through this same response
         # instead of splicing a newer, differently ordered one onto it.
         limit = max(limit, HOME_SHELVES)
+        _keep_home_video_types()
         data["shelves"] = arrange_home(fill_album_artists(client, shelves(client.get_home(limit=limit))))
         data["complete"] = True
         for section in data["shelves"]:

@@ -12,54 +12,54 @@ Item {
     // Where that space is right now while the panel slides. Only the stage's position follows it:
     // sizing from it would reload the artwork on every frame.
     property real slidingInset: rightInset
+    // How far the tint runs past the pane's bottom, so it fills the space around and behind the player bar.
+    property real bottomInset: 0
     readonly property real stageWidth: width - rightInset
     readonly property var track: playerState.currentTrack
     readonly property var artists: track.artists && track.artists.length ? track.artists : track.artist ? [{name: track.artist}] : []
     readonly property var album: typeof track.album === "object" && track.album ? track.album : ({})
     readonly property string albumName: typeof track.album === "string" ? track.album : album.name || track.albumName || track.albumTitle || ""
     readonly property string albumId: album.id || album.browseId || ""
-    readonly property real coverSize: Math.max(80, Math.min(stageWidth - 48, height - metadata.height - 64 - (modeSwitch.visible ? 52 : 0), 720))
+    // Artwork takes its own shape, as large as fits within this box.
+    readonly property real artMaxWidth: Math.max(80, Math.min(stageWidth - 48, 1280))
+    readonly property real artMaxHeight: Math.max(80, Math.min(height - metadata.height - 64 - (modeSwitch.visible ? modeSwitch.height + Theme.space5 : 0), 720))
     // Music videos play here once they have a picture; leaving the expanded player returns to audio only.
     readonly property bool videoShown: playerState.showingVideo
     readonly property real videoWidth: Math.max(160, Math.min(stageWidth - 48, (height - metadata.height - 116) * 16 / 9, 1280))
     Component.onCompleted: playerState.setVideoSurface(visible)
     Component.onDestruction: playerState.setVideoSurface(false)
     onVisibleChanged: playerState.setVideoSurface(visible)
-    function focusStage() { title.forceActiveFocus() }
+    // The stage takes focus, not its title: a focused link draws as hovered. Tab reaches the title next.
+    function focusStage() { root.forceActiveFocus() }
 
-    ArtworkBackdrop {
+    Rectangle {
+        objectName: "immersiveBackground"
         anchors.fill: parent
-        source: root.track.thumbnail || ""
-        mediaKey: root.track.videoId || root.track.id || ""
+        anchors.bottomMargin: -root.bottomInset
+        color: themeState.artTint
+        Behavior on color { enabled: !appState.reducedMotion; ColorAnimation { duration: Theme.motionSlow } }
     }
     Column {
         x: (root.width - root.slidingInset - width) / 2
         anchors.verticalCenter: parent.verticalCenter
         width: Math.min(root.stageWidth - 48, 760)
-        spacing: 24
-        Row {
+        spacing: Theme.space5
+        SegmentedToggle {
             id: modeSwitch
             objectName: "videoModeSwitch"
             anchors.horizontalCenter: parent.horizontalCenter
             visible: playerState.videoAvailable
-            spacing: 4
-            Repeater {
-                model: [{ label: "Song", video: false }, { label: "Video", video: true }]
-                delegate: FilterChip {
-                    required property var modelData
-                    selected: playerState.videoPreferred === modelData.video
-                    text: modelData.label; height: 32; leftPadding: 18; rightPadding: 18
-                    Accessible.name: "Play " + modelData.label.toLowerCase()
-                    onClicked: playerState.setVideoPreferred(modelData.video)
-                }
-            }
+            Accessible.name: "Play song or video"
+            options: [{value: "song", label: "Song", description: "Play the song"}, {value: "video", label: "Video", description: "Play the music video"}]
+            current: playerState.videoPreferred ? "video" : "song"
+            onChosen: value => playerState.setVideoPreferred(value === "video")
         }
         Item {
             objectName: "videoStage"
             anchors.horizontalCenter: parent.horizontalCenter
             visible: root.videoShown
             width: root.videoWidth; height: width * 9 / 16
-            Rectangle { anchors.fill: parent; radius: Theme.radiusMedium; color: "black" }
+            Rectangle { anchors.fill: parent; radius: Theme.radiusArt; color: "black" }
             VideoSurface {
                 objectName: "videoSurface"
                 anchors.fill: parent
@@ -72,9 +72,8 @@ Item {
             objectName: "immersiveArtwork"
             anchors.horizontalCenter: parent.horizontalCenter
             visible: !root.videoShown
-            width: root.coverSize; height: width; radius: Theme.radiusMedium
+            width: Math.min(root.artMaxWidth, root.artMaxHeight * artworkAspect); height: width / artworkAspect; radius: Theme.radiusArt
             largeArtwork: true
-            prefetchMedia: playerState.upcomingTracks || []
             media: root.track
             source: root.track.largeThumbnail || root.track.thumbnail || ""
             mediaKey: root.track.videoId || root.track.id || ""
@@ -91,38 +90,39 @@ Item {
             Rectangle {
                 objectName: "videoLoading"
                 anchors.centerIn: parent
-                width: 72; height: 72; radius: width / 2
-                color: Qt.rgba(0, 0, 0, 0.6)
+                width: Theme.playButtonHero; height: width; radius: width / 2
+                color: themeState.surfaceRaised
                 visible: playerState.videoLoading
                 Accessible.role: Accessible.Indicator
                 Accessible.name: "Loading video"
-                // Drawn here because it must read clearly over any artwork, whatever the theme.
-                Rectangle { anchors.centerIn: parent; width: 36; height: 36; radius: width / 2; color: "transparent"; border.width: 3; border.color: Qt.rgba(1, 1, 1, 0.3) }
-                Item {
+                BusyIndicator {
                     anchors.centerIn: parent
-                    width: 36; height: 36
-                    Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 9; height: 9; radius: width / 2; y: -3; color: "white" }
-                    RotationAnimator on rotation { from: 0; to: 360; duration: 1000; loops: Animation.Infinite; running: playerState.videoLoading && !appState.reducedMotion }
+                    width: Theme.iconButtonLarge; height: width
+                    running: parent.visible
+                    // The Basic style draws the dots in palette.dark, which vanishes on dark themes.
+                    palette.dark: themeState.foreground
                 }
             }
         }
         Column {
             id: metadata
             width: parent.width
-            spacing: 4
-            TextLink {
+            spacing: Theme.space1
+            Link {
                 id: title
                 objectName: "immersiveTrackTitle"
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(implicitWidth, parent.width)
+                horizontalAlignment: Text.AlignHCenter
                 text: root.track.title || "Nothing Playing"
-                pixelSize: root.stageWidth < 600 ? 24 : 32; bold: true
+                restColor: themeState.foreground
+                font.pixelSize: root.stageWidth < 600 ? Theme.section : Theme.page; font.bold: true
+                wrapMode: Text.Wrap
                 maximumLineCount: 2
-                underlineOnHover: false
                 Accessible.role: Accessible.Button
                 Accessible.name: (root.track.title || "Current song") + " options"
-                enabled: playerState.hasTrack
-                onClicked: appState.showMenu(root.track, {nowPlaying: true})
+                linked: playerState.hasTrack
+                onActivated: appState.showMenu(root.track, {nowPlaying: true})
             }
             Item {
                 id: artistLine
@@ -139,28 +139,31 @@ Item {
                             required property var modelData
                             required property int index
                             height: artistRow.height
-                            TextLink {
+                            Link {
                                 objectName: "immersiveArtist-" + index
                                 height: parent.height
+                                verticalAlignment: Text.AlignVCenter
                                 text: modelData.name || ""
-                                pixelSize: 16
-                                onClicked: browseState.openArtist(modelData)
+                                restColor: themeState.foreground
+                                font.pixelSize: Theme.title
+                                onActivated: browseState.openArtist(modelData)
                             }
-                            Text { visible: index < root.artists.length - 1; height: parent.height; text: "•"; color: themeState.secondary; font.pixelSize: 16; verticalAlignment: Text.AlignVCenter }
+                            Text { visible: index < root.artists.length - 1; height: parent.height; text: "•"; color: themeState.textTertiaryOnTint; font.pixelSize: Theme.title; verticalAlignment: Text.AlignVCenter }
                         }
                     }
                 }
             }
-            TextLink {
+            Link {
                 objectName: "immersiveAlbum"
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(implicitWidth, parent.width)
                 height: 36
+                verticalAlignment: Text.AlignVCenter
                 visible: !!root.albumName
-                enabled: !!root.albumId
+                linked: !!root.albumId
+                restColor: themeState.foreground
                 text: root.albumName
-                textColor: themeState.secondary
-                onClicked: browseState.open({kind: "album", id: root.albumId, title: root.albumName})
+                onActivated: browseState.open({kind: "album", id: root.albumId, title: root.albumName})
             }
         }
     }

@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Window
 import "../Theme.js" as Theme
 
@@ -9,8 +8,6 @@ Rectangle {
     property string mediaKey: ""
     property var media: ({})
     property bool largeArtwork: false
-    // Songs likely to be shown next; their large artwork is fetched at this cover's size.
-    property var prefetchMedia: []
     // The small, usually already cached cover shows at once under a large one still loading.
     readonly property string previewSource: {
         if (!largeArtwork) return ""
@@ -19,6 +16,54 @@ Rectangle {
         return local || (media && media.thumbnail) || ""
     }
     readonly property int physicalSize: Math.ceil(Math.max(width, height) * Screen.devicePixelRatio * appState.uiScaleFactor)
+    // Google image hosts serve any square size from one URL stem. A cover smaller than this one
+    // shows (often 120 or 226 px from the catalog) asks for the size bucket that fills it instead,
+    // using the same buckets as artwork_sources.py so the disk cache shares the answers.
+    readonly property string sharpSource: {
+        if (physicalSize > 0 && root.source.indexOf("https://music.youtube.com/image/mixart?r=") === 0) return mixartAt(root.source, physicalSize)
+        var match = /^(https:\/\/(?:lh\d+\.googleusercontent\.com|yt\d+\.(?:ggpht|googleusercontent)\.com)\/[^=?#\s]+)=([a-zA-Z0-9_-]*)$/.exec(root.source)
+        if (!match || physicalSize <= 0) return root.source
+        var w = /(?:^|-)w(\d+)/.exec(match[2]), h = /(?:^|-)h(\d+)/.exec(match[2]), s = /(?:^|-)s(\d+)/.exec(match[2])
+        var current = w && h ? (w[1] === h[1] ? Number(w[1]) : -1) : s ? Number(s[1]) : 0
+        if (current < 0 || current >= physicalSize) return root.source
+        var size = [256, 544, 1080, 1440, 2048].find(value => value >= physicalSize) || 2048
+        return match[1] + "=w" + size + "-h" + size + "-l90-rj"
+    }
+    // Mix covers (YouTube Music's mixart) are drawn at the size their r= message opens with: field 2 (width)
+    // and field 3 (height). Every bucket is a 2-byte varint, so those six bytes are exactly the first
+    // eight base64 characters, and only they change. artwork_sources.py does the same for the worker.
+    function mixartAt(url, pixels) {
+        var prefix = "https://music.youtube.com/image/mixart?r="
+        var code = url.slice(prefix.length)
+        var alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+        if (!/^[A-Za-z0-9_-]{9,}$/.test(code)) return url
+        var bits = 0, value = 0, bytes = []
+        for (var i = 0; i < 8; i++) {
+            value = (value << 6) | alphabet.indexOf(code[i]); bits += 6
+            if (bits >= 8) { bits -= 8; bytes.push((value >> bits) & 0xFF) }
+        }
+        var twoByte = (low, high) => (low & 0x80) && !(high & 0x80)
+        if (bytes[0] !== 0x10 || bytes[3] !== 0x18 || !twoByte(bytes[1], bytes[2]) || !twoByte(bytes[4], bytes[5])) return url
+        var current = (bytes[1] & 0x7F) | (bytes[2] << 7)
+        if (current >= pixels) return url
+        var size = [256, 544, 1080, 1440, 2048].find(value => value >= pixels) || 2048
+        var out = [0x10, (size & 0x7F) | 0x80, size >> 7, 0x18, (size & 0x7F) | 0x80, size >> 7], head = ""
+        for (var j = 0; j < 6; j += 3) {
+            var group = (out[j] << 16) | (out[j + 1] << 8) | out[j + 2]
+            head += alphabet[(group >> 18) & 63] + alphabet[(group >> 12) & 63] + alphabet[(group >> 6) & 63] + alphabet[group & 63]
+        }
+        return prefix + head + code.slice(8)
+    }
+    // A video's whole frame, for any YouTube video thumbnail. The 4:3 names (default, hqdefault, sddefault)
+    // put the picture between black bars, and the signed sizes YouTube Music hands out can carry a crop in
+    // their sqp parameter. Every video has mqdefault (320x180) and most have hq720 (1280x720) whole.
+    function fullFrame(url, pixels) {
+        var match = /^https:\/\/i\d?\.ytimg\.com\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\/[A-Za-z0-9_]+\.(?:jpg|webp)(?:\?.*)?$/.exec(url || "")
+        if (!match) return ""
+        var whole = "https://i.ytimg.com/vi/" + match[1] + (pixels > 320 ? "/hq720.jpg" : "/mqdefault.jpg")
+        return whole !== url ? whole : ""
+    }
+    readonly property string displaySource: sharpSource !== failedSource ? sharpSource : source
     onPhysicalSizeChanged: requestUpgrade(true)
     onMediaChanged: { failedSource = ""; requestUpgrade(true) }
     onMediaKeyChanged: {
@@ -48,11 +93,41 @@ Rectangle {
         // Only artwork news can change what this cover shows; download progress does not.
         function onArtworkChanged() { root.requestUpgrade(false) }
     }
+    // The cover of the playing song feeds themeState.artTint. Sampling grabs the image this
+    // cover already decoded at a few pixels, so it never decodes the artwork again.
+    property bool sampleTint: false
+    onSampleTintChanged: sampleArtwork()
+    function sampleArtwork() {
+        if (!sampleTint) return
+        if (artwork.status !== Image.Ready) {
+            // A loading cover keeps the previous tint until the new image arrives.
+            if (artwork.status !== Image.Loading) themeState.clearArtwork()
+            return
+        }
+        var source = artwork.source.toString()
+        artwork.grabToImage(function(result) {
+            if (root.sampleTint && artwork.source.toString() === source) themeState.setArtwork(result.image)
+        }, Qt.size(16, 16))
+    }
+    // The whole image shows, with the cover's background beside it when its shape differs from the cover's.
+    property int fillMode: Image.PreserveAspectFit
     property string placeholder: "music"
     property color accent: themeState.selected
     property string failedSource: ""
     readonly property bool ready: artwork.status === Image.Ready || artwork.status === Image.Loading && artwork.hasImage
-    radius: Theme.radiusSmall
+    // Width over height of the artwork shown, or of its preview while it loads. It is measured once an
+    // image arrives, after the change that loaded it, because a parent that sizes the cover from it also
+    // changes which source and decode size the image asks for.
+    property real artworkAspect: 1
+    function measureAspect() {
+        var image = artwork.status === Image.Ready ? artwork : preview.status === Image.Ready ? preview : null
+        if (image && image.implicitHeight > 0) artworkAspect = image.implicitWidth / image.implicitHeight
+        else if (artwork.status === Image.Null || artwork.status === Image.Error) artworkAspect = 1
+    }
+    readonly property real pixelRatio: Screen.devicePixelRatio * appState.uiScaleFactor
+    // GPU renderers round corners in one shader pass; the software renderer uses the Canvas below.
+    readonly property bool shaderRounded: root.radius > 0 && GraphicsInfo.api !== GraphicsInfo.Software && roundedArtwork.status !== ShaderEffect.Error
+    radius: Theme.radiusArt
     clip: true
     gradient: Gradient {
         GradientStop { position: 0; color: root.accent }
@@ -62,22 +137,32 @@ Rectangle {
         id: preview
         objectName: "coverPreview"
         anchors.fill: parent
-        visible: root.largeArtwork && !softwareMask.active && status === Image.Ready && artwork.opacity < 1
-        source: root.previewSource
+        readonly property bool showing: root.largeArtwork && status === Image.Ready && artwork.opacity < 1
+        visible: showing && !softwareMask.active && !root.shaderRounded
+        source: root.fullFrame(root.previewSource, 0) || root.previewSource
         asynchronous: true
-        fillMode: Image.PreserveAspectCrop
-        onStatusChanged: if (softwareMask.active) paintAfterLoad.restart()
-        layer.enabled: visible && root.radius > 0 && GraphicsInfo.api !== GraphicsInfo.Software
-        layer.effect: MultiEffect { maskEnabled: true; maskSource: roundedMask; autoPaddingEnabled: false }
+        fillMode: root.fillMode
+        sourceSize: artwork.sourceSize
+        onStatusChanged: {
+            Qt.callLater(root.measureAspect)
+            if (softwareMask.active) paintAfterLoad.restart()
+        }
+    }
+    RoundedImage {
+        objectName: "coverPreviewRounded"
+        image: preview
+        visible: root.shaderRounded && preview.showing
+        radius: root.radius
+        pixelRatio: root.pixelRatio
     }
     Image {
         id: artwork
         objectName: "coverArtwork"
         property bool hasImage: false
         anchors.fill: parent
-        visible: !softwareMask.active
-        source: {
-            if (!root.mediaKey) return root.source
+        visible: !softwareMask.active && !root.shaderRounded
+        readonly property string chosen: {
+            if (!root.mediaKey) return root.displaySource
             if (!downloadsState.initialized) return ""
             downloadsState.artworkRevision
             var cached = downloadsState.artworkFor(root.mediaKey)
@@ -85,25 +170,38 @@ Rectangle {
             if (large && large.url && large.url !== root.failedSource) return large.url
             if (cached) return cached
             var preferred = root.largeArtwork ? downloadsState.artworkSource(root.media, root.physicalSize) : ""
-            return preferred && preferred !== root.failedSource ? preferred : root.source
+            return preferred && preferred !== root.failedSource ? preferred : root.displaySource
         }
+        // The video's whole frame when it has one; if that is missing, the chosen thumbnail as it is.
+        readonly property string whole: root.fullFrame(chosen, root.physicalSize)
+        source: whole && whole !== root.failedSource ? whole : chosen
         retainWhileLoading: true
-        // Artwork fades in over the preview or accent placeholder rather than popping in.
+        // Artwork fades in over the preview or accent placeholder rather than popping in. It leaves at
+        // once, so a cover recycled for another item never shows the previous artwork fading out.
         opacity: root.ready ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.duration(Theme.motionMedium, appState.reducedMotion); easing.type: Easing.OutCubic } }
+        Behavior on opacity { enabled: artwork.opacity < 1; NumberAnimation { duration: Theme.duration(Theme.motionMedium, appState.reducedMotion); easing.type: Easing.OutCubic } }
         onStatusChanged: {
             if (status === Image.Ready) hasImage = true
             if (status === Image.Error) root.failedSource = source.toString()
+            Qt.callLater(root.measureAspect)
+            root.sampleArtwork()
             if (softwareMask.active) paintAfterLoad.restart()
         }
         onPaintedWidthChanged: if (softwareMask.active) softwareMask.requestPaint()
         onPaintedHeightChanged: if (softwareMask.active) softwareMask.requestPaint()
         asynchronous: true
-        fillMode: Image.PreserveAspectCrop
+        fillMode: root.fillMode
         sourceSize.width: Math.ceil(root.width * Screen.devicePixelRatio * appState.uiScaleFactor)
         sourceSize.height: Math.ceil(root.height * Screen.devicePixelRatio * appState.uiScaleFactor)
-        layer.enabled: root.ready && root.radius > 0 && GraphicsInfo.api !== GraphicsInfo.Software
-        layer.effect: MultiEffect { maskEnabled: true; maskSource: roundedMask; autoPaddingEnabled: false }
+    }
+    RoundedImage {
+        id: roundedArtwork
+        objectName: "coverArtworkRounded"
+        image: artwork
+        visible: root.shaderRounded && root.ready
+        opacity: artwork.opacity
+        radius: root.radius
+        pixelRatio: root.pixelRatio
     }
     // Canvas needs the image to finish its first render frame before copying it.
     Timer { id: paintAfterLoad; interval: 16; onTriggered: softwareMask.requestPaint() }
@@ -171,13 +269,6 @@ Rectangle {
             ctx.drawImage(image, (width - artwork.paintedWidth) / 2, (height - artwork.paintedHeight) / 2, artwork.paintedWidth, artwork.paintedHeight)
         }
     }
-    Image {
-        id: roundedMask
-        visible: false
-        sourceSize.width: Math.ceil(root.width * Screen.devicePixelRatio * appState.uiScaleFactor)
-        sourceSize.height: Math.ceil(root.height * Screen.devicePixelRatio * appState.uiScaleFactor)
-        source: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + root.width + '" height="' + root.height + '"><rect width="' + root.width + '" height="' + root.height + '" rx="' + root.radius + '" fill="white"/></svg>')
-    }
     Symbol {
         name: root.placeholder
         anchors.centerIn: parent
@@ -185,19 +276,5 @@ Rectangle {
         height: width
         color: "#66ffffff"
         visible: artwork.status !== Image.Ready && preview.status !== Image.Ready
-    }
-    Repeater {
-        model: root.largeArtwork && root.visible && downloadsState.initialized ? root.prefetchMedia : []
-        delegate: Image {
-            required property var modelData
-            visible: false
-            asynchronous: true
-            source: {
-                var key = modelData.videoId || modelData.id || ""
-                downloadsState.artworkRevision
-                return key && !downloadsState.artworkFor(key) ? downloadsState.artworkSource(modelData, root.physicalSize) : ""
-            }
-            sourceSize: artwork.sourceSize
-        }
     }
 }

@@ -1,17 +1,17 @@
 import QtQuick
 import QtQuick.Controls
+import "../Theme.js" as Theme
 
 // Pill that selects one filter in a row of filters; the selected chip is filled with the accent.
-// Set choice to false for a pill-shaped action that selects nothing.
+// For an action that selects nothing, use AppButton.
 Button {
     id: root
     property bool selected: false
-    property bool choice: true
     height: 36
-    leftPadding: 14
-    rightPadding: 14
+    leftPadding: Theme.space4
+    rightPadding: Theme.space4
     Accessible.name: text
-    Accessible.checkable: choice
+    Accessible.checkable: true
     Accessible.checked: selected
     contentItem: Text {
         text: root.text
@@ -24,7 +24,7 @@ Button {
     background: Rectangle {
         radius: height / 2
         color: root.selected ? themeState.accent : root.hovered ? themeState.hover : themeState.surface
-        border.width: root.visualFocus ? 2 : 0
+        border.width: root.visualFocus ? Theme.focusRing : 0
         border.color: root.selected ? themeState.foreground : themeState.accent
     }
 }

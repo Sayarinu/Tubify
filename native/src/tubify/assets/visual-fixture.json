@@ -20,6 +20,57 @@
       {"id": "fixture-9", "title": "Night drive", "artist": "Signal blue", "accent": "#766a94"},
       {"id": "fixture-10", "title": "First light", "artist": "Daybreak", "accent": "#ad815a"},
       {"id": "fixture-11", "title": "Low tide", "artist": "Coastal radio", "accent": "#698e93"}
+    ]},
+    {"title": "Albums for you", "items": [
+      {"kind": "album", "id": "MPREfixture-1", "title": "Harbour lights", "artist": "Northern coast", "accent": "#5a6f8c"},
+      {"kind": "album", "id": "MPREfixture-2", "title": "Paper planes", "artist": "The atlas orchestra", "accent": "#8c5a6f"},
+      {"kind": "album", "id": "MPREfixture-3", "title": "Late summer", "artist": "Coastal radio", "accent": "#6f8c5a"},
+      {"kind": "album", "id": "MPREfixture-4", "title": "Open roads", "artist": "Signal blue", "accent": "#8c7a5a"},
+      {"kind": "album", "id": "MPREfixture-5", "title": "Quiet hours", "artist": "Paper moon", "accent": "#5a8c86"},
+      {"kind": "album", "id": "MPREfixture-6", "title": "Glass houses", "artist": "City lights", "accent": "#7a5a8c"},
+      {"kind": "album", "id": "MPREfixture-7", "title": "Far horizons", "artist": "Daybreak", "accent": "#8c6a5a"},
+      {"kind": "album", "id": "MPREfixture-8", "title": "Blue hour", "artist": "The Sunday trio", "accent": "#5a7a8c"},
+      {"kind": "album", "id": "MPREfixture-9", "title": "Winter garden", "artist": "Distant traffic", "accent": "#6a8c5a"},
+      {"kind": "album", "id": "MPREfixture-10", "title": "Small rooms", "artist": "The evening ensemble", "accent": "#8c5a7a"},
+      {"kind": "album", "id": "MPREfixture-11", "title": "Long weekends", "artist": "Northern coast", "accent": "#5a8c6a"},
+      {"kind": "album", "id": "MPREfixture-12", "title": "Morning tide", "artist": "Coastal radio", "accent": "#8c805a"}
     ]}
-  ]
+  ],
+  "explore": {
+    "shelves": [
+      {"title": "New albums & singles", "layout": "cards", "items": [
+        {"kind": "album", "id": "MPREfixture-new-1", "title": "Paper lanterns", "artist": "Signal blue", "accent": "#8c5a6f"},
+        {"kind": "album", "id": "MPREfixture-new-2", "title": "Static bloom", "artist": "Daybreak", "accent": "#5a8c84"},
+        {"kind": "album", "id": "MPREfixture-new-3", "title": "Late trains", "artist": "Distant traffic", "accent": "#7a6a4b"},
+        {"kind": "album", "id": "MPREfixture-new-4", "title": "Glass garden", "artist": "Paper moon", "accent": "#4b6a7a"},
+        {"kind": "album", "id": "MPREfixture-new-5", "title": "Afterglow", "artist": "The Sunday trio", "accent": "#94766a"},
+        {"kind": "album", "id": "MPREfixture-new-6", "title": "Open water", "artist": "Coastal radio", "accent": "#5a6f8c"},
+        {"kind": "album", "id": "MPREfixture-new-7", "title": "Copper sky", "artist": "Northern coast", "accent": "#8c6a5a"},
+        {"kind": "album", "id": "MPREfixture-new-8", "title": "Small hours", "artist": "The evening ensemble", "accent": "#6a5a8c"}
+      ]},
+      {"title": "Top songs", "layout": "rows", "items": [
+        {"id": "fixture-chart-1", "title": "Running lights", "artist": "Signal blue", "accent": "#766a94"},
+        {"id": "fixture-chart-2", "title": "Weathervane", "artist": "Daybreak", "accent": "#ad815a"},
+        {"id": "fixture-chart-3", "title": "Halfway home", "artist": "Distant traffic", "accent": "#536c75"},
+        {"id": "fixture-chart-4", "title": "Blue hour", "artist": "Paper moon", "accent": "#687080"},
+        {"id": "fixture-chart-5", "title": "Saltwater", "artist": "Coastal radio", "accent": "#698e93"},
+        {"id": "fixture-chart-6", "title": "Porch light", "artist": "The Sunday trio", "accent": "#80906c"},
+        {"id": "fixture-chart-7", "title": "Northbound", "artist": "Northern coast", "accent": "#5a6f8c"},
+        {"id": "fixture-chart-8", "title": "Slow dance", "artist": "The evening ensemble", "accent": "#876a4b"}
+      ]}
+    ],
+    "moods": [
+      {"title": "Chill", "params": "fixture-chill"},
+      {"title": "Commute", "params": "fixture-commute"},
+      {"title": "Energize", "params": "fixture-energize"},
+      {"title": "Feel good", "params": "fixture-feel-good"},
+      {"title": "Focus", "params": "fixture-focus"},
+      {"title": "Party", "params": "fixture-party"},
+      {"title": "Romance", "params": "fixture-romance"},
+      {"title": "Sleep", "params": "fixture-sleep"},
+      {"title": "Workout", "params": "fixture-workout"},
+      {"title": "Jazz", "params": "fixture-jazz"},
+      {"title": "Indie & alternative", "params": "fixture-indie"}
+    ]
+  }
 }

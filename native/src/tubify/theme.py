@@ -4,8 +4,8 @@ import json
 import uuid
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Property, QSettings, Signal, Slot, QUrl
-from PySide6.QtGui import QColor, QDesktopServices
+from PySide6.QtCore import QObject, Property, QSettings, Qt, Signal, Slot, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QImage
 
 
 DEFAULT_COLORS = {
@@ -76,11 +76,43 @@ for _preset in PRESETS:
 
 DEFAULT_THEME_ID = "classic-dark"
 THEME_FORMAT_VERSION = 1
+# Foreground overlay opacity for the runtime hover, pressed and selected roles.
+OVERLAY_OPACITY = {"hover": 0.08, "pressed": 0.12, "selected": 0.16}
+
+
+def dominant_color(image, limit=32):
+    """The most common colour family in a small image, favouring colourful pixels over greys.
+
+    Callers pass artwork already decoded and grabbed at a few pixels; anything larger is
+    first scaled down, so this never touches a full-size image. Returns "" when there is none.
+    """
+    if not isinstance(image, QImage) or image.isNull():
+        return ""
+    if image.width() > limit or image.height() > limit:
+        image = image.scaled(limit, limit, Qt.AspectRatioMode.KeepAspectRatio)
+    buckets = {}
+    for y in range(image.height()):
+        for x in range(image.width()):
+            pixel = image.pixelColor(x, y)
+            if pixel.alpha() < 128:
+                continue
+            # Grey pixels still count, so a black-and-white cover gets a grey tint.
+            weight = 0.15 + pixel.hsvSaturationF() * pixel.valueF()
+            entry = buckets.setdefault((pixel.red() >> 5, pixel.green() >> 5, pixel.blue() >> 5), [0.0, 0.0, 0.0, 0.0])
+            entry[0] += weight
+            entry[1] += pixel.red() * weight
+            entry[2] += pixel.green() * weight
+            entry[3] += pixel.blue() * weight
+    if not buckets:
+        return ""
+    weight, red, green, blue = max(buckets.values(), key=lambda entry: entry[0])
+    return QColor(round(red / weight), round(green / weight), round(blue / weight)).name(QColor.NameFormat.HexRgb).upper()
 
 
 class ThemeState(QObject):
     paletteChanged = Signal()
     messageChanged = Signal()
+    artTintChanged = Signal()
 
     def __init__(self, config_path, parent=None):
         super().__init__(parent)
@@ -90,6 +122,10 @@ class ThemeState(QObject):
         self._import_conflict = ""
         self._import_colors = None
         self._custom_themes = self._read_custom_themes()
+        # Artwork tint inputs live only in memory: they are never written to settings or themes.
+        self._art_color = ""
+        self._art_tint_enabled = True
+        self.paletteChanged.connect(self.artTintChanged)
 
         # Older installs stored the selected colors under colors/<role>. Read them
         # once: a changed legacy palette becomes an editable custom theme.
@@ -224,6 +260,136 @@ class ThemeState(QObject):
                 return color
         # Custom themes can give surface and foreground the same luminance.
         return max(("#000000", "#FFFFFF"), key=lambda color: self._contrast(self.surface, color))
+
+    @Property(str, notify=paletteChanged)
+    def progressFill(self):
+        """The accent for progress drawn on the surface, moved toward the text colour until it stands out at 3:1."""
+        ink = self._ink()
+        for percent in range(0, 101):
+            color = self._blend(self.accent, ink, percent / 100)
+            if self._contrast(self.surface, color) >= 3:
+                return color
+        return ink
+
+    # Runtime roles. Like progressTrack they are derived from the active palette on every
+    # read and are never saved into themes, settings or theme files, nor listed in palette.
+    def _ink(self):
+        """The text colour roles derive from: foreground, or black or white when a custom theme
+        leaves foreground unreadable on its own surfaces."""
+        planes = (self.background, self.surface)
+        if min(self._contrast(self.foreground, plane) for plane in planes) >= 4.5:
+            return self.foreground
+        return max(("#000000", "#FFFFFF"), key=lambda color: min(self._contrast(color, plane) for plane in planes))
+
+    def _text_role(self, start, minimum):
+        """Ink blended toward the surface, held at a minimum contrast on every plane text sits on."""
+        ink = self._ink()
+        planes = (self.background, self.surface, self.surfaceRaised)
+        held = lambda color: min(self._contrast(color, plane) for plane in planes)
+        for percent in range(start, 101):
+            color = self._blend(self.surface, ink, percent / 100)
+            if held(color) >= minimum:
+                return color
+        # Only custom themes with opposite background and surface get here: take the closest.
+        return max((self._blend(self.surface, ink, percent / 100) for percent in range(101)), key=held)
+
+    @Property(str, notify=paletteChanged)
+    def textSecondary(self):
+        return self._text_role(70, 4.5)
+
+    @Property(str, notify=paletteChanged)
+    def textTertiary(self):
+        return self._text_role(45, 3)
+
+    def _overlay(self, opacity):
+        return "#%02X%s" % (round(opacity * 255), self._ink()[1:])
+
+    @Property(str, notify=paletteChanged)
+    def hoverOverlay(self):
+        return self._overlay(OVERLAY_OPACITY["hover"])
+
+    @Property(str, notify=paletteChanged)
+    def pressedOverlay(self):
+        return self._overlay(OVERLAY_OPACITY["pressed"])
+
+    @Property(str, notify=paletteChanged)
+    def selectedOverlay(self):
+        return self._overlay(OVERLAY_OPACITY["selected"])
+
+    @Property(str, notify=paletteChanged)
+    def borderSubtle(self):
+        ink = self._ink()
+        color = self.surface
+        for percent in range(8, 101):
+            color = self._blend(self.surface, ink, percent / 100)
+            if min(self._contrast(color, plane) for plane in (self.background, self.surface)) >= 1.2:
+                break
+        return color
+
+    @Property(str, notify=paletteChanged)
+    def surfaceRaised(self):
+        # A step lighter than the surface: slight on dark themes, near white on light ones.
+        raised = self._blend(self.surface, "#FFFFFF", 0.7 if self._is_light(self._colors) else 0.05)
+        ink = self._ink()
+        # Text on it stays as readable as the 4.5:1 minimum, or as the surface, whichever is lower.
+        return raised if self._contrast(raised, ink) >= min(4.5, self._contrast(self.surface, ink)) else self.surface
+
+    @Property(str, notify=paletteChanged)
+    def surfaceSunken(self):
+        # A step dimmer than the app background, for the sidebar: darker on dark themes, a faint grey on light ones.
+        light = self._is_light(self._colors)
+        ink = self._ink()
+        sunken = self._blend(self.background, ink if light else "#000000", 0.04 if light else 0.35)
+        return sunken if self._contrast(sunken, ink) >= min(4.5, self._contrast(self.background, ink)) else self.background
+
+    @Property(str, notify=artTintChanged)
+    def artTint(self):
+        """The playing artwork's dominant colour, moved toward the surface until text on it reaches 4.5:1."""
+        if not (self._art_tint_enabled and self._art_color):
+            return self.surface
+        ink = self._ink()
+        for percent in range(0, 101):
+            color = self._blend(self._art_color, self.surface, percent / 100)
+            if self._contrast(color, ink) >= 4.5:
+                return color
+        return self.surface
+
+    @Property(str, notify=artTintChanged)
+    def textTertiaryOnTint(self):
+        """textTertiary for text on artTint: ink blended toward the tint, held at 3:1 on it."""
+        tint = self.artTint
+        if tint == self.surface:
+            return self.textTertiary
+        ink = self._ink()
+        for percent in range(45, 101):
+            color = self._blend(tint, ink, percent / 100)
+            if self._contrast(color, tint) >= 3:
+                return color
+        return ink
+
+    @Property(bool, notify=artTintChanged)
+    def artTintEnabled(self):
+        return self._art_tint_enabled
+
+    @Slot(bool)
+    def setArtTintEnabled(self, enabled):
+        if bool(enabled) != self._art_tint_enabled:
+            self._art_tint_enabled = bool(enabled)
+            self.artTintChanged.emit()
+
+    @Slot("QVariant")
+    def setArtwork(self, image):
+        """Take the dominant colour from artwork QML already decoded, grabbed at a few pixels."""
+        color = dominant_color(image)
+        if color != self._art_color:
+            self._art_color = color
+            self.artTintChanged.emit()
+
+    @Slot()
+    def clearArtwork(self):
+        if self._art_color:
+            self._art_color = ""
+            self.artTintChanged.emit()
 
     @Property("QVariantList", notify=paletteChanged)
     def themes(self):

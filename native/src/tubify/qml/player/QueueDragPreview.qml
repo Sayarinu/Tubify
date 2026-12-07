@@ -33,35 +33,36 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.radiusSmall
+        radius: Theme.radiusSurface
         color: themeState.surface
         border.color: themeState.accent
         border.width: 2
         opacity: 0.97
     }
     Cover {
-        x: 8
+        id: cover
+        x: Theme.space2
         anchors.verticalCenter: parent.verticalCenter
         width: 48
         height: 48
-        radius: 6
+        radius: Theme.radiusArtSmall
         source: root.track.thumbnail || ""
         mediaKey: root.track.videoId || root.track.id || ""
         accent: themeState.selected
     }
     Column {
-        anchors.left: parent.left
-        anchors.leftMargin: 66
+        anchors.left: cover.right
+        anchors.leftMargin: Theme.space3
         anchors.right: parent.right
-        anchors.rightMargin: 10
+        anchors.rightMargin: Theme.space3
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 4
+        spacing: Theme.space1
         Text {
             width: parent.width
             text: root.track.title || ""
             textFormat: Text.PlainText
             color: themeState.foreground
-            font.pixelSize: 13
+            font.pixelSize: Theme.body
             font.bold: true
             elide: Text.ElideRight
         }
@@ -70,7 +71,7 @@ Item {
             text: root.track.artists && root.track.artists.length ? root.track.artists.map(artist => artist.name).join(" • ") : root.track.artist || ""
             textFormat: Text.PlainText
             color: themeState.secondary
-            font.pixelSize: Theme.textSmall
+            font.pixelSize: Theme.small
             elide: Text.ElideRight
         }
     }

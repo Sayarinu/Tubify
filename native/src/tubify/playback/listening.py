@@ -8,9 +8,9 @@ from ..util import needs_reconnect
 
 
 class Listening(QObject):
-    def __init__(self, account, player, cache_path, parent=None):
+    def __init__(self, account, player, cache_path, parent=None, history_worker=None):
         super().__init__(parent)
-        self.account, self.player, self.worker = account, player, account.worker
+        self.account, self.player, self.worker = account, player, history_worker or account.worker
         self.cache_path, self._recorded = str(cache_path), False
         self._pending = set()
         player.trackStarted.connect(self._started)

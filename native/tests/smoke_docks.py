@@ -32,9 +32,11 @@ def main():
             try:
                 content = window.findChild(QObject, "pageContent")
                 panel = window.findChild(QObject, "sidePanel")
-                lyric = window.findChild(QObject, "lyricsPane")
-                queue = window.findChild(QObject, "queuePane")
-                now = window.findChild(QObject, "nowPlayingPane")
+                # Panes are built only while their panel shows them.
+                def shown(name):
+                    pane = window.findChild(QObject, name)
+                    return bool(pane) and pane.isVisible()
+
                 bar = window.findChild(QObject, "playerBar")
                 panel_header_height = lambda: window.findChild(QObject, "panelHeaderDivider").parentItem().height()
                 baseline = (player.position, player.playing, player.currentTrack, shell.page)
@@ -44,15 +46,20 @@ def main():
                 assert not lyrics._active
                 for size in ((1600, 900), (1280, 820), (920, 620)):
                     window.resize(*size)
-                    for name, pane in (("Lyrics", lyric), ("Queue", queue), ("NowPlaying", now)):
+                    for name, pane in (("Lyrics", "lyricsPane"), ("Queue", "queuePane"), ("NowPlaying", "nowPlayingPane")):
                         shell.setPanel(name)
                         QTest.qWait(80)
-                        assert panel.isVisible() and pane.isVisible()
-                        assert [other.isVisible() for other in (lyric, queue, now)].count(True) == 1
+                        assert panel.isVisible() and shown(pane)
+                        assert [shown(other) for other in ("lyricsPane", "queuePane", "nowPlayingPane")].count(True) == 1
                         assert lyrics._active == (name == "Lyrics")
+                        # The panel header no longer names the lyrics' source or offers Reload.
+                        assert window.findChild(QObject, "lyricSource") is None and window.findChild(QObject, "lyricReload") is None
                         # The card lines up with the player bar, and its header divider with the page's.
                         assert panel.x() + panel.width() == bar.x() + bar.width() == size[0] - 12
-                        assert panel.y() + panel.height() + 12 == bar.y()
+                        # The card runs behind the floating bar to the window's margin; its panes stop at the bar.
+                        assert panel.y() + panel.height() + 12 == size[1]
+                        body = window.findChild(QObject, "panelPages")
+                        assert body.mapToScene(QPointF(0, body.height())).y() == bar.y()
                         page_line = window.findChild(QObject, "mainHeaderDivider")
                         panel_line = window.findChild(QObject, "panelHeaderDivider")
                         assert panel_line.mapToScene(QPointF()).y() == page_line.mapToScene(QPointF()).y()
@@ -73,6 +80,7 @@ def main():
                     QMetaObject.invokeMethod(close, "clicked")
                     QTest.qWait(40)
                     assert shell.panel == "" and not panel.isVisible() and not lyrics._active
+                    assert not any(window.findChild(QObject, other) for other in ("lyricsPane", "queuePane", "nowPlayingPane", "recentlyPlayedPane"))
                     assert window.activeFocusItem().isVisible()
                 # The bar's controls open each panel over the full player, whose stage moves aside.
                 for size in ((1600, 900), (920, 620)):
@@ -89,6 +97,8 @@ def main():
                         QMetaObject.invokeMethod(window.findChild(QObject, toggle), "clicked")
                         QTest.qWait(40)
                         assert shell.panel == name and shell.expanded and panel.isVisible() and stage.isVisible()
+                        # An open panel's toggle stays checked, so its state shows without hovering.
+                        assert [window.findChild(QObject, other).property("checked") for other in ("queueToggle", "lyricsToggle", "nowPlayingViewToggle")] == [other == toggle for other in ("queueToggle", "lyricsToggle", "nowPlayingViewToggle")]
                         assert stage.width() == size[0] and abs(artwork_center() - (size[0] - window.property("panelSpace")) / 2) <= 1
                         assert artwork.mapToScene(QPointF(artwork.width(), 0)).x() <= panel.x()
                         # Its header keeps its height though the page header has collapsed.
@@ -96,6 +106,7 @@ def main():
                         QMetaObject.invokeMethod(window.findChild(QObject, toggle), "clicked")
                         QTest.qWait(40)
                         assert shell.panel == "" and shell.expanded and not panel.isVisible()
+                        assert not window.findChild(QObject, toggle).property("checked")
                     # Leaving and entering the full player leave the panel open.
                     shell.setQueueOpen(True)
                     QTest.qWait(40)
@@ -118,6 +129,16 @@ def main():
                     sizes.add((panel.width(), panel.height()))
                     assert panel.width() == 460 and content.width() >= 480
                 assert len(sizes) == 1
+                # The bar's More button is the song's one visible options button; the Now Playing panel keeps right-click.
+                details = window.findChild(QObject, "queueNowPlayingDetails")
+                assert not [item for item in details.findChildren(QObject) if item.property("iconName") == "more"]
+                cover = window.findChild(QObject, "queueNowPlayingArtwork")
+                QTest.mouseClick(window, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, cover.mapToScene(QPointF(cover.width() / 2, cover.height() / 2)).toPoint())
+                QTest.qWait(40)
+                menu = window.findChild(QObject, "mediaMenu")
+                assert menu.property("opened") and menu.property("context") == {"nowPlaying": True}
+                QMetaObject.invokeMethod(menu, "close")
+                QTest.qWait(40)
                 shell.setQueueOpen(True)
                 QTest.qWait(40)
                 handle = window.findChild(QObject, "panelResizeHandle")
@@ -149,20 +170,20 @@ def main():
                 # Switching panels fades the old one out, then brings the new one in, while the card stays put.
                 body = window.findChild(QObject, "panelBody")
                 shell.setLyricsOpen(True)
-                assert queue.isVisible() and not lyric.isVisible() and lyrics._active and abs(offset()) < 0.5 and panel.property("opacity") == 1
-                wait(lambda: lyric.isVisible() and body.property("opacity") == 1)
-                assert not queue.isVisible()
+                assert shown("queuePane") and not shown("lyricsPane") and lyrics._active and abs(offset()) < 0.5 and panel.property("opacity") == 1
+                wait(lambda: shown("lyricsPane") and body.property("opacity") == 1)
+                assert not shown("queuePane")
                 # Quick switches end on the last panel chosen.
                 shell.setPanel("NowPlaying")
                 shell.setQueueOpen(True)
                 shell.setLyricsOpen(True)
-                wait(lambda: body.property("opacity") == 1 and lyric.isVisible() and not now.isVisible())
-                assert not queue.isVisible()
+                wait(lambda: body.property("opacity") == 1 and shown("lyricsPane") and not shown("nowPlayingPane"))
+                assert not shown("queuePane")
                 # A panel opening from closed only slides.
                 shell.setPanel("")
                 wait(lambda: not panel.isVisible())
                 shell.setQueueOpen(True)
-                assert queue.isVisible() and body.property("opacity") == 1
+                assert shown("queuePane") and body.property("opacity") == 1
                 wait(lambda: abs(offset()) < 0.5 and panel.property("opacity") == 1)
                 # The header's buttons stay in front of the panel for the whole slide, leaving and arriving.
                 profile = window.findChild(QObject, "profileButton")
@@ -170,7 +191,7 @@ def main():
                 clear_of_panel = lambda: profile_edge() <= panel.mapToScene(QPointF()).x() + 0.5
                 beside_open_panel = profile_edge()
                 shell.setPanel("")
-                assert panel.isVisible() and panel.property("leaving") and not panel.isEnabled() and queue.isVisible()
+                assert panel.isVisible() and panel.property("leaving") and not panel.isEnabled() and shown("queuePane")
                 assert abs(profile_edge() - beside_open_panel) <= 2
                 while panel.isVisible():
                     assert clear_of_panel()
@@ -184,7 +205,7 @@ def main():
                     QTest.qWait(10)
                 assert abs(profile_edge() - beside_open_panel) <= 1
                 shell.setPanel("")
-                assert panel.isVisible() and panel.property("leaving") and not panel.isEnabled() and queue.isVisible()
+                assert panel.isVisible() and panel.property("leaving") and not panel.isEnabled() and shown("queuePane")
                 assert content.x() + content.width() == window.findChild(QObject, "scaledContent").width()
                 # A slow runner can finish the slide before this looks again, so only a slide still running is reversed.
                 wait(lambda: offset() > 1 or not panel.property("leaving"))
@@ -223,7 +244,7 @@ def main():
                 shell.setExpanded(False)
                 assert window.property("immersiveClosing") and stage.width() == window.width() and panel.isVisible()
                 wait(lambda: not window.property("immersiveClosing"))
-                assert shell.queueOpen and not stage.isVisible()
+                assert shell.queueOpen and not window.findChild(QObject, "expandedPlayer")
                 shell.setPanel("")
                 wait(lambda: not panel.isVisible())
                 # Reduced motion shows and hides the panel without sliding.
@@ -233,6 +254,16 @@ def main():
                 shell.setPanel("")
                 assert not panel.isVisible()
                 assert (player.position, player.playing, player.currentTrack, shell.page) == baseline
+                # A new artist's name shows at once, and a skeleton holds the place of the details until they arrive.
+                shell.setPanel("NowPlaying")
+                player.playTracks([{**player.currentTrack, "videoId": "dockskel001", "artists": [{"name": "Skeleton artist", "id": "UCskeleton"}]}])
+                wait(lambda: shown("nowPlayingPane"))
+                skeleton = window.findChild(QObject, "queueArtistSkeleton")
+                assert skeleton.isVisible() and window.findChild(QObject, "queueArtistImageSkeleton").isVisible()
+                assert window.findChild(QObject, "queueArtistName").property("text") == "Skeleton artist"
+                wait(lambda: not skeleton.isVisible())
+                assert not window.findChild(QObject, "queueArtistImageSkeleton").isVisible()
+                assert any(item.property("text") == "1.2M monthly audience" and item.isVisible() for item in window.findChild(QObject, "queueArtistPreview").findChildren(QObject))
                 assert not engine.property("qmlWarnings"), engine.property("qmlWarnings")
                 passed.append(True)
             except Exception:

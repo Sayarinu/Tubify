@@ -2,14 +2,18 @@ import QtQuick
 import QtQuick.Controls
 import "../Theme.js" as Theme
 
-// Left/right arrows over a horizontal list; shown only when content is cut off on that side.
-Item {
+// Previous and next buttons for a horizontal list, styled and placed like a shelf's: an outlined
+// pair beside the list rather than over it, shown only while the list is cut off. Give the list
+// reserve less width and put the pair in that space; the space stays put so the list never resizes.
+Row {
     id: root
     required property Flickable target
     property real step: target.width * 0.7
     readonly property bool overflowing: target.contentWidth > target.width + 1
-    anchors.fill: target
-    z: 2
+    // The room the list leaves for the pair, gap included.
+    readonly property real reserve: 2 * Theme.iconButtonMedium + spacing + Theme.space3
+    spacing: Theme.space2
+    visible: overflowing
 
     function scrollBy(delta) {
         var minimum = target.originX
@@ -22,24 +26,8 @@ Item {
         glide.start()
     }
     NumberAnimation { id: glide; target: root.target; property: "contentX"; duration: Theme.motionSlow + 80; easing.type: Easing.OutCubic }
+    Component.onDestruction: glide.stop()
 
-    Repeater {
-        model: [{ side: -1, icon: "left", tip: "Scroll left" }, { side: 1, icon: "right", tip: "Scroll right" }]
-        delegate: Item {
-            required property var modelData
-            readonly property bool shown: root.overflowing && (modelData.side < 0 ? !root.target.atXBeginning : !root.target.atXEnd)
-            width: Math.min(32, root.height); height: root.height
-            x: modelData.side < 0 ? 0 : root.width - width
-            opacity: shown ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity { enabled: !appState.reducedMotion; NumberAnimation { duration: Theme.motionFast } }
-            IconButton {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width; height: width
-                outlined: true; iconName: modelData.icon; tip: modelData.tip
-                background: Rectangle { radius: width / 2; color: parent.hovered ? themeState.hover : themeState.surface; border.width: 1; border.color: themeState.border }
-                onClicked: root.scrollBy(modelData.side * root.step)
-            }
-        }
-    }
+    IconButton { objectName: "edgePrevious"; iconName: "left"; tip: "Scroll Left"; outlined: true; size: "md"; enabled: !root.target.atXBeginning; onClicked: root.scrollBy(-root.step) }
+    IconButton { objectName: "edgeNext"; iconName: "right"; tip: "Scroll Right"; outlined: true; size: "md"; enabled: !root.target.atXEnd; onClicked: root.scrollBy(root.step) }
 }

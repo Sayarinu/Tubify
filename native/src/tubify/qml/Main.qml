@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
-import QtQuick.Effects
 import QtQuick.Window
 import "Theme.js" as Theme
 import "components"
@@ -21,7 +20,7 @@ ApplicationWindow {
     minimumHeight: 620
     title: appState.fixtureMode ? "Tubify · Visual Fixture" : "Tubify"
     color: themeState.background
-    font.pixelSize: Theme.textBody
+    font.pixelSize: Theme.body
     palette.window: themeState.surface
     palette.base: themeState.background
     palette.alternateBase: themeState.surface
@@ -38,27 +37,47 @@ ApplicationWindow {
     palette.light: themeState.border
     palette.dark: themeState.background
     palette.link: themeState.accent
-    // Warm the artwork caches for the next songs so track changes never show a blank cover.
-    Repeater {
-        model: (playerState.upcomingTracks || []).filter(track => !!track.videoId).reduce((items, track) => items.concat([
-            { url: track.thumbnail || "", size: 136 },
-            { url: downloadsState.artworkSource(track, Math.ceil(720 * Screen.devicePixelRatio * appState.uiScaleFactor)), size: Math.ceil(720 * Screen.devicePixelRatio * appState.uiScaleFactor) }
-        ]), [])
-        delegate: Image {
-            required property var modelData
-            visible: false
-            asynchronous: true
-            source: modelData.url
-            sourceSize.width: modelData.size
-            sourceSize.height: modelData.size
+    // Warm the image cache with the next song's cover at the player bar's size, so a track change never shows a blank cover.
+    Image {
+        objectName: "nextArtworkPreload"
+        readonly property var track: (playerState.upcomingTracks || [])[0] || ({})
+        readonly property string key: track.videoId || ""
+        readonly property int size: Math.ceil(player.coverSize * Screen.devicePixelRatio * appState.uiScaleFactor)
+        visible: false
+        asynchronous: true
+        // The same source the bar's cover picks: a saved cover first, then the song's thumbnail.
+        source: {
+            if (!key || !downloadsState.initialized) return ""
+            downloadsState.artworkRevision
+            return downloadsState.artworkFor(key) || track.thumbnail || ""
         }
+        sourceSize.width: size
+        sourceSize.height: size
     }
-    property bool wideNavigation: true
+    // Load the playing song's full-screen artwork while the full-screen player is closed, so opening it
+    // shows the large cover at once instead of fetching it then. Sized like the stage's square cover in
+    // this window; it is never drawn, but stays visible so the cover asks for its large artwork.
+    Cover {
+        objectName: "stageArtworkPreload"
+        // The full-screen player's artwork box, so this loads the size it will show.
+        width: Math.min(Math.max(80, Math.min(1280, uiRoot.width - window.panelSpace - 48)), Math.max(80, Math.min(720, uiRoot.height - window.playerInset - 200)) * artworkAspect)
+        height: width / artworkAspect
+        opacity: 0
+        enabled: false
+        Accessible.ignored: true
+        largeArtwork: true
+        media: playerState.currentTrack
+        source: playerState.currentTrack.largeThumbnail || playerState.currentTrack.thumbnail || ""
+        mediaKey: playerState.currentTrack.videoId || playerState.currentTrack.id || ""
+    }
+    // The sidebar collapses to an icon rail when the full sidebar would leave the page in the compact breakpoint.
+    // Measured with the saved widths, so collapsing never feeds back into the decision.
+    readonly property bool wideNavigation: Theme.breakpoint(uiRoot.width - appState.sidebarWidth - (panelOpen ? appState.panelWidth + 2 * panelGap : 0)) !== "compact"
     readonly property bool compactNavigation: !window.chromeHidden && window.panelOpen && uiRoot.width < 780
     onCompactNavigationChanged: navigationDrawer.close()
     readonly property bool panelOpen: appState.panel !== ""
     // The panel card keeps the player bar's margin from the window edge, from the bar and from the page.
-    readonly property real panelGap: 12
+    readonly property real panelGap: Theme.space3
     // The panel never takes the last 480 px from the page; below that it stops at its 280 px minimum.
     readonly property real panelBudget: Math.max(280, uiRoot.width - navigationEdge.width - 480 - 2 * panelGap)
     readonly property real panelWidth: Math.min(appState.panelWidth, panelBudget)
@@ -66,6 +85,8 @@ ApplicationWindow {
     readonly property real panelSpace: panelOpen ? panelWidth + 2 * panelGap : 0
     // The same space, following the panel while it slides.
     readonly property real panelSlideSpace: (panelWidth + 2 * panelGap) * sidePanel.revealed
+    // The pages, the sidebar and the panel run behind the floating bar; this is how far up it reaches.
+    readonly property real playerInset: player.height + player.anchors.bottomMargin
     function restorePanelFocus() {
         Qt.callLater(function() {
             // A panel sliding out is disabled at once, which drops its focus to the window root.
@@ -76,7 +97,7 @@ ApplicationWindow {
             }
         })
     }
-    Component.onCompleted: lyricState.setActive(appState.lyricsOpen)
+    Component.onCompleted: { lyricState.setActive(appState.lyricsOpen); fitOverlay() }
     Connections { target: appState; function onPanelChanged() { lyricState.setActive(appState.lyricsOpen); window.restorePanelFocus() } }
     property var browseFocus: null
     property real browseWidth: 0
@@ -147,8 +168,13 @@ ApplicationWindow {
 
     // Content zoom is independent of the platform device-pixel ratio.
     Overlay.overlay.transform: Scale { xScale: appState.uiScaleFactor; yScale: appState.uiScaleFactor }
-    Binding { target: window.Overlay.overlay; property: "width"; value: uiRoot.width }
-    Binding { target: window.Overlay.overlay; property: "height"; value: uiRoot.height }
+    // Qt's overlay resizes itself to the window on every window resize.
+    function fitOverlay() {
+        var overlay = window.Overlay.overlay
+        if (overlay.width !== uiRoot.width) overlay.width = uiRoot.width
+        if (overlay.height !== uiRoot.height) overlay.height = uiRoot.height
+    }
+    Connections { target: window.Overlay.overlay; function onWidthChanged() { window.fitOverlay() } function onHeightChanged() { window.fitOverlay() } }
     Item {
         id: uiRoot
         objectName: "scaledContent"
@@ -156,6 +182,8 @@ ApplicationWindow {
         height: window.height / appState.uiScaleFactor
         scale: appState.uiScaleFactor
         transformOrigin: Item.TopLeft
+        onWidthChanged: window.fitOverlay()
+        onHeightChanged: window.fitOverlay()
 
     Item { id: navigationEdge; width: window.compactNavigation ? 0 : sidebar.width }
     Drawer {
@@ -175,11 +203,13 @@ ApplicationWindow {
     NavigationSidebar {
         id: sidebar
         parent: window.compactNavigation ? drawerContent : uiRoot
-        wide: window.wideNavigation
+        // The drawer has room for the names, so it always shows the full sidebar.
+        wide: window.wideNavigation || window.compactNavigation
         collapsed: window.chromeHidden
-        width: window.chromeHidden ? 0 : window.compactNavigation ? navigationDrawer.width : Math.min(appState.sidebarWidth, Math.max(180, uiRoot.width - (window.panelOpen ? 280 + 480 + 2 * window.panelGap : 320)))
+        width: window.chromeHidden ? 0 : window.compactNavigation ? navigationDrawer.width : !window.wideNavigation ? Theme.railWidth : Math.min(appState.sidebarWidth, Math.max(180, uiRoot.width - (window.panelOpen ? 280 + 480 + 2 * window.panelGap : 320)))
         anchors.top: parent.top
-        anchors.bottom: window.compactNavigation ? parent.bottom : player.top
+        anchors.bottom: parent.bottom
+        bottomInset: window.compactNavigation ? 0 : window.playerInset
         onNavigated: navigationDrawer.close()
     }
 
@@ -203,6 +233,7 @@ ApplicationWindow {
     DownloadsSettings { id: downloadsSettings; host: settingsDialog }
     UpdateSettings { id: updateSettings; host: settingsDialog }
     TroubleshootingSettings { id: troubleshootingSettings; host: settingsDialog }
+    AboutSettings { id: aboutSettings; host: settingsDialog }
     UpdateDialog { id: updateDialog }
     DesktopSettings { id: desktopSettings; host: settingsDialog }
     DiscordSettings { id: discordSettings; host: settingsDialog }
@@ -217,7 +248,7 @@ ApplicationWindow {
             { title: "Application", pages: [desktopSettings] },
             { title: "Connections", pages: [discordSettings, lastFmSettings] },
             { title: "Experimental Features", pages: [castSettings] },
-            { title: "Support", pages: [updateSettings, troubleshootingSettings] }
+            { title: "Support", pages: [updateSettings, troubleshootingSettings, aboutSettings] }
         ]
         onClosed: header.focusSettingsButton()
     }
@@ -254,14 +285,14 @@ ApplicationWindow {
         color: renewing ? themeState.surface : Qt.tint(themeState.surface, Qt.alpha(themeState.error, 0.16))
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: reconnectBanner.renewing ? themeState.border : Qt.alpha(themeState.error, 0.4) }
         Text {
-            anchors.left: parent.left; anchors.leftMargin: 24
-            anchors.right: reconnectButton.left; anchors.rightMargin: 16
+            anchors.left: parent.left; anchors.leftMargin: Theme.space5
+            anchors.right: reconnectButton.left; anchors.rightMargin: Theme.space4
             anchors.verticalCenter: parent.verticalCenter
             text: reconnectBanner.renewing ? "Reconnecting to YouTube Music…" : "Reconnect your account. Downloaded music remains available."
             textFormat: Text.PlainText
-            color: themeState.foreground; font.pixelSize: Theme.textBody; elide: Text.ElideRight
+            color: themeState.foreground; font.pixelSize: Theme.body; elide: Text.ElideRight
         }
-        ThemeActionButton { id: reconnectButton; visible: !reconnectBanner.renewing; primary: true; implicitHeight: 32; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; text: accountState.signInAvailable ? "Sign In Again" : "Reconnect"; enabled: !accountState.busy && !accountState.signingIn; onClicked: accountState.signInAvailable ? accountState.signIn() : appState.openAccount() }
+        AppButton { id: reconnectButton; visible: !reconnectBanner.renewing; variant: "primary"; anchors.right: parent.right; anchors.rightMargin: Theme.space4; anchors.verticalCenter: parent.verticalCenter; text: accountState.signInAvailable ? "Sign In Again" : "Reconnect"; enabled: !accountState.busy && !accountState.signingIn; onClicked: accountState.signInAvailable ? accountState.signIn() : appState.openAccount() }
     }
 
     Item {
@@ -271,11 +302,8 @@ ApplicationWindow {
         anchors.right: window.panelOpen ? sidePanel.left : parent.right
         anchors.rightMargin: window.panelOpen ? window.panelGap : 0
         anchors.top: reconnectBanner.bottom
-        // Pages scroll right up to the floating bar, so nothing is cut off by a strip of background above it.
-        anchors.bottom: player.top
-        anchors.bottomMargin: 0
-        property real gutter: Theme.gutter(width)
-
+        // Pages show through the margins around the floating bar and scroll their ends clear of it.
+        anchors.bottom: parent.bottom
         Loader {
             id: pages
             objectName: "browseLoader"
@@ -319,6 +347,7 @@ ApplicationWindow {
             Component { id: searchPage; SearchPane {} }
             Component { id: libraryPage; LibraryPane {} }
             Component { id: browsePage; BrowsePane {} }
+            Binding { target: pages.item; property: "bottomInset"; value: window.playerInset; when: pages.item !== null }
         }
 
         Loader {
@@ -332,14 +361,14 @@ ApplicationWindow {
             y: covering ? coverArea.y - content.y : 0
             width: covering ? coverArea.width : parent.width + window.panelSpace
             // The player reaches the bar; pages keep their gap above it.
-            height: covering ? coverArea.height : parent.height + content.anchors.bottomMargin
+            height: covering ? coverArea.height : parent.height - window.playerInset
             z: 1
-            // Stays loaded between opens, so its artwork is already on screen when it slides in.
-            active: playerState.hasTrack || appState.expanded || window.immersiveClosing
+            // Loaded only while open or sliding; the page beneath keeps its route, scroll and focus.
+            active: appState.expanded || window.immersiveOpening || window.immersiveClosing
             visible: appState.expanded || covering
             // The closing pane only animates; input and focus belong to the pages beneath it.
             enabled: appState.expanded
-            sourceComponent: Component { ExpandedPane { rightInset: window.panelSpace; slidingInset: window.panelSlideSpace } }
+            sourceComponent: Component { ExpandedPane { rightInset: window.panelSpace; slidingInset: window.panelSlideSpace; bottomInset: window.playerInset } }
             onLoaded: if (appState.expanded) item.focusStage()
             transform: Translate { id: immersiveShift }
             property bool opening: true
@@ -350,7 +379,8 @@ ApplicationWindow {
                 if (!covering) {
                     // Opening computes the area the pane will fill once the sidebar and header have gone.
                     var bannerHeight = reconnectBanner.visible ? reconnectBanner.height : 0
-                    var gap = content.anchors.bottomMargin
+                    // The page runs behind the bar; the pane covers only what is above it.
+                    var gap = -window.playerInset
                     coverArea = entering ? Qt.rect(0, bannerHeight, content.x + content.width + window.panelSpace, content.y + content.height + gap - bannerHeight)
                                          : Qt.rect(content.x, content.y, content.width + window.panelSpace, content.height + gap)
                 }
@@ -360,10 +390,11 @@ ApplicationWindow {
                     immersiveShift.y = 0
                     return
                 }
-                // A fresh open starts below the content; reopening mid-close reverses from where it is.
-                if (entering && !shown) immersiveShift.y = coverArea.height
+                // The tint runs behind the bar, so the pane starts and ends below the window's bottom edge;
+                // reopening mid-close reverses from where it is.
+                if (entering && !shown) immersiveShift.y = coverArea.height + window.playerInset
                 opening = entering
-                immersiveTarget.to = entering ? 0 : coverArea.height
+                immersiveTarget.to = entering ? 0 : coverArea.height + window.playerInset
                 immersiveSlide.start()
             }
             // The pane stays opaque: it still spans the sidebar while closing, so any fade would show its artwork over the page.
@@ -418,37 +449,28 @@ ApplicationWindow {
         shown: window.panelOpen
         anchors.top: parent.top; anchors.topMargin: window.panelGap
         anchors.right: parent.right; anchors.rightMargin: window.panelGap
-        anchors.bottom: player.top; anchors.bottomMargin: window.panelGap
+        anchors.bottom: parent.bottom; anchors.bottomMargin: window.panelGap
         width: window.panelWidth
-        Rectangle { id: panelMask; anchors.fill: parent; radius: sidePanel.radius; visible: false; layer.enabled: true; layer.smooth: true }
         Item {
             id: panelBody
             objectName: "panelBody"
             anchors.fill: parent
             // Keeps the incoming pane inside the card while it slides.
             clip: pageSwitch.running
-            // Tinted from the artwork, and held back so the lyrics stay readable over bright covers.
-            ArtworkBackdrop {
-                objectName: "lyricsBackdrop"
-                anchors.fill: parent
-                visible: sidePanel.shownPage === "Lyrics"
-                opacity: 0.65
-                source: playerState.currentTrack.thumbnail || ""
-                mediaKey: playerState.currentTrack.videoId || playerState.currentTrack.id || ""
-                // Rounded to the card; the software renderer has no masks and keeps square corners.
-                layer.enabled: visible && GraphicsInfo.api !== GraphicsInfo.Software
-                layer.effect: MultiEffect { maskEnabled: true; maskSource: panelMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1; autoPaddingEnabled: false }
-            }
             Item {
                 id: panelPages
+                objectName: "panelPages"
                 property real shift: 0
                 anchors.fill: parent
                 anchors.topMargin: panelHeader.height
+                // The card runs behind the bar; its panes stop at the bar's top.
+                anchors.bottomMargin: window.playerInset - window.panelGap
                 transform: Translate { x: panelPages.shift }
-                LyricsPane { visible: sidePanel.shownPage === "Lyrics"; anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 16 }
-                QueuePane { visible: sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Queue"; anchors.fill: parent; showCloseButton: false }
-                RecentlyPlayedPane { visible: sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Recently played"; anchors.fill: parent }
-                NowPlayingPane { visible: sidePanel.shownPage === "NowPlaying"; anchors.fill: parent }
+                // Each pane is built only while the panel shows it, including its slide out.
+                Loader { active: sidePanel.visible && sidePanel.shownPage === "Lyrics"; anchors.fill: parent; sourceComponent: LyricsPane {} }
+                Loader { id: queueLoader; active: sidePanel.visible && sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Queue"; anchors.fill: parent; sourceComponent: QueuePane {} }
+                Loader { active: sidePanel.visible && sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Recently played"; anchors.fill: parent; sourceComponent: RecentlyPlayedPane {} }
+                Loader { active: sidePanel.visible && sidePanel.shownPage === "NowPlaying"; anchors.fill: parent; sourceComponent: NowPlayingPane {} }
             }
         }
         DockHeader {
@@ -471,27 +493,31 @@ ApplicationWindow {
         }
     }
 
-    // The bar floats with margins around it; the sliding player must not show through them.
-    Rectangle {
-        objectName: "playerBarBackdrop"
-        visible: immersive.covering
-        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        anchors.top: player.top
-        color: themeState.background
-    }
-
     PlayerBar {
         id: player
+        // The sidebar is reparented here after the bar is built, which would stack it on top; the bar floats over it.
+        z: 1
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        anchors.margins: 12
+        anchors.margins: Theme.space3
     }
 
-    Rectangle {
+    Toast {
+        id: toast
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: player.top; anchors.bottomMargin: 16
-        width: Math.min(600, uiRoot.width - 80); height: playbackMessage.implicitHeight + 24
-        radius: 6; color: themeState.hover; visible: playbackMessage.text.length > 0
-        Text { id: playbackMessage; anchors.fill: parent; anchors.margins: 12; text: browseState.queueMessage || actionsState.message || libraryState.message || playerState.message || downloadsState.message; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.foreground; font.pixelSize: Theme.textBody }
+        anchors.bottom: player.top; anchors.bottomMargin: Theme.space4
+        inlineMessages: ((pages.item && pages.item.inlineMessages) || []).concat(playlistDialogs.inlineMessages, (queueLoader.item && queueLoader.item.inlineMessages) || [])
+        // Each source posts when its message changes, so an unchanged message is never re-queued.
+        readonly property string queueText: browseState.queueMessage
+        readonly property string actionsText: actionsState.message
+        readonly property string libraryText: libraryState.message
+        readonly property string playerText: playerState.message
+        readonly property string downloadsText: downloadsState.message
+        onQueueTextChanged: post("queue", queueText)
+        onActionsTextChanged: post("actions", actionsText)
+        onLibraryTextChanged: post("library", libraryText)
+        onPlayerTextChanged: post("player", playerText, playerText.indexOf("Press Play to retry") >= 0 ? "Retry" : "", function() { if (!playerState.playing) playerState.togglePlayback() })
+        onDownloadsTextChanged: post("downloads", downloadsText)
+        Component.onCompleted: { post("queue", queueText); post("actions", actionsText); post("library", libraryText); post("player", playerText); post("downloads", downloadsText) }
     }
 
     AccountDialog { id: accountDialog }
@@ -509,17 +535,46 @@ ApplicationWindow {
         width: Math.min(580, uiRoot.width - 80)
         anchors.centerIn: parent
         title: "Keyboard Shortcuts"
-        contentItem: ScrollView {
-            id: shortcutScroll
+        // Opened from the keyboard, so the list takes focus: Up and Down move a focus ring through it.
+        onOpened: shortcutList.forceActiveFocus()
+        contentItem: ListView {
+            id: shortcutList
+            objectName: "shortcutList"
+            implicitHeight: contentHeight
             clip: true
-            implicitHeight: shortcutText.implicitHeight
-            Label {
-            id: shortcutText
-            width: shortcutScroll.availableWidth
-            wrapMode: Text.Wrap
-            color: themeState.foreground; lineHeight: 1.7
-            text: "Space — Play / pause\nShift+N / Shift+P — Next / previous\nLeft / Right — Seek 5 seconds\nShift+Left / Shift+Right — Seek 10 seconds\n+ / − — Volume\nM — Mute\nS / R — Shuffle / repeat\nF / Escape — Open / close immersive player\n/ or Ctrl+F — Search\nAlt+Left / Alt+Right — Back / forward\nAlt+Up / Alt+Down — Move focused queue entry\nDelete — Remove focused queue entry"
-        }
+            keyNavigationEnabled: true
+            boundsBehavior: Flickable.StopAtBounds
+            activeFocusOnTab: true
+            ScrollBar.vertical: ScrollBar {}
+            model: [
+                ["Space", "Play / pause"], ["Shift+N / Shift+P", "Next / previous"], ["Left / Right", "Seek 5 seconds"],
+                ["Shift+Left / Shift+Right", "Seek 10 seconds"], ["+ / −", "Volume"], ["M", "Mute"], ["S / R", "Shuffle / repeat"],
+                ["F / Escape", "Open / close immersive player"], ["/ or Ctrl+F", "Search"], ["Alt+Left / Alt+Right", "Back / forward"],
+                ["Alt+Up / Alt+Down", "Move focused queue entry"], ["Delete", "Remove focused queue entry"]
+            ]
+            delegate: Item {
+                id: shortcutRow
+                required property var modelData
+                required property int index
+                width: ListView.view.width
+                height: Theme.buttonMedium
+                Accessible.role: Accessible.ListItem
+                Accessible.name: modelData[1] + ": " + modelData[0]
+                RowHighlight { anchors.fill: parent; focused: shortcutRow.ListView.isCurrentItem && shortcutList.activeFocus }
+                Text {
+                    anchors.left: parent.left; anchors.leftMargin: Theme.space2; anchors.right: keys.left; anchors.rightMargin: Theme.space3
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: shortcutRow.modelData[1]; textFormat: Text.PlainText; elide: Text.ElideRight
+                    color: themeState.foreground; font.pixelSize: Theme.body
+                }
+                Rectangle {
+                    id: keys
+                    anchors.right: parent.right; anchors.rightMargin: Theme.space2; anchors.verticalCenter: parent.verticalCenter
+                    width: keyText.implicitWidth + Theme.space3; height: Theme.iconLarge
+                    radius: Theme.radiusArtSmall; color: themeState.hoverOverlay; border.color: themeState.borderSubtle; border.width: 1
+                    Text { id: keyText; anchors.centerIn: parent; text: shortcutRow.modelData[0]; textFormat: Text.PlainText; color: themeState.foreground; font.pixelSize: Theme.small; font.weight: Font.DemiBold }
+                }
+            }
         }
     }
     Shortcut { sequence: "Alt+Left"; enabled: window.playbackShortcuts; onActivated: { appState.setExpanded(false); browseState.back() } }

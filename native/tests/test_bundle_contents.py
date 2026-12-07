@@ -60,6 +60,7 @@ def test_unneeded_files_are_left_out(path):
     r"PySide6\plugins\imageformats\qsvg.dll",
     r"helpers\ffmpeg.exe",
     r"tubify\qml\Main.qml",
+    r"tubify\qml\components\shaders\rounded_image.frag.qsb",
     r"tubify\assets\Roboto-Bold.ttf",
 ])
 def test_needed_files_stay(path):

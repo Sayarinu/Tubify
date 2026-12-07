@@ -182,6 +182,9 @@ def test_audio_resolves_skip_hls_and_retry_once_with_every_format(tmp_path, monk
     assert service.resolve("videoformat")["source"] == audio["url"]
     assert calls[1:] == [("hlsonlysong", True), ("hlsonlysong", False), ("videoformat", True), ("videoformat", False)]
     assert len([options for options in created if "extractor_args" not in options]) == 1  # The fallback is reused.
+    assert len([options for options in created if "extractor_args" in options]) == 1
+    assert service.resolve("hlsonlysong", force=True)["source"] == audio["url"]
+    assert calls[-1] == ("hlsonlysong", False) and calls[-2] == ("videoformat", False)
     # Other failures are not retried.
     with pytest.raises(sources.SourceError):
         service.resolve("unreachable")

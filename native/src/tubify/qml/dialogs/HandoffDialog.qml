@@ -24,7 +24,7 @@ ThemedDialog {
         ColumnLayout {
             id: body
             width: scroll.availableWidth
-            spacing: Theme.spacingMedium
+            spacing: Theme.space3
             Label {
                 Layout.fillWidth: true
                 text: "Scan with your phone's camera to open this song in YouTube Music."
@@ -34,7 +34,7 @@ ThemedDialog {
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
                 implicitWidth: Math.min(232, body.width); implicitHeight: implicitWidth
-                radius: Theme.radiusMedium; color: "white"
+                radius: Theme.radiusSurface; color: "white"
                 Image {
                     objectName: "handoffQr"
                     // Whole pixels per module keep every square the same size for scanners.
@@ -50,14 +50,14 @@ ThemedDialog {
                 objectName: "handoffUrl"
                 Layout.fillWidth: true
                 text: root.service ? root.service.url : ""; textFormat: Text.PlainText
-                color: themeState.secondary; wrapMode: Text.WrapAnywhere; font.pixelSize: Theme.textSmall
+                color: themeState.secondary; wrapMode: Text.WrapAnywhere; font.pixelSize: Theme.small
             }
             SettingsCheckBox { id: pause; objectName: "handoffPause"; text: "Pause Tubify"; checked: true }
             RowLayout {
                 Layout.fillWidth: true
-                ThemeActionButton { objectName: "handoffCopy"; text: "Copy Link"; enabled: !!root.service && !!root.service.url; onClicked: root.service.copy() }
+                AppButton { objectName: "handoffCopy"; text: "Copy Link"; enabled: !!root.service && !!root.service.url; onClicked: root.service.copy() }
                 Item { Layout.fillWidth: true }
-                ThemeActionButton { objectName: "handoffDone"; text: "Done"; onClicked: root.close() }
+                AppButton { objectName: "handoffDone"; text: "Done"; variant: "primary"; onClicked: root.close() }
             }
         }
     }

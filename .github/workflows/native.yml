@@ -202,6 +202,18 @@ jobs:
       - name: Verify MPRIS on an isolated session bus
         if: runner.os == 'Linux'
         run: dbus-run-session -- python native/tests/smoke_desktop.py
+      - name: Check every screen's layout at one window size per breakpoint
+        if: runner.os == 'Linux'
+        env:
+          PYTHONPATH: native/src
+        run: python native/tests/smoke_visual.py --matrix ci --output-dir "$RUNNER_TEMP/visual-matrix"
+      - name: Keep the layout screenshots of a failed check
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: visual-matrix
+          path: ${{ runner.temp }}/visual-matrix
+          if-no-files-found: ignore
 
   macos-app:
     name: macOS app bundle (arm64)

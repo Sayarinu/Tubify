@@ -64,6 +64,19 @@ def main():
                     found = [item for item in visual_items(window.contentItem()) if item.objectName() == "downloadProgressRing" and item.isVisible()]
                     return found[0] if found else None
 
+                # A finished download says only Downloaded, or Downloaded - Local once its files are saved.
+                def label(files):
+                    downloads._collections = [{**entry, "state": "complete", "progress": 1., "files": files} if entry["key"] == finished["key"] else entry for entry in downloads._collections]
+                    downloads._index()
+                    downloads.changed.emit()
+                    QTest.qWait(80)
+                    card = next(item for item in visual_items(window.contentItem()) if item.metaObject().className().startswith("MediaCard") and item.property("media").toVariant().get("title") == finished["title"])
+                    return card.property("media").toVariant()["artist"]
+
+                assert label(None) == "Downloaded", label(None)
+                assert label({"state": "saved", "saved": 3, "total": 3}) == "Downloaded - Local"
+                assert label({"state": "failed", "saved": 0, "total": 3}) == "Downloaded · Files not saved"
+
                 show("queued", 0.)
                 assert ring() and ring().parentItem().property("ringValue") == 0
                 assert ring().parentItem().property("tip") == "Waiting to Download · Cancel Download"

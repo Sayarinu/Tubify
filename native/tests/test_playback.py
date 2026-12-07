@@ -46,6 +46,7 @@ class FakeAudio(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.loads = []
+        self.preloads = []
         self.stops = 0
         self.paused = False
         self.video, self.attached = [], []
@@ -60,6 +61,9 @@ class FakeAudio(QObject):
 
     def load(self, source, position, paused):
         self.loads.append((source, position, paused))
+
+    def preload(self, source):
+        self.preloads.append(source)
 
     def setSpeakerFill(self, value):
         self.speaker_fill = value
@@ -681,6 +685,41 @@ def test_prefetch_worker_resolves_next_songs_one_at_a_time(tmp_path):
     player.close()
 
 
+def test_the_prepared_next_song_is_preloaded_and_starts_without_a_stop(tmp_path):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker, prefetch = FakeWorker(), FakeWorker()
+    player = Playback(tmp_path, worker, audio_factory=FakeAudio, prefetch_worker=prefetch)
+    player.playTracks(QUEUE)
+    worker.succeeded.emit(1, remote(QUEUE[0]["videoId"]))
+    assert player.audio.preloads[-1] is None
+    prefetch.succeeded.emit(1, remote(QUEUE[1]["videoId"]))
+    assert player.audio.preloads[-1]["videoId"] == QUEUE[1]["videoId"]
+    stops = player.audio.stops
+    player.next()
+    app.processEvents()
+    assert player.audio.loads[-1][0]["videoId"] == QUEUE[1]["videoId"] and player.audio.stops == stops
+    assert player.audio.preloads[-1] is None
+    prefetch.succeeded.emit(2, remote(QUEUE[3]["videoId"]))
+    player.moveToManual(player.queue.source[3]["key"])
+    assert player.audio.preloads[-1]["videoId"] == QUEUE[3]["videoId"]
+    player.play({"videoId": "otherclick1", "title": "Clicked", "duration": 90})
+    assert player.audio.stops == stops + 1
+    player.close()
+
+
+def test_unplayable_or_disliked_next_songs_are_not_preloaded(tmp_path):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker, prefetch = FakeWorker(), FakeWorker()
+    player = Playback(tmp_path, worker, audio_factory=FakeAudio, prefetch_worker=prefetch)
+    tracks = [QUEUE[0], {**QUEUE[1], "rating": "DISLIKE"}]
+    player._remember_source(remote(QUEUE[1]["videoId"]))
+    player.setSkipDisliked(True)
+    player.playTracks(tracks)
+    worker.succeeded.emit(1, remote(QUEUE[0]["videoId"]))
+    assert player.audio.preloads and player.audio.preloads[-1] is None
+    player.close()
+
+
 def test_cached_sources_survive_new_queues_until_the_account_changes(tmp_path):
     app = QCoreApplication.instance() or QCoreApplication([])
     worker, prefetch = FakeWorker(), FakeWorker()
@@ -752,7 +791,7 @@ def test_prefetch_for_the_clicked_song_starts_it_before_the_click_resolve(tmp_pa
     player.close()
 
 
-def test_rapid_clicks_let_a_recent_resolve_finish_but_restart_a_stuck_one(tmp_path, monkeypatch):
+def test_rapid_clicks_let_even_a_slow_resolve_finish_instead_of_restarting_its_worker(tmp_path, monkeypatch):
     app = QCoreApplication.instance() or QCoreApplication([])
     from tubify.playback import playback
 
@@ -767,7 +806,7 @@ def test_rapid_clicks_let_a_recent_resolve_finish_but_restart_a_stuck_one(tmp_pa
     assert queued == [1] and not worker.cancelled
     now[0] += 10
     player.play(QUEUE[2])
-    assert worker.cancelled == [2]
+    assert queued == [1, 2] and not worker.cancelled
     worker.succeeded.emit(1, remote(QUEUE[0]["videoId"]))  # A superseded answer is cached, not played.
     assert not player.playing and QUEUE[0]["videoId"] in player._prepared
     player.close()
@@ -900,6 +939,36 @@ def test_new_click_does_not_wait_behind_an_earlier_click_still_resolving(tmp_pat
     assert worker.requests[-1][1]["videoId"] == QUEUE[4]["videoId"]
     worker.succeeded.emit(3, remote(QUEUE[4]["videoId"]))
     assert player.audio.loads[-1][0]["videoId"] == QUEUE[4]["videoId"]
+    player.close()
+
+
+class TimedLaneWorker(LaneWorker):
+    def __init__(self):
+        super().__init__()
+        self.busy = 0.
+
+    def busySeconds(self):
+        return self.busy if self.pending else 0.
+
+
+def test_a_slow_click_keeps_its_warm_worker_and_the_next_click_queues_where_it_is_answered_sooner(tmp_path, monkeypatch):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker, prefetch = TimedLaneWorker(), TimedLaneWorker()
+    player = Playback(tmp_path, worker, audio_factory=FakeAudio, prefetch_worker=prefetch)
+    now = [1000.]
+    monkeypatch.setattr(playback_module.time, "monotonic", lambda: now[0])
+    player.play(QUEUE[0])
+    prefetch.request("resolve", {"videoId": QUEUE[5]["videoId"]})
+    # The first click has been resolving far longer than usual; the prefetch only just began.
+    now[0] += 30
+    worker.busy, prefetch.busy = 30., 1.
+    player.play(QUEUE[1])
+    assert not worker.cancelled and not prefetch.cancelled
+    assert prefetch.requests[-1][1]["videoId"] == QUEUE[1]["videoId"] and len(worker.requests) == 1
+    # Both still normal: the one running longer answers first.
+    worker.busy, prefetch.busy = 3., 1.
+    player.play(QUEUE[2])
+    assert worker.requests[-1][1]["videoId"] == QUEUE[2]["videoId"] and not worker.cancelled
     player.close()
 
 

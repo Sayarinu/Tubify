@@ -5,7 +5,7 @@ import "../Theme.js" as Theme
 // Context menu shell shared by every menu; fill it with ContextMenuItem and ThemedMenuSeparator.
 Menu {
     implicitWidth: 232
-    padding: 8
-    spacing: 2
-    background: Rectangle { radius: Theme.radiusMedium; color: themeState.surface; border.color: themeState.border; border.width: 1 }
+    padding: Theme.space1
+    spacing: 0
+    background: Rectangle { radius: Theme.radiusSurface; color: themeState.surfaceRaised; border.color: themeState.borderSubtle; border.width: 1 }
 }

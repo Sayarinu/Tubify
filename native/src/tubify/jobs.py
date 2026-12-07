@@ -4,6 +4,7 @@ from collections import deque
 import json
 import os
 import signal
+import time
 
 from PySide6.QtCore import QObject, QProcess, QTimer, Signal
 
@@ -40,9 +41,9 @@ class Worker(QObject):
         self.idle_timer.setSingleShot(True)
         self.idle_timer.setInterval(idle_ms)
         self.idle_timer.timeout.connect(self._hibernate)
-        self._idle_ms, self._hibernating = idle_ms, False
+        self._idle_ms, self._hibernating, self._held = idle_ms, False, False
         self._queue = deque()
-        self._active = None
+        self._active, self._active_started = None, 0.
         self._buffer = b""
         self._counter = 0
         self._closed = False
@@ -71,15 +72,28 @@ class Worker(QObject):
             # An idle stop already under way comes straight back warm once the process exits.
             self._idle_stop = False
         elif self.process.state() == QProcess.ProcessState.Running:
-            if self._idle_ms and not self._active and not self._queue:
+            if self._idle_ms and not self._held and not self._active and not self._queue:
                 self.idle_timer.start()
         else:
             self.prestart()
+
+    def hold(self, held):
+        """While held, a process stays up instead of idling out, starting warm again if it had idled out."""
+        self._held = bool(held)
+        if self._held:
+            self.idle_timer.stop()
+            self.keepWarm()
+        elif self._idle_ms and not self._active and not self._queue and self.process.state() == QProcess.ProcessState.Running:
+            self.idle_timer.start()
 
     def ready(self):
         """True when a running process has nothing to do, so a request starts at once."""
         return (not self._closed and not self._hibernating and not self._active and not self._queue
                 and self.process.state() == QProcess.ProcessState.Running)
+
+    def busySeconds(self):
+        """How long the running request has taken so far; 0 when none is running."""
+        return time.monotonic() - self._active_started if self._active else 0.
 
     def _enqueue_warmup(self):
         self._counter += 1
@@ -111,7 +125,7 @@ class Worker(QObject):
                 self._enqueue_warmup()
             self.process.start()
         elif self.process.state() == QProcess.ProcessState.Running:
-            self._active = self._queue.popleft()
+            self._active, self._active_started = self._queue.popleft(), time.monotonic()
             self.process.write((json.dumps(self._active) + "\n").encode("utf-8"))
             self.timer.start(60000)
 
@@ -147,7 +161,7 @@ class Worker(QObject):
                 else:
                     self.failed.emit(identifier, response["error"])
                 QTimer.singleShot(0, self._pump)
-                if self._idle_ms:
+                if self._idle_ms and not self._held:
                     self.idle_timer.start()
             except (ValueError, TypeError, AttributeError):
                 self._protocol_error()
@@ -225,7 +239,7 @@ class Worker(QObject):
             self._pump()
 
     def _hibernate(self):
-        if not self._active and not self._queue and self.process.state() == QProcess.ProcessState.Running:
+        if not self._held and not self._active and not self._queue and self.process.state() == QProcess.ProcessState.Running:
             self._hibernating, self._idle_stop = True, True
             self._signal_process()
             QTimer.singleShot(1000, self._kill_idle)

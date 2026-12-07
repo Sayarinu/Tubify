@@ -15,6 +15,13 @@ def fit_window_geometry(saved, available):
                  max(target.y(), min(saved.y(), target.y() + target.height() - height)), width, height)
 
 
+def first_launch_geometry(screen):
+    """80% of the screen's available area, kept between 1100x720 and 1600x1000 (and inside the screen), centred."""
+    width = min(screen.width(), max(1100, min(1600, round(screen.width() * 0.8))))
+    height = min(screen.height(), max(720, min(1000, round(screen.height() * 0.8))))
+    return QRect(screen.x() + (screen.width() - width) // 2, screen.y() + (screen.height() - height) // 2, width, height)
+
+
 SIDE_PANELS = {"Queue", "Lyrics", "NowPlaying"}
 
 
@@ -41,6 +48,7 @@ class ShellController(QObject):
         self._reduced_motion = self.settings.value("reducedMotion", False, type=bool)
         self._artwork_background = self.settings.value("artworkBackground", True, type=bool)
         self._artwork_blur = self.settings.value("artworkBlur", True, type=bool)
+        self._artwork_tint = self.settings.value("artworkTint", True, type=bool)
         self._page = "Home"
         self._query = ""
         self._sidebar_width = max(180, min(420, self._integer_setting("sidebarWidth", 240)))
@@ -81,9 +89,14 @@ class ShellController(QObject):
     def artworkBlur(self):
         return self._artwork_blur
 
+    @Property(bool, notify=appearanceChanged)
+    def artworkTint(self):
+        return self._artwork_tint
+
     def _save_appearance(self):
         for key, value in (("uiScale", self._ui_scale), ("reducedMotion", self._reduced_motion),
-                           ("artworkBackground", self._artwork_background), ("artworkBlur", self._artwork_blur)):
+                           ("artworkBackground", self._artwork_background), ("artworkBlur", self._artwork_blur),
+                           ("artworkTint", self._artwork_tint)):
             self.settings.setValue(key, value)
         self.settings.sync()
         self.appearanceChanged.emit()
@@ -113,7 +126,19 @@ class ShellController(QObject):
             self._artwork_blur = value
             self._save_appearance()
 
-    def restoreWindow(self, window, available):
+    @Slot(bool)
+    def setArtworkTint(self, value):
+        if value != self._artwork_tint:
+            self._artwork_tint = value
+            self._save_appearance()
+
+    def restoreWindow(self, window, available, primary=None):
+        # A saved placement always wins; only a first launch picks a size from the screen.
+        if primary is not None and not any(self.settings.contains(key) for key in ("windowX", "width")):
+            geometry = first_launch_geometry(primary)
+            window.setMinimumSize(geometry.size().boundedTo(window.minimumSize()))
+            window.setGeometry(geometry)
+            return
         saved = QRect(max(-1000000, min(1000000, self._integer_setting("windowX", window.x()))),
                       max(-1000000, min(1000000, self._integer_setting("windowY", window.y()))),
                       self.initialWidth, self.initialHeight)
@@ -177,7 +202,9 @@ class ShellController(QObject):
 
     @Slot(str)
     def navigate(self, page):
-        if page not in {"Home", "Explore", "Library", "Downloads", "Local Music", "Search"}:
+        # Explore is part of Home, so a request for it shows Home.
+        page = "Home" if page == "Explore" else page
+        if page not in {"Home", "Library", "Downloads", "Local Music", "Search"}:
             return
         self._page = page
         self.setExpanded(False)

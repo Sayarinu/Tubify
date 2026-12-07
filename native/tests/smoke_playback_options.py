@@ -46,6 +46,8 @@ def main():
                 assert bounds.top() >= 0 and bounds.bottom() <= button.mapToScene(QPointF(0, 0)).y() + 1, bounds
                 items = {node.objectName(): node for node in menu.findChildren(QObject) if node.objectName().startswith(("sleepPreset-", "cancelSleep", "sleepTimerRemaining"))}
                 assert not items["cancelSleep"].property("visible") and not items["sleepTimerRemaining"].property("visible")
+                # Menu items share one 32 px height.
+                assert all(item.property("height") == 32 for name, item in items.items() if name.startswith("sleepPreset-")), {name: item.property("height") for name, item in items.items()}
                 QMetaObject.invokeMethod(items["sleepPreset-10"], "triggered")
                 QTest.qWait(80)
                 assert options.sleepRemaining == 600 and not menu.property("opened")
@@ -93,6 +95,9 @@ def main():
                 preview = window.findChild(QObject, "seekPreview")
                 assert preview.property("visible")
                 assert preview.property("text") == f"{int(player.duration/2)//60}:{int(player.duration/2)%60:02}"
+                # It sits above the cursor, clear of the bar.
+                assert preview.property("y") + preview.property("height") < 0
+                assert abs(preview.property("x") + preview.property("width") / 2 - seek.width() / 2) <= 1
                 applied = []
                 args[8].applied.connect(applied.append)
                 shell.showMenu(player.currentTrack, {})

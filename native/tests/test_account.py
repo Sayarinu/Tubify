@@ -124,6 +124,24 @@ def test_cancelling_an_active_job_preserves_later_queued_work():
     assert results == [second, 3] and not failures
 
 
+def test_worker_reports_how_long_its_running_request_has_taken():
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker = Worker()
+    worker.process.setProgram(sys.executable)
+    worker.process.setArguments(["-u", "-c", "import json,sys,time\nfor line in sys.stdin:\n r=json.loads(line)\n time.sleep(0.3)\n print(json.dumps({'id':r['id'],'ok':True,'result':{}}),flush=True)"])
+    loop = QEventLoop()
+    seen = []
+    worker.succeeded.connect(lambda identifier, value: loop.quit())
+    assert worker.busySeconds() == 0
+    worker.request("slow")
+    QTimer.singleShot(200, lambda: seen.append(worker.busySeconds()))
+    QTimer.singleShot(5000, loop.quit)
+    loop.exec()
+    after = worker.busySeconds()
+    worker.close()
+    assert seen and 0 < seen[0] < 5 and after == 0
+
+
 def scripted_worker(**options):
     worker = Worker(**options)
     worker.process.setProgram(sys.executable)
@@ -215,6 +233,37 @@ def test_kept_warm_worker_comes_back_after_idling_out_and_reports_ready():
     assert not worker.ready()
     worker.close()
 
+
+
+def test_held_worker_stays_up_and_idles_out_once_released():
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker = scripted_worker(idle_ms=5, warmup=("warmup", {}))
+    loop = QEventLoop()
+    starts = []
+    worker.process.started.connect(lambda: starts.append(True))
+    worker.hold(True)
+    QTimer.singleShot(1000, loop.quit)
+    loop.exec()
+    assert len(starts) == 1 and worker.ready() and not worker.idle_timer.isActive()
+    worker.hold(False)
+    QTimer.singleShot(1500, loop.quit)
+    loop.exec()
+    assert worker.process.state() == worker.process.ProcessState.NotRunning
+    worker.close()
+
+
+def test_account_holds_its_worker_only_while_the_window_is_active(tmp_path):
+    from PySide6.QtCore import Qt
+
+    QCoreApplication.instance() or QCoreApplication([])
+    worker = FakeWorker()
+    held = []
+    worker.hold = held.append
+    account = Account(tmp_path / "settings.ini", worker=worker)
+    account._activated(Qt.ApplicationState.ApplicationActive)
+    account._activated(Qt.ApplicationState.ApplicationInactive)
+    account._activated(Qt.ApplicationState.ApplicationHidden)
+    assert held == [True, False, False]
 
 
 def browser_account(tmp_path, clock, default="firefox"):

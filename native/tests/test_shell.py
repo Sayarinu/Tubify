@@ -135,7 +135,7 @@ def test_appearance_preferences_are_independent_bounded_and_persisted(tmp_path):
     app = QCoreApplication.instance() or QCoreApplication([])
     path = tmp_path / "settings.ini"
     shell = ShellController(path)
-    assert (shell.uiScale, shell.uiScaleFactor, shell.reducedMotion, shell.artworkBackground, shell.artworkBlur) == (100, 1, False, True, True)
+    assert (shell.uiScale, shell.uiScaleFactor, shell.reducedMotion, shell.artworkBackground, shell.artworkBlur, shell.artworkTint) == (100, 1, False, True, True, True)
     shell.setUiScale(138)
     assert shell.uiScale == 140
     shell.setUiScale(999)
@@ -145,10 +145,11 @@ def test_appearance_preferences_are_independent_bounded_and_persisted(tmp_path):
     shell.setReducedMotion(True)
     shell.setArtworkBackground(False)
     shell.setArtworkBlur(False)
+    shell.setArtworkTint(False)
     shell.setSidebarWidth(300)
     shell.saveSidebarWidths()
     restored = ShellController(path)
-    assert (restored.uiScale, restored.uiScaleFactor, restored.reducedMotion, restored.artworkBackground, restored.artworkBlur) == (80, 0.8, True, False, False)
+    assert (restored.uiScale, restored.uiScaleFactor, restored.reducedMotion, restored.artworkBackground, restored.artworkBlur, restored.artworkTint) == (80, 0.8, True, False, False, False)
     assert restored.sidebarWidth == 300
     restored.setUiScale(100)
     assert restored.sidebarWidth == 300
@@ -175,3 +176,33 @@ def test_window_geometry_stays_on_connected_display(tmp_path):
     restored = ShellController(tmp_path / "settings.ini")
     assert restored.settings.value("windowX", type=int) == -1800
     assert restored.settings.value("windowY", type=int) == 100
+
+
+def test_first_launch_opens_at_eighty_percent_of_the_screen_and_saved_placement_wins(tmp_path):
+    from PySide6.QtCore import QRect, QSize
+    from tubify.shell import first_launch_geometry
+
+    assert first_launch_geometry(QRect(0, 0, 1920, 1040)) == QRect(192, 104, 1536, 832)
+    # Clamped to 1100x720..1600x1000, and never larger than the screen itself.
+    assert first_launch_geometry(QRect(0, 0, 1366, 728)) == QRect(133, 4, 1100, 720)
+    assert first_launch_geometry(QRect(-2560, 0, 2560, 1400)) == QRect(-2080, 200, 1600, 1000)
+    assert first_launch_geometry(QRect(0, 0, 1024, 600)) == QRect(0, 0, 1024, 600)
+
+    class Window:
+        def __init__(self):
+            self.geometry, self.minimum = None, QSize(920, 620)
+        def x(self): return 0
+        def y(self): return 0
+        def minimumSize(self): return self.minimum
+        def setMinimumSize(self, size): self.minimum = size
+        def setGeometry(self, geometry): self.geometry = geometry
+
+    screen = QRect(0, 0, 3840, 2120)
+    window = Window()
+    ShellController(tmp_path / "first.ini").restoreWindow(window, [screen], screen)
+    assert window.geometry == QRect(1120, 560, 1600, 1000)
+    saved = ShellController(tmp_path / "saved.ini")
+    saved.saveWindowGeometry(100, 80, 1300, 900)
+    window = Window()
+    ShellController(tmp_path / "saved.ini").restoreWindow(window, [screen], screen)
+    assert window.geometry == QRect(100, 80, 1300, 900)

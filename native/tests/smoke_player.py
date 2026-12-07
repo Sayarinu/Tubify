@@ -7,8 +7,8 @@ import tempfile
 import time
 import traceback
 
-from PySide6.QtCore import QObject, QMetaObject, QPointF, QTimer, Qt
-from PySide6.QtGui import QAccessible, QColor, QGuiApplication, QImage
+from PySide6.QtCore import Q_ARG, Q_RETURN_ARG, QObject, QMetaObject, QPointF, QTimer, Qt
+from PySide6.QtGui import QAccessible, QColor, QGuiApplication, QImage, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtQml import QQmlProperty
 
@@ -27,7 +27,7 @@ def check_autoplay(window, player, theme, output_dir=None, label="queue"):
     assert abs(indicator.x() + indicator.width() - control.width()) < 0.1
     assert abs(state.x() + state.width() + 8 - indicator.x()) < 0.1
     assert track.width() == 44 and track.height() == 24 and track.property("radius") == 12
-    assert control.findChild(QObject, "queueAutoplayLabel").property("contentWidth") < state.x() - 8
+    assert control.findChild(QObject, "queueAutoplayLabel").property("contentWidth") <= state.x() - 8
     bounds = control.mapRectToScene(control.boundingRect())
     assert bounds.left() >= 0 and bounds.right() <= window.width() + 1
     assert bounds.top() >= 0 and bounds.bottom() <= window.height() + 1
@@ -101,10 +101,16 @@ def main():
 
         def settle_docks():
             # A closed dock stays drawn while it slides out, and a switch between panels takes a moment to land.
-            for _ in range(100):
-                if not find("sidePanel").property("leaving") and find("panelBody").property("opacity") == 1:
+            # The switch has landed once only the open panel's pane exists; an unloaded pane lingers until deleted.
+            def landed():
+                panes = [bool(find(name)) for name in ("queuePane", "lyricsPane", "nowPlayingPane")]
+                wanted = [shell.panel == name for name in ("Queue", "Lyrics", "NowPlaying")]
+                return not find("sidePanel").property("leaving") and find("panelBody").property("opacity") == 1 and panes == wanted
+            for _ in range(300):
+                if landed():
                     return
                 QTest.qWait(10)
+            assert landed(), "The side panel did not finish switching"
 
         def find(name):
             return window.findChild(QObject, name)
@@ -123,10 +129,16 @@ def main():
                 downloads._artwork[key] = (Path(folder) / "60.png").as_uri()
                 downloads._large_artwork[key] = {"url": (Path(folder) / "1200.png").as_uri(), "width": 1200, "height": 1200}
                 downloads.changed.emit()
+                # The playing song's full-screen artwork loads before the full-screen player opens.
+                preload = find("stageArtworkPreload")
+                deadline = time.monotonic() + 2
+                while not preload.property("ready") and time.monotonic() < deadline:
+                    QTest.qWait(10)
+                assert preload.property("ready") and preload.findChild(QObject, "coverArtwork").property("source").toString().endswith("1200.png")
                 before = (player.currentTrack, player.position, player.playing)
                 browse_page = find("browsePane")
                 browsing = find("browseSections")
-                queue_pane, lyrics_pane, transport = find("queuePane"), find("lyricsPane"), find("playerBar")
+                transport = find("playerBar")
                 toggle = find("immersiveToggle")
                 for size in ((1600, 900), (1280, 820), (920, 620)):
                     window.resize(*size)
@@ -140,19 +152,27 @@ def main():
                         old_focus = window.activeFocusItem()
                         old_width = find("browseLoader").width()
                         old_panel = shell.panel
+                        # Only the open panel's pane exists, and the full player keeps it rather than rebuilding it.
+                        docked = [window.findChild(QObject, name) for name in ("queuePane", "lyricsPane", "nowPlayingPane")]
+                        assert sum(map(bool, docked)) == int(bool(old_panel))
                         QTest.keyClick(window, Qt.Key.Key_F)
                         settle()
                         while window.property("immersiveOpening"):
                             QTest.qWait(10)
                         assert shell.expanded and window.visibility() != window.Visibility.FullScreen
                         stage, cover = find("expandedPlayer"), find("immersiveArtwork")
+                        # Opening focuses the stage, so the title is not drawn as hovered; Tab reaches the title next.
+                        stage_title = find("immersiveTrackTitle")
+                        assert window.activeFocusItem() == stage and not stage_title.property("font").underline()
+                        QTest.keyClick(window, Qt.Key.Key_Tab)
+                        assert window.activeFocusItem() == stage_title and stage_title.property("font").underline()
                         assert stage and stage.isVisible() and stage.width() >= 320
                         assert not find("navigationRail").isVisible() and not find("mainHeader").isVisible()
                         assert find("browsePane") == browse_page and not browse_page.isVisible()
                         # The page holds its size under the stage.
                         assert find("browseLoader").width() == old_width
                         assert browsing.property("contentY") == old_scroll
-                        assert find("queuePane") == queue_pane and find("lyricsPane") == lyrics_pane
+                        assert [window.findChild(QObject, name) for name in ("queuePane", "lyricsPane", "nowPlayingPane")] == docked
                         assert find("playerBar") == transport and transport.isVisible()
                         # The stage's backdrop reaches the bar, with no strip of page colour between them.
                         assert abs(stage.mapToScene(QPointF(0, stage.height())).y() - transport.mapToScene(QPointF()).y()) < 1
@@ -201,14 +221,25 @@ def main():
                     settle()
                 shell.setQueueOpen(False)
                 shell.setLyricsOpen(False)
-                # While the stage slides, nothing shows through the margins around the bar.
-                shell.setExpanded(True)
-                assert window.property("immersiveOpening") and find("playerBarBackdrop").isVisible()
-                backdrop_bounds = find("playerBarBackdrop").mapRectToScene(find("playerBarBackdrop").boundingRect())
-                assert backdrop_bounds.bottom() >= window.height() - 1 and backdrop_bounds.left() <= 0 and backdrop_bounds.right() >= window.width() - 1
-                while window.property("immersiveOpening"):
+                # The tint slides up with the stage and always runs to its full depth behind the bar,
+                # so nothing pops into the bar's margins when a slide starts or ends.
+                def tint_depth():
+                    tint = find("immersiveBackground")
+                    stage = find("expandedPlayer")
+                    return tint.mapRectToScene(tint.boundingRect()).bottom() - stage.mapRectToScene(stage.boundingRect()).bottom()
+                inset = window.property("playerInset")
+                while window.property("immersiveClosing"):
                     QTest.qWait(10)
-                assert not find("playerBarBackdrop").isVisible()
+                shell.setExpanded(True)
+                assert window.property("immersiveOpening")
+                tops = []
+                while window.property("immersiveOpening"):
+                    assert abs(tint_depth() - inset) < 0.5, (tint_depth(), inset)
+                    tint = find("immersiveBackground")
+                    tops.append(tint.mapRectToScene(tint.boundingRect()).top())
+                    QTest.qWait(10)
+                assert tops[0] >= window.height() - 1, tops[0]
+                assert abs(tint_depth() - inset) < 0.5
                 settle()
                 # Until a video has its first frame, the artwork stays up with a loading icon.
                 loading = find("videoLoading")
@@ -285,9 +316,56 @@ def main():
                 artist = next(item for item in visual_items(window.contentItem()) if item.objectName() == "immersiveArtist-0")
                 assert artist.property("text") == "Legacy artist"
                 assert find("immersiveAlbum").property("text") == "Legacy album"
-                assert not find("immersiveAlbum").isEnabled()
+                assert not find("immersiveAlbum").property("linked")
                 canvas = find("immersiveArtwork").findChild(QObject, "coverCanvas")
                 assert canvas.property("canvasSource") == ""
+                # A wide video thumbnail gets a frame of its own 16:9 shape, as large as the box allows, with nothing
+                # cropped: the red and blue strips on its left and right edges both show.
+                wide = QImage(640, 360, QImage.Format.Format_RGB32)
+                wide.fill(QColor("#33aa55"))
+                painter = QPainter(wide)
+                painter.fillRect(0, 0, 24, 360, QColor("#dd2222"))
+                painter.fillRect(616, 0, 24, 360, QColor("#2222dd"))
+                painter.end()
+                assert wide.save(str(Path(folder) / "video.png"))
+                video = {**track, "videoId": "stage00000v", "thumbnail": (Path(folder) / "video.png").as_uri(), "largeThumbnail": ""}
+                player.playTracks([video])
+                cover = find("immersiveArtwork")
+                deadline = time.monotonic() + 2
+                while not (cover.property("artworkAspect") > 1.5 and cover.property("ready")) and time.monotonic() < deadline:
+                    QTest.qWait(10)
+                settle()
+                stage = find("expandedPlayer")
+                box = lambda: (stage.property("artMaxWidth"), stage.property("artMaxHeight"))
+                assert abs(cover.width() / cover.height() - 16 / 9) < 0.01, (cover.width(), cover.height())
+                assert min(box()[0] - cover.width(), box()[1] - cover.height()) < 0.5, (box(), cover.width(), cover.height())
+                pixel = lambda x: window.grabWindow().pixelColor((cover.mapToScene(QPointF(x, cover.height() / 2)) * window.devicePixelRatio()).toPoint())
+                assert pixel(cover.width() * 0.01).red() > 150 and pixel(cover.width() * 0.99).blue() > 150, (pixel(cover.width() * 0.01).name(), pixel(cover.width() * 0.99).name())
+                if options.output_dir:
+                    assert window.grabWindow().save(str(options.output_dir / "immersive-video.png"))
+                # Square covers show the whole wide image, with the cover's background above and below.
+                bar_cover = find("playerBarCover")
+                bar_art = bar_cover.findChild(QObject, "coverArtwork")
+                assert bar_art.property("paintedWidth") == bar_cover.width() and abs(bar_art.property("paintedHeight") - bar_cover.width() * 9 / 16) < 1
+                # Any YouTube video thumbnail gives way to the same video's whole frame: 4:3 ones carry black bars,
+                # and signed sizes can be crops (this sqp asks for x 213-1066, y 120-600 of the 1280x720 frame).
+                whole = lambda url, pixels: QMetaObject.invokeMethod(bar_cover, "fullFrame", Q_RETURN_ARG("QVariant"), Q_ARG("QVariant", url), Q_ARG("QVariant", pixels))
+                assert whole("https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg?sqp=x&rs=y", 120) == "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg"
+                assert whole("https://i9.ytimg.com/vi_webp/abcdefghijk/sddefault.webp", 1080) == "https://i.ytimg.com/vi/abcdefghijk/hq720.jpg"
+                assert whole("https://i.ytimg.com/vi/abcdefghijk/hq720.jpg?sqp=-oaymwEXCNUGEOADIAQqCwjVARCqCBh4INgESFo&rs=z", 1080) == "https://i.ytimg.com/vi/abcdefghijk/hq720.jpg"
+                assert whole("https://i.ytimg.com/vi/abcdefghijk/hq720.jpg", 1080) == "" and whole("https://lh3.googleusercontent.com/x=w120-h120", 120) == ""
+                player.playTracks([track])
+                deadline = time.monotonic() + 2
+                while (cover.property("artworkAspect") != 1 or not cover.property("ready")) and time.monotonic() < deadline:
+                    QTest.qWait(10)
+                assert cover.width() == cover.height() == min(box()), (cover.width(), cover.height(), box())
+                center = lambda: window.grabWindow().pixelColor((cover.mapToScene(QPointF(cover.width() / 2, cover.height() / 2)) * window.devicePixelRatio()).toPoint())
+                deadline = time.monotonic() + 2
+                while center().blue() < 180 and time.monotonic() < deadline:
+                    QTest.qWait(20)
+                assert center().blue() > 180, center().name()
+                if options.output_dir:
+                    assert window.grabWindow().save(str(options.output_dir / "immersive-square.png"))
                 # Collaborators share one centered line instead of stacking.
                 duet = {**track, "videoId": "stage000003", "artists": [{"name": "Gotts Street Park", "id": "UCfirst"}, {"name": "Olive Jones", "id": "UCsecond"}]}
                 player.playTracks([duet])
@@ -305,11 +383,12 @@ def main():
                 assert title_button.width() < title_button.parentItem().width()
                 # Empty transport space toggles the stage like the chevron, but controls keep their own clicks.
                 assert shell.expanded
-                gap = transport.mapToScene(QPointF(6, transport.height() / 2)).toPoint()
-                QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=gap)
+                # The bar runs edge to edge only while expanded, so find the gap again after each change.
+                gap = lambda: transport.mapToScene(QPointF(6, transport.height() / 2)).toPoint()
+                QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=gap())
                 settle()
                 assert not shell.expanded
-                QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=gap)
+                QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=gap())
                 settle()
                 assert shell.expanded
                 seek = find("playbackSeek")
@@ -322,19 +401,30 @@ def main():
                 settle()
                 # Song options do not replay the track; artist and album links exit into browsing.
                 before = (player.currentTrack, player.position, player.playing)
-                QMetaObject.invokeMethod(find("immersiveTrackTitle"), "clicked")
+                QMetaObject.invokeMethod(find("immersiveTrackTitle"), "activated")
                 settle()
                 assert find("mediaMenu").property("opened")
                 QMetaObject.invokeMethod(find("mediaMenu"), "close")
                 assert (player.currentTrack, player.position, player.playing) == before
+                # The title and the artwork's right-click are the stage's only ways into the song menu.
+                stage = find("expandedPlayer")
+                assert not [item for item in visual_items(stage) if item.property("iconName") == "more" and item.isVisible()]
+                # The stage is filled with the artwork tint, and its text stays readable on it.
+                background = find("immersiveBackground")
+                settle_tint = time.monotonic() + 2
+                while background.property("color") != QColor(theme.artTint) and time.monotonic() < settle_tint:
+                    QTest.qWait(20)
+                assert background.property("color") == QColor(theme.artTint)
+                for name in ("immersiveTrackTitle", "immersiveAlbum"):
+                    assert ThemeState._contrast(find(name).property("color").name(), theme.artTint) >= 4.5, name
                 album = find("immersiveAlbum")
-                QMetaObject.invokeMethod(album, "clicked")
+                QMetaObject.invokeMethod(album, "activated")
                 settle()
                 assert not shell.expanded and view.route == "album"
                 shell.setExpanded(True)
                 settle()
                 artist = next(item for item in visual_items(window.contentItem()) if item.objectName() == "immersiveArtist-0")
-                QMetaObject.invokeMethod(artist, "clicked")
+                QMetaObject.invokeMethod(artist, "activated")
                 settle()
                 assert not shell.expanded and view.route == "artist"
                 shell.setExpanded(True)

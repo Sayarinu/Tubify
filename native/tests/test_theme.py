@@ -3,8 +3,9 @@ import json
 import pytest
 
 from PySide6.QtCore import QCoreApplication, QSettings
+from PySide6.QtGui import QColor, QImage
 
-from tubify.theme import CLASSIC_LIGHT_COLORS, DEFAULT_COLORS, DEFAULT_THEME_ID, PRESETS, ThemeState
+from tubify.theme import CLASSIC_LIGHT_COLORS, DEFAULT_COLORS, DEFAULT_THEME_ID, PRESETS, ThemeState, dominant_color
 
 
 def _app():
@@ -213,3 +214,166 @@ def test_progress_track_handles_low_contrast_custom_themes_and_import(surface, e
     assert imported.inspectImport(str(exported))["ok"]
     assert imported.completeImport("Imported", False)
     assert imported.progressTrack == expected
+
+
+def test_progress_fill_keeps_a_visible_accent_and_steps_toward_text_when_it_blends_in(tmp_path):
+    _app()
+    theme = ThemeState(tmp_path / "theme.ini")
+    for preset in PRESETS:
+        theme.selectTheme(preset["id"])
+        assert ThemeState._contrast(theme.progressFill, theme.surface) >= 3, preset["id"]
+    theme.selectTheme("classic-dark")
+    assert theme.progressFill == theme.accent
+    assert theme.createCustomTheme("Hidden accent")
+    theme.setColor("surface", "#202020")
+    theme.setColor("accent", "#222222")
+    assert theme.progressFill not in (theme.accent, theme.surface)
+    assert ThemeState._contrast(theme.progressFill, theme.surface) >= 3
+
+
+RUNTIME_ROLES = ("textSecondary", "textTertiary", "hoverOverlay", "pressedOverlay", "selectedOverlay",
+                 "borderSubtle", "surfaceRaised", "surfaceSunken", "artTint", "textTertiaryOnTint")
+# Custom themes that push the palette to its limits: one colour everywhere, saturated clashes, near-black.
+EXTREME_PALETTES = [
+    {"background": "#000000", "surface": "#000000", "foreground": "#000000"},
+    {"background": "#FFFFFF", "surface": "#FFFFFF", "foreground": "#FFFFFF"},
+    {"background": "#777777", "surface": "#777777", "foreground": "#777777"},
+    {"background": "#00FF00", "surface": "#00FF00", "foreground": "#FF0000"},
+    {"background": "#FF00FF", "surface": "#00FFFF", "foreground": "#FFFF00"},
+    {"background": "#050505", "surface": "#0A0A0A", "foreground": "#141414"},
+]
+
+
+def _composite(overlay, base):
+    top, bottom = QColor(overlay), QColor(base)
+    alpha = top.alphaF()
+    return QColor(*(round(a * alpha + b * (1 - alpha)) for a, b in (
+        (top.red(), bottom.red()), (top.green(), bottom.green()), (top.blue(), bottom.blue())))).name()
+
+
+def _image(*colors, size=16):
+    image = QImage(size, size, QImage.Format.Format_ARGB32)
+    for y in range(size):
+        for x in range(size):
+            image.setPixelColor(x, y, QColor(colors[(y * len(colors)) // size]))
+    return image
+
+
+def _assert_role_minimums(theme, preset):
+    planes = (theme.background, theme.surface, theme.surfaceRaised)
+    ink = theme._ink()
+    assert min(ThemeState._contrast(theme.textSecondary, plane) for plane in planes) >= 4.5
+    assert min(ThemeState._contrast(theme.textTertiary, plane) for plane in planes) >= 3
+    assert min(ThemeState._contrast(theme.borderSubtle, plane) for plane in (theme.background, theme.surface)) >= 1.2
+    overlays = [_composite(getattr(theme, role), theme.surface) for role in ("hoverOverlay", "pressedOverlay", "selectedOverlay")]
+    steps = [ThemeState._contrast(color, theme.surface) for color in overlays]
+    assert 1.1 <= steps[0] < steps[1] < steps[2]
+    # Text stays readable on the strongest overlay; extreme customs only keep a large-text minimum.
+    assert ThemeState._contrast(ink, overlays[2]) >= (4.5 if preset else 3)
+    if preset:
+        assert ThemeState._contrast(theme.foreground, theme.surfaceRaised) >= 4.5
+        # The sidebar sits a step dimmer than the page and keeps its text readable.
+        assert QColor(theme.surfaceSunken).lightnessF() < QColor(theme.background).lightnessF()
+        assert ThemeState._contrast(theme.foreground, theme.surfaceSunken) >= 4.5
+        assert ThemeState._contrast(theme.textSecondary, theme.surfaceSunken) >= 4.5
+    assert ThemeState._contrast(ink, theme.surfaceSunken) >= min(4.5, ThemeState._contrast(ink, theme.background))
+    assert theme.artTint == theme.surface and theme.textTertiaryOnTint == theme.textTertiary
+
+
+@pytest.mark.parametrize("theme_id", [preset["id"] for preset in PRESETS])
+def test_runtime_roles_meet_contrast_minimums_on_every_preset(theme_id, tmp_path):
+    _app()
+    theme = ThemeState(tmp_path / "theme.ini")
+    theme.selectTheme(theme_id)
+    _assert_role_minimums(theme, True)
+    # Dimmed text on the artwork tint stays at 3:1 on it.
+    theme.setArtwork(_image("#8E2D7A"))
+    assert theme.artTint != theme.surface and ThemeState._contrast(theme.textTertiaryOnTint, theme.artTint) >= 3
+    theme.clearArtwork()
+    if theme_id == "classic-dark":
+        assert (theme.textSecondary, theme.textTertiary, theme.borderSubtle, theme.surfaceRaised) == ("#BCBCBC", "#858585", "#333333", "#2C2C2C")
+        assert (theme.hoverOverlay, theme.pressedOverlay, theme.selectedOverlay) == ("#14FFFFFF", "#1FFFFFFF", "#29FFFFFF")
+
+
+@pytest.mark.parametrize("colors", EXTREME_PALETTES)
+def test_runtime_roles_hold_on_extreme_custom_colours(colors, tmp_path):
+    _app()
+    theme = ThemeState(tmp_path / "theme.ini")
+    assert theme.createCustomTheme("Extreme")
+    for role, value in colors.items():
+        theme.setColor(role, value)
+    _assert_role_minimums(theme, False)
+    for color in ("#FF0000", "#000000", "#FFFFFF", "#808080", "#0000FF"):
+        theme.setArtwork(_image(color))
+        assert ThemeState._contrast(theme.artTint, theme._ink()) >= 4.5 or theme.artTint == theme.surface
+        assert ThemeState._contrast(theme.textTertiaryOnTint, theme.artTint) >= 3 or theme.artTint == theme.surface
+
+
+def test_text_roles_take_the_closest_colour_when_no_blend_reaches_the_minimum(tmp_path):
+    _app()
+    theme = ThemeState(tmp_path / "theme.ini")
+    assert theme.createCustomTheme("Opposites")
+    theme.setColor("background", "#000000")
+    theme.setColor("surface", "#FFFFFF")
+    planes = (theme.background, theme.surface, theme.surfaceRaised)
+    # A mid grey is the only colour readable on both black and white.
+    assert min(ThemeState._contrast(theme.textSecondary, plane) for plane in planes) >= 4.5
+    assert min(ThemeState._contrast(theme.textTertiary, plane) for plane in planes) >= 3
+
+
+def test_runtime_roles_are_never_saved_or_exported(tmp_path):
+    _app()
+    path = tmp_path / "theme.ini"
+    theme = ThemeState(path)
+    assert theme.createCustomTheme("Roles")
+    theme.setArtwork(_image("#C0392B"))
+    assert theme.artTint != theme.surface
+    exported = tmp_path / "roles.json"
+    assert theme.exportTheme(str(exported))
+    saved = json.loads(exported.read_text())
+    assert saved["version"] == 1 and set(saved["colors"]) == set(DEFAULT_COLORS)
+    stored = path.read_text()
+    assert not any(role in stored for role in RUNTIME_ROLES)
+    assert {role["key"] for role in theme.palette} == set(DEFAULT_COLORS)
+    assert all(set(preset["colors"]) == set(DEFAULT_COLORS) for preset in PRESETS)
+    # A fresh start has no artwork: the tint is the surface again.
+    restored = ThemeState(path)
+    assert restored.artTint == restored.surface
+
+
+def test_dominant_color_prefers_the_colourful_majority():
+    _app()
+    assert dominant_color(_image("#1E5AA8", "#1E5AA8", "#1E5AA8", "#F0F0F0")) == "#1E5AA8"
+    # Colourful pixels outweigh a slightly larger grey area.
+    assert dominant_color(_image("#D03030", "#D03030", "#202020", "#202020", "#202020")) == "#D03030"
+    assert dominant_color(_image("#808080")) == "#808080"
+    transparent = QImage(8, 8, QImage.Format.Format_ARGB32)
+    transparent.fill(QColor(0, 0, 0, 0))
+    assert dominant_color(transparent) == ""
+    assert dominant_color(QImage()) == "" and dominant_color(None) == ""
+    # A larger image is scaled down first instead of being walked pixel by pixel.
+    assert dominant_color(_image("#2E8B57", size=400)) == "#2E8B57"
+
+
+@pytest.mark.parametrize("theme_id", [preset["id"] for preset in PRESETS])
+def test_art_tint_reaches_text_contrast_and_falls_back_to_surface(theme_id, tmp_path):
+    _app()
+    theme = ThemeState(tmp_path / "theme.ini")
+    theme.selectTheme(theme_id)
+    changes = []
+    theme.artTintChanged.connect(lambda: changes.append(theme.artTint))
+    assert theme.artTint == theme.surface
+    for color in ("#FF0033", "#FFFF00", "#000000", "#FFFFFF", "#1E5AA8", "#7F7F7F"):
+        theme.setArtwork(_image(color))
+        assert ThemeState._contrast(theme.artTint, theme.foreground) >= 4.5
+    theme.setArtwork(_image("#1E5AA8"))
+    tinted = theme.artTint
+    assert tinted != theme.surface and changes[-1] == tinted
+    theme.setArtTintEnabled(False)
+    assert not theme.artTintEnabled and theme.artTint == theme.surface == changes[-1]
+    theme.setArtTintEnabled(True)
+    assert theme.artTint == tinted
+    theme.clearArtwork()
+    assert theme.artTint == theme.surface == changes[-1]
+    theme.setArtwork(QImage())
+    assert theme.artTint == theme.surface

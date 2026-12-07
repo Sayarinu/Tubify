@@ -230,6 +230,21 @@ def test_downloads_page_filters_sorts_remembers_order_and_plays_songs_once(tmp_p
     reopened.close()
 
 
+def test_starting_a_song_refreshes_downloads_only_when_their_state_can_change(tmp_path):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    view = DownloadView(tmp_path, fixture=True)
+    sent = []
+    view._send = lambda operation, payload=None, authoritative=False: sent.append(operation)
+    view._track_states = {"downloaded1": "ready"}
+    view.playbackStarted({"videoId": "streamed001"})
+    assert sent == []
+    view.playbackStarted({"videoId": "downloaded1"})
+    assert sent == ["status"]
+    view._status_pending, view._paused = False, True
+    view.playbackStarted({"videoId": "streamed001"})
+    assert sent == ["status", "status"] and not view._paused
+
+
 def test_a_failed_transfer_waits_until_resumed_or_retried(tmp_path):
     app = QCoreApplication.instance() or QCoreApplication([])
     view = DownloadView(tmp_path)

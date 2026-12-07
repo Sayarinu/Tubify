@@ -1,7 +1,9 @@
 """Connect native catalog views to navigation and playback, without network work."""
 
+from collections import deque
 import json
 from pathlib import Path
+import time
 
 from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
 
@@ -14,6 +16,10 @@ PLAYLIST_RETRY_MS = (2000, 5000, 15000, 30000, 60000)
 # The rest of a collection after its first page, fetched in one request rather than
 # re-reading the playlist from the start for every 40-track page.
 REST_PAGE_SIZE = 100000
+# Resting on an album or playlist fetches its first page so Play starts at once. A few per
+# window keeps a pointer sweeping across a shelf from flooding YouTube Music with requests.
+WARM_PAGE_LIMIT, WARM_PAGE_WINDOW = 2, 10.
+WARM_PAGE_SECONDS, WARM_PAGE_KEEP = 300., 8
 
 
 def play_context(route, params, data):
@@ -42,10 +48,13 @@ class Browse(QObject):
         super().__init__(parent)
         self.shell, self.account, self.view, self.player = shell, account, view, player
         self.worker, self.cache_path, self.fixture = account.worker, str(cache_path), fixture
-        # The rest of a playing collection loads on its own lane, so a long playlist
-        # never holds up the next click, search or sidebar behind the shared worker.
+        # Collections to play load on their own lane, so playing one never waits behind
+        # page loads, and a long playlist never holds up a search or the sidebar.
         self.pages = pages if pages is not None else self.worker
         self._play_request, self._play_route, self._play_params = None, "", {}
+        self._play_lane = self.pages
+        # First pages fetched for a hovered album or playlist, used once by Play.
+        self._warm_request, self._warm_key, self._warm_pages, self._warm_times = None, None, {}, deque()
         self._rest_request = None
         self._play_title = ""
         self._artist_request, self._artist_name = None, ""
@@ -89,9 +98,10 @@ class Browse(QObject):
             self.worker.succeeded.connect(self._result)
             self.worker.failed.connect(self._failed)
         if self.pages is not None and self.pages is not self.worker:
-            self.pages.succeeded.connect(self._rest_result)
-            self.pages.failed.connect(self._rest_failed)
+            self.pages.succeeded.connect(self._page_result)
+            self.pages.failed.connect(self._page_failed)
             account.sessionChanged.connect(self._cancel_rest)
+        account.sessionChanged.connect(self._warm_pages.clear)
         if fixture:
             QTimer.singleShot(0, lambda: self.navigate("Home"))
         elif getattr(account, "profile", None):
@@ -114,12 +124,16 @@ class Browse(QObject):
     def enqueue(self, media, next=False):
         self.additions.add(media, next)
 
+    @Slot()
+    def cancelQueueAdditions(self):
+        self.additions.cancel()
+
     def _cancel_play_pages(self):
         if self.downloads:
             self.downloads.cancelLookup(self._download_request)
         self._download_request = None
-        if self.worker and self._play_request is not None:
-            self.worker.cancelQueued(self._play_request)
+        if self._play_lane and self._play_request is not None:
+            self._play_lane.cancelQueued(self._play_request)
         self._play_request = None
         self._cancel_rest()
         self._message = ""
@@ -210,7 +224,7 @@ class Browse(QObject):
         """Show a page from history as it was left, without asking the provider again."""
         self.shell.restoreNavigation(page["page"], page["query"])
         if page["data"] or page["route"] in {"downloads", "local"}:
-            self.view.showLocal(page["route"], page["data"], page["params"], page["scroll"])
+            self.view.showLocal(page["route"], page["data"], page["params"], page["scroll"], page.get("filter"))
         else:
             # It was left before it finished loading, so load it now.
             self.view.load(page["route"], page["params"])
@@ -298,13 +312,13 @@ class Browse(QObject):
             from .library import SECTIONS
 
             return route in SECTIONS.values()
-        return route == {"Home": "home", "Explore": "explore", "Downloads": "downloads", "Local Music": "local"}.get(page)
+        return route == {"Home": "home", "Downloads": "downloads", "Local Music": "local"}.get(page) and not (page == "Home" and self.view.filter)
 
     @Slot(str)
     def selectTab(self, page):
-        """Selecting Home or Explore shows fresh data; the other tabs keep themselves up to date."""
+        """Selecting Home shows fresh data; the other tabs keep themselves up to date."""
         at_root = self.atTabRoot(page)
-        if page in {"Home", "Explore"} and not self.fixture:
+        if page == "Home" and not self.fixture:
             if at_root:
                 self.view.refreshFromTop()
                 return
@@ -326,23 +340,19 @@ class Browse(QObject):
             if self.local_music:
                 self.local_music.refreshIfStale()
             return
-        if page not in {"Home", "Explore"}:
+        if page != "Home":
             return
         self._cancel_mood()
         if self.fixture:
             from .catalog import arrange_home
 
             shelves = [{"title": "", "items": [], **section} for section in self.fixture.get("shelves", [])]
-            if page == "Home":
-                # Listen again mixes songs with collections, as it does for a real account.
-                collections = [{**value, "kind": "playlist", "artist": value.get("owner", "")} for value in self.fixture.get("playlists", [])]
-                shelves = [{**section, "items": section["items"] + collections} if section["title"].casefold() == "listen again" else section for section in shelves]
-            sections = arrange_home(shelves)
-            if page == "Explore":
-                sections = [{**section, "title": "New albums & singles" if index == 0 else "Top songs", "layout": "cards" if index == 0 else "rows", "items": [{**media, "kind": "album" if index == 0 else "song"} for media in section.get("items", [])]} for index, section in enumerate(sections)]
-            self.view.showLocal(page.lower(), {"title": page, "shelves": sections, "items": [], "moods": [{"title": title, "params": title} for title in ("Chill", "Focus", "Workout", "Party")]})
+            # Listen again mixes songs with collections, as it does for a real account.
+            collections = [{**value, "kind": "playlist", "artist": value.get("owner", "")} for value in self.fixture.get("playlists", [])]
+            shelves = [{**section, "items": section["items"] + collections} if section["title"].casefold() == "listen again" else section for section in shelves]
+            self.view.showLocal("home", {"title": "Home", "shelves": arrange_home(shelves), "items": [], "explore": self.fixture.get("explore", {}), "cursor": None})
         else:
-            self.view.load(page.lower(), {})
+            self.view.load("home", {})
 
     def showing(self, kind, identifier):
         """True when this album, playlist or artist is already on screen, or loading, and didn't fail."""
@@ -437,9 +447,91 @@ class Browse(QObject):
             else:
                 self._request_play_page()
 
+    def _first_page(self, route, identifier):
+        params = {"id": identifier, **({"allTracks": True} if route == "album" else {})}
+        return {"cache_path": self.cache_path, "route": route, "params": params, "offset": 0}
+
     def _request_play_page(self):
-        params = {**self._play_params, **({"allTracks": True} if self._play_route == "album" else {})}
-        self._play_request = self.worker.request("catalog", {"cache_path": self.cache_path, "route": self._play_route, "params": params, "offset": 0})
+        key = (self._play_route, self._play_params.get("id", ""))
+        warmed = self._warm_pages.pop(key, None)
+        if warmed and time.monotonic() - warmed[0] < WARM_PAGE_SECONDS:
+            self._play_loaded(warmed[1])
+        elif self._warm_request is not None and self._warm_key == key:
+            # The hover's fetch is already under way; its answer plays.
+            self._play_request, self._play_lane, self._warm_request = self._warm_request, self.pages, None
+        else:
+            # A cold pages worker would take longer to start than a free, warm account worker.
+            ready = lambda worker: bool(getattr(worker, "ready", None) and worker.ready())
+            self._play_lane = self.worker if not ready(self.pages) and ready(self.worker) else self.pages
+            request = self._first_page(*key)
+            # A radio is named by its playlist and shuffle, not only an id.
+            if self._play_route == "radio":
+                request["params"] = {**self._play_params, **request["params"]}
+            self._play_request = self._play_lane.request("catalog", request)
+
+    @Slot("QVariantMap")
+    def warm(self, media):
+        """Prepare what Play would start for a hovered or focused song, album or playlist."""
+        media = media or {}
+        kind = media.get("kind") or "song"
+        if kind in {"song", "video"}:
+            warm = getattr(self.player, "warm", None)
+            if warm:
+                warm(media)
+            return
+        identifier = media.get("id", "")
+        known = getattr(self.downloads, "known", None)
+        if (kind not in {"album", "playlist"} or not isinstance(identifier, str) or not identifier or self.fixture or not self.pages
+                or media.get("local") or self.downloads and (known is None or known(kind, identifier) is not False)):
+            # Downloaded collections play from disk without a provider request.
+            return
+        key = (kind, identifier)
+        warmed = self._warm_pages.get(key)
+        if warmed and time.monotonic() - warmed[0] < WARM_PAGE_SECONDS:
+            self._warm_first(warmed[1])
+            return
+        if self._warm_key == key and self._warm_request is not None or self._play_route == kind and self._play_request is not None and self._play_params.get("id") == identifier:
+            return
+        now = time.monotonic()
+        while self._warm_times and now - self._warm_times[0] > WARM_PAGE_WINDOW:
+            self._warm_times.popleft()
+        if len(self._warm_times) >= WARM_PAGE_LIMIT:
+            return
+        self._warm_times.append(now)
+        if self._warm_request is not None:
+            self.pages.cancelQueued(self._warm_request)
+        self._warm_key = key
+        self._warm_request = self.pages.request("catalog", self._first_page(kind, identifier))
+
+    def _warm_first(self, result):
+        first = next((track for track in result.get("items", []) if track.get("kind") == "song"), None)
+        warm = getattr(self.player, "warm", None)
+        if first and warm:
+            warm(first)
+
+    def _warm_loaded(self, result):
+        self._warm_request = None
+        self._warm_pages.pop(self._warm_key, None)
+        self._warm_pages[self._warm_key] = (time.monotonic(), result)
+        while len(self._warm_pages) > WARM_PAGE_KEEP:
+            self._warm_pages.pop(next(iter(self._warm_pages)))
+        self._warm_first(result)
+
+    def _page_result(self, identifier, result):
+        if identifier == self._play_request and self._play_lane is self.pages:
+            self._play_loaded(result)
+        elif identifier == self._warm_request:
+            self._warm_loaded(result)
+        else:
+            self._rest_result(identifier, result)
+
+    def _page_failed(self, identifier, error):
+        if identifier == self._play_request and self._play_lane is self.pages:
+            self._play_failed(error)
+        elif identifier == self._warm_request:
+            self._warm_request = None
+        else:
+            self._rest_failed(identifier, error)
 
     def _request_rest(self, offset):
         self._cancel_rest()
@@ -486,30 +578,34 @@ class Browse(QObject):
 
     def _result(self, identifier, result):
         # Request identifiers are unique per worker, so at most one handler answers.
+        if identifier == self._play_request and self._play_lane is self.worker:
+            self._play_loaded(result)
+            return
         handler = {
             self._metadata_request: self._metadata_loaded,
             self._artist_request: self._artist_loaded,
             self._playlist_request: self._playlists_loaded,
-            self._play_request: self._play_loaded,
             self._mood_request: self._moods_loaded,
         }.get(identifier)
         if handler:
             handler(result)
         elif self.pages is self.worker:
-            self._rest_result(identifier, result)
+            self._page_result(identifier, result)
 
     def _failed(self, identifier, error):
+        if identifier == self._play_request and self._play_lane is self.worker:
+            self._play_failed(error)
+            return
         handler = {
             self._playlist_request: self._playlists_failed,
             self._metadata_request: self._metadata_failed,
             self._artist_request: self._artist_failed,
-            self._play_request: self._play_failed,
             self._mood_request: self._moods_failed,
         }.get(identifier)
         if handler:
             handler(error)
-        if self.pages is self.worker:
-            self._rest_failed(identifier, error)
+        elif self.pages is self.worker:
+            self._page_failed(identifier, error)
 
     def _metadata_loaded(self, result):
         self._metadata_request = None
@@ -589,7 +685,7 @@ class Browse(QObject):
         for values in result.get("groups", {}).values():
             for value in values:
                 if value.get("title", "").casefold() == self._mood_title.casefold():
-                    self.mood(value)
+                    self.filterHome(value)
                     return
         self.view.showLocal("moods", result)
 
@@ -653,7 +749,12 @@ class Browse(QObject):
 
     @Slot("QVariantMap")
     def openSection(self, section):
-        if section.get("params") and section.get("browseId"):
+        see_all = section.get("seeAll")
+        if see_all in {"charts", "moods"}:
+            self.shortcut(see_all)
+        elif see_all == "mood":
+            self.mood({"params": section.get("params", ""), "title": section.get("title", "Mood")})
+        elif section.get("params") and section.get("browseId"):
             self._load("artist_albums", {"id": section["browseId"], "params": section["params"], "title": section.get("title", "Albums")})
         elif section.get("browseId"):
             # An artist's songs shelf links to its full playlist; open it like any playlist.
@@ -716,32 +817,56 @@ class Browse(QObject):
     def shortcut(self, action):
         self._cancel_mood()
         if self.fixture and action == "charts":
+            self._remember()
             sections = self.fixture.get("shelves", [])
             self.view.showLocal("charts", {"title": "Charts", "shelves": [{**sections[-1], "title": "Top songs"}], "items": []})
             return
         if self.fixture and action == "moods":
-            self.view.showLocal("moods", {"title": "Moods & genres", "groups": {"Moods": [{"title": title, "params": title} for title in ("Chill", "Focus", "Workout", "Party")]}})
+            self._remember()
+            self.view.showLocal("moods", {"title": "Moods & genres", "groups": {"Moods": self.fixture.get("explore", {}).get("moods", [])}})
             return
         if action == "charts":
             self._load("charts", {})
         elif action == "moods":
             self._load("moods", {})
         elif action == "releases":
-            sections = self.view.data.get("shelves", [])
-            if sections:
-                self.showShelf(sections[0])
+            section = next((value for value in self.view.feed() if value.get("seeAll") == "releases"), None)
+            if section:
+                self.showShelf(section)
 
     @Slot(str)
     def homeMood(self, title):
+        """Filter Home by a mood known only by its title, looking up its provider entry first."""
         if self.fixture:
-            self.showShelf({"title": title, "items": self.fixture.get("shelves", [{}])[0].get("items", [])})
+            self.filterHome({"title": title, "params": title})
         elif self.worker:
+            self._cancel_mood()
             self._mood_title = title
             self._mood_request = self.worker.request("catalog", {"cache_path": self.cache_path, "route": "moods", "params": {}})
 
     @Slot("QVariantMap")
+    def filterHome(self, value):
+        """Show a mood or genre's playlists in place of Home's feed; an empty value (All) shows the feed again."""
+        self._cancel_mood()
+        if self.view.route != "home":
+            return
+        title = value.get("title", "") if value else ""
+        if not title:
+            self.view.setFilter({})
+        elif self.fixture:
+            params = value.get("params", title)
+            self.view.setFilter({"title": title, "params": params, "shelves": [{"title": title, "subtitle": "", "layout": "cards", "items": self._fixture_playlists(), "seeAll": "mood", "params": params}]})
+        elif value.get("params"):
+            self.view.filterMood(value)
+        else:
+            self.homeMood(title)
+
+    def _fixture_playlists(self):
+        return [{**media, "kind": "playlist", "artist": media.get("owner", "")} for media in self.fixture.get("playlists", [])]
+
+    @Slot("QVariantMap")
     def mood(self, value):
         if self.fixture:
-            self.homeMood(value.get("title", ""))
+            self.showShelf({"title": value.get("title", "Mood"), "items": self._fixture_playlists()})
         else:
             self._load("mood", {"params": value.get("params", ""), "title": value.get("title", "Mood")})

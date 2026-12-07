@@ -71,7 +71,7 @@ Item {
                 background: Rectangle {
                     radius: height / 2
                     color: !option.selected && option.hovered ? themeState.hover : "transparent"
-                    border.width: option.visualFocus ? 2 : 0
+                    border.width: option.visualFocus ? Theme.focusRing : 0
                     border.color: option.selected ? themeState.foreground : themeState.accent
                 }
                 contentItem: Text {
@@ -79,7 +79,8 @@ Item {
                     text: option.text
                     textFormat: Text.PlainText
                     color: option.selected ? themeState.onAccent : themeState.foreground
-                    font.pixelSize: Theme.textBody
+                    font.pixelSize: Theme.body
+                    font.capitalization: Font.Capitalize
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     Behavior on color { enabled: !appState.reducedMotion; ColorAnimation { duration: Theme.motionMedium } }

@@ -17,8 +17,11 @@ PAGES = {
     "lyricsSettingsDialog": "Lyrics", "desktopSettings": "Desktop",
     "discordSettingsDialog": "Discord Presence",
     "lastFmSettingsDialog": "Last.fm", "castSettingsDialog": "Mobile Sync",
-    "updateSettings": "Updates", "troubleshootingSettings": "Troubleshooting",
+    "updateSettings": "Updates", "troubleshootingSettings": "Troubleshooting", "aboutSettings": "About",
 }
+# Pages that show only controls and live status, with no explanatory notes.
+PLAIN_PAGES = {"playbackSettings", "downloadsSettings", "lyricsSettingsDialog", "desktopSettings", "discordSettingsDialog", "lastFmSettingsDialog", "castSettingsDialog"}
+STATUS_NOTES = {"speakerFillStatus", "lyricKeyStatus", "desktopStatus", "lastFmStatus", "downloadStorageLocal", "downloadStorageApp"}
 
 
 def main():
@@ -65,11 +68,35 @@ def main():
                         click(nav)
                         assert nav.property("checked") and page.property("opened"), (name, scale, nav.property("checked"), page.property("opened"))
                         assert page.property("title") == nav.property("text") == title
+                        page_items = list(visual_items(page))
+                        if name in PLAIN_PAGES:
+                            notes = [item.property("text") for item in page_items if item.metaObject().className().startswith("SettingsNote") and item.isVisible() and item.objectName() not in STATUS_NOTES]
+                            assert not notes, (name, notes)
+                        if name == "updateSettings":
+                            assert not any(item.objectName() == "licensesButton" for item in page_items)
+                        if name == "aboutSettings":
+                            assert any(item.objectName() == "licensesButton" and item.isVisible() for item in page_items)
                         if name == "downloadsSettings":
-                            # Where downloads are kept and the space they use are chosen and read here.
-                            used, free = find("downloadStorageUsed"), find("downloadStorageFree")
-                            assert used.isVisible() and used.property("text").startswith("Songs: ")
-                            assert free.isVisible() and free.property("text").endswith(" free")
+                            # The total space downloads use, then how much is local audio files and how much the app keeps.
+                            total, local, kept = find("downloadStorageTotal"), find("downloadStorageLocal"), find("downloadStorageApp")
+                            assert total.isVisible() and total.property("text").startswith("Total: ")
+                            assert local.property("text").startswith("Local: ") and kept.property("text").startswith("App: ")
+                            assert any(item.property("text") == "App" and item.isVisible() for item in page_items) and not any(item.property("text") == "Tubify" and item.isVisible() for item in page_items)
+                            # The folder path can be typed.
+                            folder = find("audioFilesFolder")
+                            assert folder.metaObject().className().startswith("ThemedTextField") or folder.property("readOnly") is False, folder.metaObject().className()
+                            typed = str(Path(tempfile.mkdtemp()) / "Typed")
+                            folder.setProperty("text", typed)
+                            QMetaObject.invokeMethod(folder, "editingFinished")
+                            QTest.qWait(20)
+                            assert args[6].filesFolder == typed, (args[6].filesFolder, typed)
+                        if name == "lyricsSettingsDialog":
+                            arrows = [item for item in page_items if item.objectName().startswith("lyricProviderUp-") or item.objectName().startswith("lyricProviderDown-")]
+                            assert arrows and all(item.metaObject().className().startswith("IconButton") for item in arrows)
+                            stamps, label, style = find("lyricTimestampsOption"), find("lyricStyleLabel"), find("lyricStyleOption")
+                            stamps_rect, label_rect, style_rect = (item.mapRectToScene(item.boundingRect()) for item in (stamps, label, style))
+                            assert stamps_rect.bottom() <= label_rect.top() and label_rect.bottom() <= style_rect.top()
+                            assert abs(style_rect.width() - stamps_rect.width()) < 1 and abs(style_rect.left() - stamps_rect.left()) < 1
                         assert sum(find(key).property("opened") for key in PAGES) == 1
                         assert sum(find("settingsNav-" + key).property("checked") for key in PAGES) == 1
                         for item in (nav, page.property("contentItem")):

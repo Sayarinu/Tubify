@@ -11,12 +11,12 @@ ThemedDialog {
     title: maintenanceState.switchingChannel ? (maintenanceState.channel === "stable" ? "Switch to Stable" : "Switch to Experimental") : "Update Available"
     width: Math.min(460, (parent ? parent.width : 460) - 32)
     contentItem: ColumnLayout {
-        spacing: 14
+        spacing: Theme.space3
         Label {
             Layout.fillWidth: true
             text: (maintenanceState.latestName || "Tubify") + " is ready to install."
             textFormat: Text.PlainText; wrapMode: Text.Wrap
-            color: themeState.foreground; font.pixelSize: 18; font.bold: true
+            color: themeState.foreground; font.pixelSize: Theme.title; font.bold: true
         }
         Label {
             Layout.fillWidth: true
@@ -27,9 +27,9 @@ ThemedDialog {
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(notes.implicitHeight + 24, 180)
             visible: !!maintenanceState.releaseNotes
-            radius: 10; color: themeState.background
+            radius: Theme.radiusControl; color: themeState.background
             ScrollView {
-                anchors.fill: parent; anchors.margins: 12
+                anchors.fill: parent; anchors.margins: Theme.space3
                 clip: true
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                 Label {
@@ -38,7 +38,7 @@ ThemedDialog {
                     width: parent.width
                     text: maintenanceState.releaseNotes
                     textFormat: Text.PlainText; wrapMode: Text.Wrap
-                    color: themeState.foreground; font.pixelSize: 13
+                    color: themeState.foreground; font.pixelSize: Theme.body
                 }
             }
         }
@@ -51,17 +51,17 @@ ThemedDialog {
             Layout.fillWidth: true
             visible: maintenanceState.busy || maintenanceState.downloading || !maintenanceState.installSupported
             text: maintenanceState.installSupported ? maintenanceState.status : maintenanceState.updateGuidance
-            textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: 13
+            textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.body
         }
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.spacingSmall
-            ThemeActionButton { text: "Release Notes"; visible: !!maintenanceState.releaseUrl; onClicked: Qt.openUrlExternally(maintenanceState.releaseUrl) }
+            spacing: Theme.space2
+            AppButton { text: "Release Notes"; visible: !!maintenanceState.releaseUrl; onClicked: Qt.openUrlExternally(maintenanceState.releaseUrl) }
             Item { Layout.fillWidth: true }
-            ThemeActionButton { objectName: "updateLater"; text: maintenanceState.downloading ? "Cancel" : "Later"; onClicked: { if (maintenanceState.downloading) maintenanceState.cancelUpdate(); else root.close() } }
-            ThemeActionButton {
+            AppButton { objectName: "updateLater"; text: maintenanceState.downloading ? "Cancel" : "Later"; onClicked: { if (maintenanceState.downloading) maintenanceState.cancelUpdate(); else root.close() } }
+            AppButton {
                 objectName: "updateNow"
-                primary: true
+                variant: "primary"
                 // Sparkle cannot install an older build, so macOS switches back by downloading it.
                 property bool manual: !maintenanceState.installSupported || (maintenanceState.downgrading && Qt.platform.os === "osx")
                 text: manual ? "Download" : maintenanceState.switchingChannel && Qt.platform.os !== "osx" ? "Switch & Restart" : maintenanceState.switchingChannel ? "Switch…" : Qt.platform.os === "osx" ? "Update…" : "Update & Restart"

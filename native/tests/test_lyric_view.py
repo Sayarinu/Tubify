@@ -145,3 +145,27 @@ def test_session_reset_clears_pending_key_operation_and_ignores_late_result(tmp_
     worker.succeeded.emit(2, {"hasKey": True})
     assert view.hasKey and not view.keyBusy
     view.close()
+
+
+def test_reload_bypasses_the_cache_keeps_current_lyrics_and_names_the_source(tmp_path):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    player, worker = Player(), FakeWorker()
+    view = LyricView(Account(), player, tmp_path, worker)
+    view.setActive(True)
+    assert worker.requests[0][1]["refresh"] is False
+    worker.succeeded.emit(1, {"videoId": "abcdefghijk", "available": True, "source": "Source: LyricFind", "lines": [{"text": "Original fixture", "start": -1., "end": -1.}]})
+    assert view.source == "LyricFind"
+    view.refresh()
+    assert worker.requests[1][1]["refresh"] is True
+    assert view.busy and view.data["lines"][0]["text"] == "Original fixture"
+    # A second press while the lookup runs does not queue another one.
+    view.refresh()
+    assert len(worker.requests) == 2
+    worker.succeeded.emit(2, {"videoId": "abcdefghijk", "available": True, "source": "LRCLIB", "lines": [{"text": "Reloaded fixture", "start": -1., "end": -1.}]})
+    assert not view.busy and view.source == "LRCLIB" and view.data["lines"][0]["text"] == "Reloaded fixture"
+    worker.succeeded.emit(2, {"videoId": "abcdefghijk", "available": False, "source": "", "lines": []})
+    assert view.source == "LRCLIB", "A repeated answer for a finished request must be ignored"
+    view.refresh()
+    worker.succeeded.emit(3, {"videoId": "abcdefghijk", "available": False, "source": "", "lines": []})
+    assert view.source == ""
+    view.close()

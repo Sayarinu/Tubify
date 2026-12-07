@@ -18,6 +18,7 @@ OLD_ENTRIES_REMOVED = "oldKeyringEntriesRemoved"
 WAIT_LIMIT = 5 * 60
 # A renewal that takes longer than this is holding something up, so it gets a notice.
 RENEWAL_NOTICE_MS = 2000
+BACKGROUND_IDLE_MS = 2 * 60 * 1000
 
 
 class Account(QObject):
@@ -47,7 +48,7 @@ class Account(QObject):
         self._renewal_notice.timeout.connect(self._renewal_delayed)
         self.settings = QSettings(str(settings_path), QSettings.Format.IniFormat)
         self._fixture = fixture
-        self.worker = None if fixture else (worker if worker is not None else Worker(self))
+        self.worker = None if fixture else (worker if worker is not None else Worker(self, idle_ms=BACKGROUND_IDLE_MS, warmup=("account_warmup", None)))
         self._request = None
         self._verify_request = None
         self._operation = ""
@@ -168,7 +169,9 @@ class Account(QObject):
     def _activated(self, state):
         from PySide6.QtCore import Qt
 
-        if state == Qt.ApplicationState.ApplicationActive and self._mode == "waiting":
+        active = state == Qt.ApplicationState.ApplicationActive
+        self.worker.hold(active)
+        if active and self._mode == "waiting":
             self._check_browser()
 
     def _check_browser(self):

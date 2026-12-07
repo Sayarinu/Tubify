@@ -24,6 +24,11 @@ EXPIRED = "Your session needs reconnecting. Downloaded music remains available."
 # The extractor without the skip stays separate, for the rare song that needs it.
 AUDIO = "audio", {"extractor_args": {"youtube": {"skip": ["hls"]}}}
 AUDIO_FALLBACK = "audio-full", {}
+NEEDS_FULL_EXTRACTOR_MAX = 500
+
+
+def format_unavailable(error):
+    return "requested format" in str(error).lower()
 
 
 class Sources:
@@ -34,6 +39,7 @@ class Sources:
         # One extractor per format for the worker's lifetime keeps yt-dlp's player and
         # connection caches warm; the worker restarts whenever the account changes.
         self._extractors = {}
+        self._needs_full = {}
 
     def warm(self, platform=None):
         """Pay imports and the credential read before the first song is chosen."""
@@ -73,7 +79,8 @@ class Sources:
                 extractor.cookiejar.set_cookie(cookie)
             info = extractor.extract_info("https://www.youtube.com/watch?v=" + video_id, download=False)
         except Exception as error:
-            self._discard(kind)
+            if not format_unavailable(error):
+                self._discard(kind)
             if signed_in and not self._signed_in(extractor):
                 raise SessionExpired(EXPIRED) from error
             raise
@@ -121,15 +128,21 @@ class Sources:
         if self.auth.session is None:
             raise SourceError("Reconnect YouTube Music to stream this song. Downloaded songs remain available.")
         try:
-            try:
-                info = self._extract(*AUDIO, video_id)
-            except Exception as error:
-                if "requested format" not in str(error).lower():
-                    raise
-                info = None
+            info = None
+            if video_id not in self._needs_full:
+                try:
+                    info = self._extract(*AUDIO, video_id)
+                except Exception as error:
+                    if not format_unavailable(error):
+                        raise
             if not self._audio_only(info):
                 # Retry once with every format before reporting that none can play.
                 info = self._extract(*AUDIO_FALLBACK, video_id)
+                if self._audio_only(info):
+                    self._needs_full.pop(video_id, None)
+                    self._needs_full[video_id] = True
+                    while len(self._needs_full) > NEEDS_FULL_EXTRACTOR_MAX:
+                        self._needs_full.pop(next(iter(self._needs_full)))
             if not self._audio_only(info):
                 raise SourceError("No audio-only format is available for this song.")
             expires = parse_qs(urlparse(info["url"]).query).get("expire", [None])[0]

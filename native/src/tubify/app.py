@@ -10,6 +10,7 @@ import tempfile
 from PySide6.QtCore import QEvent, QStandardPaths, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QIcon, QPalette, QWindow
 from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtQuick import QQuickItem
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtWidgets import QApplication
 
@@ -41,6 +42,7 @@ from .integrations.listen_along import ListenAlongFollower, ListenAlongHost
 from .integrations.handoff import Handoff
 from .system.tray import TrayPlayer
 from .system.lifecycle import Lifecycle
+from .system.memory import MemoryTrim
 from .system.startup import StartupError, StartupRegistration
 from .system.macos import trusts_certificates
 from .system.migration import move_old_data
@@ -168,7 +170,7 @@ def main(argv=None):
     for font in (PACKAGE / "assets").glob("*.ttf"):
         QFontDatabase.addApplicationFont(str(font))
     default_font = QFont("Roboto")
-    default_font.setPixelSize(14)
+    default_font.setPixelSize(13)  # Theme.body
     app.setFont(default_font)
     if args.data_dir:
         data = args.data_dir
@@ -198,6 +200,7 @@ def main(argv=None):
     controller.maintenanceState = Maintenance(cache / "native-release.json", controller, parent=controller, fixture=args.fixture, software=args.software_rendering)
     theme = ThemeState(data / "theme.ini")
     color_sampler = ColorSampler()
+    MemoryTrim(parent=controller)  # kept alive by its Qt parent
 
     def apply_theme_palette():
         palette = QPalette()
@@ -219,6 +222,8 @@ def main(argv=None):
 
     apply_theme_palette()
     theme.paletteChanged.connect(apply_theme_palette)
+    theme.setArtTintEnabled(controller.artworkTint)
+    controller.appearanceChanged.connect(lambda: theme.setArtTintEnabled(controller.artworkTint))
     media_data = data if args.data_dir or args.smoke_test or args.screenshot else Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
     media_data.mkdir(parents=True, exist_ok=True, mode=0o700)
     account = Account(data / "settings.ini", fixture=args.fixture, parent=controller)
@@ -249,7 +254,7 @@ def main(argv=None):
     controller.lifecycleState = Lifecycle(data / "settings.ini", player, controller.trayState, parent=controller, startup=startup)
     downloads = DownloadView(media_data, fixture=args.fixture, parent=controller, settings_path=data / "settings.ini")
     downloads.tracksRequested.connect(lambda tracks, index: player.playTracks(tracks, index, "Downloads"))
-    player.trackStarted.connect(lambda track: downloads.refresh())
+    player.trackStarted.connect(downloads.playbackStarted)
     account.connectedChanged.connect(lambda: downloads.setAccountAvailable(account.connected))
     account.sessionChanged.connect(downloads.resetSession)
     # Downloads stay: they are files the person chose to keep.
@@ -281,7 +286,7 @@ def main(argv=None):
     actions.applied.connect(browse.applyAction)
     library = Library(controller, account, catalog, player, browse, actions, cache / "metadata.sqlite3", fixture=fixture, parent=controller)
     controller.lastFm = LastFm(player, data / "settings.ini", media_data, parent=controller, fixture=args.fixture)
-    Listening(account, player, cache / "metadata.sqlite3", parent=controller)  # kept alive by its Qt parent
+    Listening(account, player, cache / "metadata.sqlite3", parent=controller, history_worker=prefetch_worker)  # kept alive by its Qt parent
     lyrics = LyricView(account, player, media_data, fixture=args.fixture, parent=controller, settings_path=data / "settings.ini")
     lyrics.openRequested.connect(lambda: controller.setLyricsOpen(True))
     player.trackStarted.connect(lyrics.playbackStarted)
@@ -316,7 +321,7 @@ def main(argv=None):
     if not (args.fixture or args.smoke_test or args.screenshot):
         controller.maintenanceState.start()
     if not args.fixture:
-        controller.restoreWindow(window, [screen.availableGeometry() for screen in app.screens()])
+        controller.restoreWindow(window, [screen.availableGeometry() for screen in app.screens()], app.primaryScreen().availableGeometry())
     controller.trayState.start(window)
     controller.lifecycleState.start(window)
     def show_for_link():
@@ -361,7 +366,7 @@ def main(argv=None):
         app.exit(1 if failed else 0)
 
     if args.smoke_test and args.fixture:
-        QTimer.singleShot(200, lambda: controller.navigate("Explore"))
+        QTimer.singleShot(200, lambda: controller.navigate("Home"))
         QTimer.singleShot(400, lambda: browse.shortcut("releases"))
         QTimer.singleShot(600, lambda: browse.open({"kind": "album", "title": "Fixture album"}))
         QTimer.singleShot(800, lambda: browse.open({"kind": "artist", "id": "UCfixture", "title": "Fixture artist"}))
@@ -372,6 +377,15 @@ def main(argv=None):
     elif args.smoke_test or args.screenshot:
         QTimer.singleShot(700, finish)
     result = app.exec()
+    # Deleting the window leaves released list delegates parented to the application until a later
+    # deferred-delete pass, and deleting those can release more (lists inside delegates). Any still
+    # alive once the engine is gone crash the process on exit, so flush them while the engine lives.
+    for window in engine.rootObjects():
+        window.deleteLater()
+    for _ in range(10):
+        app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        if not any(isinstance(child, QQuickItem) for child in app.children()):
+            break
     # Destroy QML bindings before their Python context disappears.
     engine.deleteLater()
     app.sendPostedEvents(None, QEvent.Type.DeferredDelete)

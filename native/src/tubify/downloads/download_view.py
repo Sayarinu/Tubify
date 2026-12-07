@@ -483,7 +483,7 @@ class DownloadView(QObject):
 
         path = value.toLocalFile() if isinstance(value, QUrl) else QUrl(value).toLocalFile() if str(value).startswith("file:") else str(value or "")
         # QUrl gives forward slashes on Windows; keep the system's own spelling.
-        path = str(Path(path)) if path else ""
+        path = str(Path(path).expanduser()) if path else ""
         # A folder inside Tubify's own data would be cleaned up with it, so it can't hold the person's files.
         if path and Path(path).is_absolute() and Path(path).resolve().is_relative_to(Path(self.data_dir).resolve()):
             self._set_message("Choose a folder outside Tubify's own data.")
@@ -597,6 +597,11 @@ class DownloadView(QObject):
         self._resume(send=False)
         if not self._status_pending:
             self._send("status")
+
+    @Slot("QVariantMap")
+    def playbackStarted(self, track):
+        if self._paused or track.get("videoId") in self._track_states:
+            self.refresh()
 
     @Slot()
     def refreshIfStale(self):

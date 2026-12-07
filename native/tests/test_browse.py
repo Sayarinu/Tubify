@@ -86,10 +86,11 @@ def test_collection_begins_with_first_page_and_appends_subsequent_pages(tmp_path
 def test_old_mood_result_cannot_replace_new_navigation(tmp_path):
     app, browse, worker, account, view, played, queued, resets = setup(tmp_path)
     browse.homeMood("Relax")
-    browse.navigate("Explore")
+    browse.navigate("Home")
     worker.succeeded.emit(1, {"groups": {"Moods": [{"title": "Relax", "params": "fixture"}]}})
-    worker.succeeded.emit(2, {"title": "Explore", "shelves": []})
-    assert view.route == "explore" and view.data["title"] == "Explore"
+    worker.succeeded.emit(2, {"title": "Home", "shelves": []})
+    assert view.route == "home" and view.data["title"] == "Home" and not view.filter
+    assert [payload["route"] for _, payload in worker.requests] == ["moods", "home", "explore"]
 
 
 def test_back_restores_results_query_filter_and_scroll_without_provider_request(tmp_path):
@@ -244,33 +245,33 @@ def test_collections_sort_by_number_both_ways_and_remember_it(tmp_path):
 
 def test_selecting_the_tab_already_shown_is_a_no_op_only_at_its_root(tmp_path):
     app, browse, worker, account, view, played, queued, resets = setup(tmp_path)
-    browse.shell.navigate("Explore")
-    assert browse.atTabRoot("Explore")  # Selecting it again while it loads does not restart the load.
-    explore = len(worker.requests)
-    worker.succeeded.emit(explore, {"title": "Explore", "shelves": [{"title": "New albums", "items": []}]})
-    assert view.route == "explore" and browse.atTabRoot("Explore")
-    assert not browse.atTabRoot("Home")  # A different tab always navigates.
+    browse.shell.navigate("Home")
+    assert browse.atTabRoot("Home")  # Selecting it again while it loads does not restart the load.
+    worker.succeeded.emit(len(worker.requests), {"title": "Home", "shelves": [{"title": "Quick picks", "items": []}]})
+    assert view.route == "home" and browse.atTabRoot("Home")
+    assert not browse.atTabRoot("Library")  # A different tab always navigates.
+    browse.filterHome({"title": "Chill", "params": "chill"})
+    assert not browse.atTabRoot("Home")  # Selecting Home again leaves a mood filter for the whole feed.
+    browse.filterHome({})
     browse.showShelf({"title": "Charts", "items": []})
-    assert not browse.atTabRoot("Explore")  # A view opened from the tab goes back to the tab.
+    assert not browse.atTabRoot("Home")  # A view opened from the tab goes back to the tab.
     browse.shell.navigate("Downloads")
     assert browse.atTabRoot("Downloads")
+    view.clearMemory()
     browse.shell.navigate("Home")
     worker.failed.emit(len(worker.requests), {"message": "offline"})
     assert view.error and not browse.atTabRoot("Home")  # An error can be retried by selecting the tab.
 
 
-def test_selecting_home_or_explore_shows_fresh_data_and_startup_does_not(tmp_path):
+def test_selecting_home_shows_fresh_data_and_startup_does_not(tmp_path):
     app, browse, worker, account, view, played, queued, resets = setup(tmp_path)
     shelves = [{"title": "One", "items": []}]
     # Reaching a page some other way, such as at startup, may use saved data.
     browse.shell.navigate("Home")
     assert worker.requests[-1][1]["route"] == "home" and not worker.requests[-1][1]["refresh"]
     worker.succeeded.emit(len(worker.requests), {"title": "Home", "items": [], "shelves": shelves, "cursor": 6})
-    # Selecting another tab has nothing saved to show, so it loads fresh while busy.
-    browse.selectTab("Explore")
-    assert browse.shell.page == "Explore" and worker.requests[-1][1]["route"] == "explore" and worker.requests[-1][1]["refresh"]
-    assert view.busy and not view.data
-    worker.succeeded.emit(len(worker.requests), {"title": "Explore", "items": [{"title": "a"}], "shelves": [], "cursor": None})
+    assert worker.requests[-1][1]["route"] == "explore" and not worker.requests[-1][1]["refresh"]
+    browse.selectTab("Downloads")
     # Back on Home, what was there shows at once and refreshes behind it.
     browse.selectTab("Home")
     assert view.route == "home" and view.data["shelves"] == shelves and not view.busy and view.revalidating
@@ -279,9 +280,11 @@ def test_selecting_home_or_explore_shows_fresh_data_and_startup_does_not(tmp_pat
     fresh = [{"title": "Fresh", "items": []}]
     worker.succeeded.emit(len(worker.requests), {"title": "Home", "items": [], "shelves": fresh, "cursor": None})
     assert view.data["shelves"] == fresh and not view.revalidating
-    # Saved rows do not count as fresh for a later ordinary visit.
+    # Explore's sections refresh with it.
+    assert worker.requests[-1][1]["route"] == "explore" and worker.requests[-1][1]["refresh"]
+    # Older callers asking for Explore land on Home.
     browse.shell.navigate("Explore")
-    assert not view.busy and worker.requests[-1][1]["route"] == "home"
+    assert browse.shell.page == "Home" and view.route == "home" and not view.busy
 
 
 def test_selecting_the_current_landing_tab_goes_to_the_top_and_refreshes(tmp_path):
@@ -314,11 +317,12 @@ def test_selecting_the_current_landing_tab_goes_to_the_top_and_refreshes(tmp_pat
     worker.failed.emit(len(worker.requests), {"message": "offline"})
     assert view.data["shelves"][0]["title"] == "Fresh" and not view.error and not view.revalidating
     # An error page has nothing to refresh behind, so selecting the tab reloads it.
-    browse.shell.navigate("Explore")
+    view.clearMemory()
+    browse.shell.navigate("Home")
     worker.failed.emit(len(worker.requests), {"message": "offline"})
     assert view.error
     requests = len(worker.requests)
-    browse.selectTab("Explore")
+    browse.selectTab("Home")
     assert len(worker.requests) == requests + 1 and worker.requests[-1][1]["refresh"] and view.busy
 
 
@@ -372,22 +376,24 @@ class Downloads(QObject):
         pass
 
 
-def test_rest_of_playlist_loads_once_on_its_own_lane_and_new_click_stops_it(tmp_path):
+def test_collection_plays_from_its_own_lane_and_new_click_stops_the_rest(tmp_path):
     app, browse, worker, account, view, played, queued, resets = setup(tmp_path)
     pages = PagesWorker()
     browse = Browse(browse.shell, account, view, browse.player, tmp_path / "metadata.sqlite3", pages=pages)
+    before = len(worker.requests)
     browse.play({"kind": "playlist", "id": "PLlong"})
-    first = len(worker.requests)
-    assert worker.requests[-1][1]["offset"] == 0
-    worker.succeeded.emit(first, {"items": [{"kind": "song", "title": "First"}], "cursor": 40})
+    # The first page skips the shared account worker, where page loads queue.
+    assert len(worker.requests) == before and pages.requests[0][1]["offset"] == 0
+    pages.succeeded.emit(1, {"items": [{"kind": "song", "title": "First"}], "cursor": 40})
+    assert played[-1][0]["title"] == "First"
     # One request for everything after the first page, not one per 40 tracks.
-    assert pages.requests == [("catalog", {**pages.requests[0][1], "offset": 40, "page_size": 100000})]
+    assert pages.requests[1] == ("catalog", {**pages.requests[1][1], "offset": 40, "page_size": 100000})
     # A provider-worker answer that reuses the same number is not the rest of the playlist.
-    worker.succeeded.emit(1, {"items": [{"kind": "song", "title": "Wrong lane"}]})
+    worker.succeeded.emit(2, {"items": [{"kind": "song", "title": "Wrong lane"}]})
     assert not queued
     browse.play({"kind": "playlist", "id": "PLother"})
     assert pages.resets == 1
-    pages.succeeded.emit(1, {"items": [{"kind": "song", "title": "Old tail"}], "cursor": None})
+    pages.succeeded.emit(2, {"items": [{"kind": "song", "title": "Old tail"}], "cursor": None})
     assert not queued
 
 
@@ -396,9 +402,94 @@ def test_rest_of_playlist_appends_after_the_first_page(tmp_path):
     pages = PagesWorker()
     browse = Browse(browse.shell, account, view, browse.player, tmp_path / "metadata.sqlite3", pages=pages)
     browse.play({"kind": "playlist", "id": "PLlong"})
-    worker.succeeded.emit(len(worker.requests), {"items": [{"kind": "song", "title": "First"}], "cursor": 40})
-    pages.succeeded.emit(1, {"items": [{"kind": "song", "title": "Rest"}, {"kind": "video", "title": "Skip"}], "cursor": None})
+    pages.succeeded.emit(1, {"items": [{"kind": "song", "title": "First"}], "cursor": 40})
+    pages.succeeded.emit(2, {"items": [{"kind": "song", "title": "Rest"}, {"kind": "video", "title": "Skip"}], "cursor": None})
     assert [track["title"] for track in queued[0]] == ["Rest"] and pages.resets == 0
+
+
+class ReadyWorker(Worker):
+    def __init__(self, ready):
+        super().__init__()
+        self.free = ready
+
+    def ready(self):
+        return self.free
+
+
+def test_collection_uses_a_free_warm_account_worker_while_the_pages_lane_is_cold(tmp_path):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    shell, worker, pages = ShellController(tmp_path / "settings.ini"), ReadyWorker(True), ReadyWorker(False)
+    account = Account(worker)
+    played = []
+    player = SimpleNamespace(play=played.append, playTracks=lambda values, index=0, source_label="": played.append(values), resetSession=lambda: None, manualQueueCleared=account.sessionChanged)
+    browse = Browse(shell, account, CatalogView(worker, tmp_path / "metadata.sqlite3", account), player, tmp_path / "metadata.sqlite3", pages=pages)
+    browse.play({"kind": "album", "id": "MPREalbum"})
+    assert not pages.requests and worker.requests[-1][1]["params"] == {"id": "MPREalbum", "allTracks": True}
+    pages.succeeded.emit(len(worker.requests), {"items": [{"kind": "song", "title": "Wrong lane"}]})
+    assert not played
+    worker.succeeded.emit(len(worker.requests), {"items": [{"kind": "song", "title": "First"}]})
+    assert played[-1][0]["title"] == "First"
+
+
+def warm_setup(tmp_path, downloads=None):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    shell, worker, pages = ShellController(tmp_path / "settings.ini"), Worker(), PagesWorker()
+    account = Account(worker)
+    played, warmed = [], []
+    player = SimpleNamespace(play=played.append, playTracks=lambda values, index=0, source_label="": played.append(values),
+                             resetSession=lambda: None, warm=warmed.append, manualQueueCleared=account.sessionChanged)
+    browse = Browse(shell, account, CatalogView(worker, tmp_path / "metadata.sqlite3", account), player, tmp_path / "metadata.sqlite3",
+                    downloads=downloads, pages=pages)
+    return browse, worker, pages, played, warmed
+
+
+def test_hovered_album_prepares_its_first_song_and_play_uses_that_page(tmp_path):
+    browse, worker, pages, played, warmed = warm_setup(tmp_path)
+    before = len(worker.requests)
+    album = {"kind": "album", "id": "MPREalbum", "title": "Album"}
+    browse.warm(album)
+    browse.warm(album)  # Already fetching.
+    assert len(pages.requests) == 1 and len(worker.requests) == before
+    assert pages.requests[0][1]["params"] == {"id": "MPREalbum", "allTracks": True}
+    first = {"kind": "song", "videoId": "firstsong01", "title": "First"}
+    pages.succeeded.emit(1, {"items": [{"kind": "video", "title": "Clip"}, first], "cursor": None})
+    assert warmed == [first]
+    browse.play(album)
+    # Play starts from the fetched page at once, without another request.
+    assert played[-1] == [first] and len(pages.requests) == 1
+    # The page is used once; playing again later asks for a fresh one.
+    browse.play(album)
+    assert len(pages.requests) == 2
+
+
+def test_play_adopts_a_hover_fetch_still_under_way(tmp_path):
+    browse, worker, pages, played, warmed = warm_setup(tmp_path)
+    browse.warm({"kind": "playlist", "id": "PLhovered"})
+    browse.play({"kind": "playlist", "id": "PLhovered"})
+    assert len(pages.requests) == 1
+    pages.succeeded.emit(1, {"items": [{"kind": "song", "videoId": "firstsong01"}], "cursor": None})
+    assert played[-1][0]["videoId"] == "firstsong01"
+
+
+def test_hover_fetches_are_rate_limited_and_skip_downloads_local_and_songs(tmp_path, monkeypatch):
+    from tubify.catalog import browse as browse_module
+
+    browse, worker, pages, played, warmed = warm_setup(tmp_path, downloads=Downloads({"album:MPREsaved"}))
+    song = {"kind": "song", "videoId": "songsong001"}
+    browse.warm(song)
+    assert warmed == [song] and not pages.requests
+    browse.warm({"kind": "album", "id": "MPREsaved"})
+    browse.warm({"kind": "album", "id": "MPRElocal", "local": True})
+    browse.warm({"kind": "artist", "id": "UCartist"})
+    assert not pages.requests
+    now = [100.]
+    monkeypatch.setattr(browse_module.time, "monotonic", lambda: now[0])
+    for index in range(4):
+        browse.warm({"kind": "playlist", "id": "PL" + str(index)})
+    assert [payload["params"]["id"] for _, payload in pages.requests] == ["PL0", "PL1"]
+    now[0] += browse_module.WARM_PAGE_WINDOW + 1
+    browse.warm({"kind": "playlist", "id": "PL3"})
+    assert pages.requests[-1][1]["params"]["id"] == "PL3"
 
 
 def test_play_skips_the_downloads_lookup_for_collections_never_downloaded(tmp_path):
@@ -488,3 +579,63 @@ def test_forward_reloads_a_page_left_before_it_loaded_and_sidebar_navigation_cle
     browse.back()
     browse.navigate("Downloads")
     assert not browse.canGoBack and not browse.canGoForward
+
+
+def test_hovering_an_album_card_lets_its_play_button_start_without_any_request(tmp_path):
+    from tubify.playback.playback import Playback
+    from test_playback import FakeAudio, LaneWorker, remote
+
+    app = QCoreApplication.instance() or QCoreApplication([])
+    shell, worker, pages, click, prefetch = ShellController(tmp_path / "settings.ini"), Worker(), PagesWorker(), LaneWorker(), LaneWorker()
+    account = Account(worker)
+    player = Playback(tmp_path, click, audio_factory=FakeAudio, prefetch_worker=prefetch)
+    browse = Browse(shell, account, CatalogView(worker, tmp_path / "metadata.sqlite3", account), player, tmp_path / "metadata.sqlite3", pages=pages)
+    album = {"kind": "album", "id": "MPREalbum", "title": "Album"}
+    browse.warm(album)
+    pages.succeeded.emit(1, {"items": [{"kind": "song", "videoId": "firstsong01", "title": "First"}], "cursor": None})
+    assert prefetch.requests[-1][1]["videoId"] == "firstsong01"
+    prefetch.succeeded.emit(1, remote("firstsong01"))
+    sent = (len(pages.requests), len(click.requests), len(prefetch.requests))
+    browse.play(album)
+    app.processEvents()
+    assert player.playing and player.audio.loads[-1][0]["videoId"] == "firstsong01"
+    assert (len(pages.requests), len(click.requests), len(prefetch.requests)) == sent
+    player.close()
+
+
+def test_home_see_all_opens_full_pages_and_back_returns_to_the_filtered_feed(tmp_path):
+    app, browse, worker, account, view, played, queued, resets = setup(tmp_path)
+    browse.shell.navigate("Home")
+    worker.succeeded.emit(len(worker.requests), {"title": "Home", "items": [], "shelves": [{"title": "Quick picks", "items": [{"title": "a"}]}], "cursor": None})
+    worker.succeeded.emit(len(worker.requests), {"shelves": [{"title": "Top songs", "items": [{"title": "b"}]}, {"title": "New albums & singles", "items": [{"kind": "album", "id": "MPREnew", "title": "c"}]}], "moods": [{"title": "Chill", "params": "chill"}]})
+    feed = {section["title"]: section for section in view.feed()}
+    browse.openSection(feed["Charts"])
+    assert view.route == "charts" and worker.requests[-1][1]["route"] == "charts"
+    browse.back()
+    browse.openSection(feed["Moods & genres"])
+    assert view.route == "moods"
+    browse.back()
+    browse.shortcut("releases")
+    assert view.route == "shelf" and view.data["title"] == "New releases"
+    browse.back()
+    # A mood filters Home in place; its See all opens the mood's own page, and Back returns to the filter.
+    browse.filterHome({"title": "Chill", "params": "chill"})
+    assert view.route == "home" and worker.requests[-1][1]["route"] == "mood"
+    worker.succeeded.emit(len(worker.requests), {"title": "Chill", "items": [{"kind": "playlist", "id": "PLchill", "title": "Chill mix"}]})
+    browse.openSection(view.feed()[0])
+    assert view.route == "mood" and view.parameters == {"params": "chill", "title": "Chill"}
+    browse.back()
+    assert view.route == "home" and view.filter["title"] == "Chill" and [section["title"] for section in view.feed()] == ["Chill"]
+    browse.filterHome({})
+    assert not view.filter and "Charts" in [section["title"] for section in view.feed()]
+
+
+def test_artist_shuffle_and_mix_ask_for_the_artist_playlist(tmp_path):
+    app, browse, worker, account, view, played, queued, resets = setup(tmp_path)
+    browse.startRadio("RDAOshuffle", True)
+    assert worker.requests[-1][1]["route"] == "radio"
+    assert worker.requests[-1][1]["params"] == {"id": "", "playlistId": "RDAOshuffle", "shuffle": True}
+    browse.startRadio("RDEMmix", False)
+    assert worker.requests[-1][1]["params"] == {"id": "", "playlistId": "RDEMmix", "shuffle": False}
+    browse.startRadioForSong("song1")
+    assert worker.requests[-1][1]["params"] == {"id": "song1", "radio": True}

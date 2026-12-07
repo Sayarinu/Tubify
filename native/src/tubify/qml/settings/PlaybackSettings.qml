@@ -18,7 +18,7 @@ SettingsPage {
         ColumnLayout {
         id: options
         width: optionsScroll.availableWidth
-        spacing: Theme.spacingLarge
+        spacing: Theme.space3
         SettingsCheckBox {
             objectName: "nonlinearVolumeOption"
             text: "Finer Volume at Low Levels"
@@ -32,13 +32,8 @@ SettingsPage {
             enabled: !!playerState.audioOptions.available || checked
             onToggled: playbackOptions.setSpeakerFill(checked)
         }
-        Text {
-            Layout.fillWidth: true
-            text: playerState.audioOptions.message || "Play a stereo song on a 5.1 or 7.1 output to use speaker fill."
-            color: themeState.secondary; font.pixelSize: Theme.textSmall; wrapMode: Text.Wrap
-            Accessible.role: Accessible.StaticText
-        }
-        ThemeActionButton {
+        SettingsNote { objectName: "speakerFillStatus"; text: playerState.audioOptions.message || "" }
+        AppButton {
             objectName: "retrySpeakerFill"
             visible: !!playerState.audioOptions.failed
             text: "Retry Speaker Fill"
@@ -49,11 +44,6 @@ SettingsPage {
             text: "Skip Disliked Songs"
             checked: playbackOptions.skipDisliked
             onToggled: playbackOptions.setSkipDisliked(checked)
-        }
-        Text {
-            Layout.fillWidth: true
-            text: "Changing skip behavior leaves the current song playing. Previous remains available."
-            color: themeState.secondary; font.pixelSize: Theme.textSmall; wrapMode: Text.Wrap
         }
     }
     }

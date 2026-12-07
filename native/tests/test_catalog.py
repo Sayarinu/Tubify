@@ -374,3 +374,63 @@ def test_refreshed_home_keeps_the_shelves_it_showed_in_place(tmp_path):
     # The remembered order carries to the next refresh too.
     provider.get_home = home("Chill", "New one", "Throwbacks", "Fall vibes")
     assert [section["title"] for section in catalog.fetch("home", refresh=True, page_size=10)["shelves"]] == ["Fall vibes", "Throwbacks", "Chill", "New one"]
+
+
+def explore_result():
+    return {"shelves": [
+        {"title": "New albums & singles", "layout": "cards", "items": [{"kind": "album", "id": "MPREnew", "title": "Record"}]},
+        {"title": "Top songs", "layout": "rows", "items": [item(track(1))]},
+        {"title": "Trending", "layout": "rows", "items": [item(track(2))]},
+    ], "moods": [{"title": "Chill", "params": "chill"}]}
+
+
+def test_home_feed_puts_explore_sections_at_fixed_places():
+    from tubify.catalog.catalog import home_feed
+
+    personal = [{"title": title, "items": [item(track(index))]} for index, title in enumerate(("Listen again", "Quick picks", "Mixed for you", "Workout"))]
+    feed = home_feed(personal, explore_result())
+    assert [section["title"] for section in feed] == ["Listen again", "Quick picks", "New releases", "Charts", "Mixed for you", "Workout", "Trending", "Moods & genres"]
+    assert [section["seeAll"] for section in feed[2:4]] == ["releases", "charts"] and feed[-1]["layout"] == "moods"
+    assert feed[-1]["items"] == [{"title": "Chill", "params": "chill"}]
+    # Until the last page of personal shelves is in, the closing sections wait.
+    assert [section["title"] for section in home_feed(personal[:2], explore_result(), complete=False)] == ["Listen again", "Quick picks", "New releases", "Charts"]
+    # Without Explore it is Home alone; signed out it is Explore alone.
+    assert home_feed(personal, None) == personal
+    assert [section["title"] for section in home_feed([], explore_result())] == ["New releases", "Charts", "Trending", "Moods & genres"]
+    # A personal shelf of the same name wins over Explore's copy.
+    mine = [{"title": "New releases", "items": [item(track(3))]}]
+    assert [section["title"] for section in home_feed(mine, explore_result())] == ["New releases", "Charts", "Trending", "Moods & genres"]
+    assert home_feed(mine, explore_result())[0] is mine[0]
+
+
+def test_signed_out_home_is_empty_and_explore_pages_use_a_public_client(tmp_path):
+    provider = SimpleNamespace(get_explore=lambda: {"new_releases": [{"title": "Record", "browseId": "MPREfixture"}]}, get_mood_categories=lambda: {"Moods": []})
+    public = []
+    auth = SimpleNamespace(profile={}, session=None, restore=lambda: None, catalog=lambda: pytest.fail("signed out has no account client"), public_catalog=lambda: public.append(True) or provider)
+    catalog = Catalog(auth, MetadataStore(tmp_path / "metadata.sqlite3"))
+    assert catalog.fetch("home")["shelves"] == [] and not public
+    assert catalog.fetch("explore")["shelves"][0]["title"] == "New albums & singles" and public
+    assert catalog.fetch("moods")["groups"] == {"Moods": []}
+
+
+def test_home_items_keep_their_music_video_type():
+    from ytmusicapi.parsers.browsing import parse_mixed_content
+    from tubify.catalog.catalog import _keep_home_video_types, items
+    from tubify.playback.video_types import has_video
+
+    def tile(video_id, title, video_type):
+        return {"musicTwoRowItemRenderer": {
+            "title": {"runs": [{"text": title}]},
+            "subtitle": {"runs": [{"text": "Fixture artist", "navigationEndpoint": {"browseEndpoint": {"browseId": "UCfixture"}}}, {"text": " • "}, {"text": "2.1M views"}]},
+            "navigationEndpoint": {"watchEndpoint": {"videoId": video_id, "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": video_type}}}},
+        }}
+
+    rows = [{"musicCarouselShelfRenderer": {
+        "header": {"musicCarouselShelfBasicHeaderRenderer": {"title": {"runs": [{"text": "Music videos for you"}]}}},
+        "contents": [tile("live0000001", "Live at the hall", "MUSIC_VIDEO_TYPE_UGC"), tile("video000001", "Official video", "MUSIC_VIDEO_TYPE_OMV"), tile("audio000001", "Album track", "MUSIC_VIDEO_TYPE_ATV")],
+    }}]
+    # Home fetches install the fix before parsing.
+    _keep_home_video_types()
+    parsed = items(parse_mixed_content(rows)[0]["contents"])
+    assert [item["videoType"] for item in parsed] == ["MUSIC_VIDEO_TYPE_UGC", "MUSIC_VIDEO_TYPE_OMV", "MUSIC_VIDEO_TYPE_ATV"]
+    assert [has_video(item) for item in parsed] == [True, True, False]

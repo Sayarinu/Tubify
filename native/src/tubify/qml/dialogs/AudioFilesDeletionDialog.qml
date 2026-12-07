@@ -15,7 +15,7 @@ ThemedDialog {
     width: Math.min(460, (parent ? parent.width : 460) - 48)
     title: all ? "Delete All Audio Files?" : "Delete Audio Files?"
     contentItem: ColumnLayout {
-        spacing: Theme.spacingLarge
+        spacing: Theme.space4
         // The question on the first line, and what it does and doesn't touch on the second.
         Label {
             objectName: "audioFilesDeletionQuestion"
@@ -28,7 +28,7 @@ ThemedDialog {
         Label {
             objectName: "audioFilesDeletionDetail"
             Layout.fillWidth: true
-            Layout.topMargin: -Theme.spacingMedium
+            Layout.topMargin: -Theme.space3
             text: root.all
                 ? "Downloads kept as audio files are removed too. Songs a download in Tubify still plays from, and files Tubify didn't save, aren't touched."
                 : root.onlyFiles ? "This download is kept as those files, so it's removed too." : "Its download in Tubify stays."
@@ -37,8 +37,8 @@ ThemedDialog {
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
-            ThemeActionButton { text: "Cancel"; onClicked: root.reject() }
-            ThemeActionButton { objectName: "audioFilesDeletionConfirm"; text: "Delete"; primary: true; onClicked: root.accept() }
+            AppButton { text: "Cancel"; onClicked: root.reject() }
+            AppButton { objectName: "audioFilesDeletionConfirm"; text: "Delete"; variant: "primary"; onClicked: root.accept() }
         }
     }
     onAccepted: root.all ? downloadsState.deleteAllFiles() : downloadsState.deleteFiles(root.entry.key)

@@ -5,10 +5,13 @@ import "../components"
 
 Item {
     id: root
+    // How far the floating player bar reaches up into the page; lists scroll their ends clear of it.
+    property real bottomInset: 0
     objectName: "libraryPane"
-    property real gutter: Theme.gutter(width)
-    // Next to an open panel, the panel's own gap replaces the right gutter.
-    readonly property real rightGutter: appState.panel ? 0 : gutter
+    // Gutters follow the content-width breakpoint and centre the content past its maximum width.
+    readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
+    property real gutter: margins.left
+    readonly property real rightGutter: margins.right
     // Do not incubate delegates for another route while the page is being replaced.
     readonly property bool current: catalogState.route.indexOf("library_") === 0 || catalogState.route === "history"
     property var result: current ? catalogState.data : ({})
@@ -17,45 +20,37 @@ Item {
     Component {
         id: controls
         Item {
-            LibraryTabs { width: parent.width; current: "Library"; visible: !root.history }
-            Row { spacing: Theme.spacingLarge; visible: root.history; height: 72; Text { text: "History"; color: themeState.foreground; font.bold: true; font.pixelSize: 30 } }
-            ListView {
-                // Route views may be replaced immediately; avoid unfinished offscreen delegates.
-                cacheBuffer: 0
-                id: filters
-                y: 84; width: parent.width - (sortOrder.visible ? 216 : 0); height: 36
-                visible: !root.history; orientation: ListView.Horizontal; spacing: Theme.spacingMedium; clip: true
-                model: libraryState.sections
-                delegate: FilterChip {
-                    required property string modelData
-                    text: modelData
-                    selected: libraryState.selectedSection === modelData
-                    onClicked: libraryState.choose(modelData)
+            implicitHeight: root.history ? Theme.pageTop + Theme.pageHeaderHeight + Theme.space5 : toolbar.y + toolbar.height + Theme.space5
+            PageHeader {
+                objectName: root.history ? "historyHeader" : "libraryHeader"
+                y: Theme.pageTop; width: parent.width; height: Theme.pageHeaderHeight
+                title: root.history ? "History" : "Library"
+                refreshing: catalogState.refreshing
+                actions: IconButton {
+                    objectName: "libraryRefresh"
+                    iconName: "refresh"; tip: root.history ? "Refresh History" : "Refresh Library"
+                    enabled: !catalogState.busy
+                    onClicked: catalogState.refresh()
                 }
             }
-            EdgeArrows { target: filters; visible: filters.visible }
-            ThemedComboBox {
-                id: sortOrder
-                x: parent.width - width; y: 84; width: 200; height: 36
+            PageToolbar {
+                id: toolbar
+                y: Theme.pageToolbarY; width: parent.width
                 visible: !root.history
-                model: libraryState.orders; currentIndex: libraryState.orders.indexOf(libraryState.selectedOrder)
-                Accessible.name: "Library sort order"
-                onActivated: libraryState.sort(currentText)
-            }
-            // Filters the section on this page; the search at the top still searches YouTube Music.
-            ThemedTextField {
-                objectName: "libraryFilterField"
-                y: 132; width: Math.min(280, Math.max(160, parent.width * 0.38)); height: 40
-                visible: !root.history
-                placeholderText: "Search your " + libraryState.selectedSection.toLowerCase()
-                text: catalogState.query
-                Accessible.name: "Search Library"
-                onTextEdited: catalogState.setQuery(text)
-                Keys.onEscapePressed: { text = ""; catalogState.setQuery("") }
+                filters: libraryState.sections; filter: libraryState.selectedSection
+                onFilterChosen: filter => libraryState.choose(filter)
+                searchName: "libraryFilterField"
+                searchPlaceholder: "Search your " + libraryState.selectedSection.toLowerCase()
+                searchText: catalogState.query
+                searchLabel: "Search Library"
+                onSearchEdited: text => catalogState.setQuery(text)
+                orders: libraryState.orders; order: libraryState.selectedOrder
+                sortLabel: "Library sort order"
+                onSortChosen: order => libraryState.sort(order)
             }
         }
     }
-    readonly property real headerHeight: history ? 96 : 196
+    readonly property real headerHeight: (rows ? songs : grid).headerItem ? (rows ? songs : grid).headerItem.height : 0
     property list<QtObject> pagers: [
         AutoPager { view: grid; active: root.current; cursor: root.result.cursor },
         AutoPager { view: songs; active: root.current; cursor: root.result.cursor }
@@ -64,35 +59,43 @@ Item {
         // Route views may be replaced immediately; avoid unfinished offscreen delegates.
         cacheBuffer: 0
         id: grid
+        reuseItems: true
         WheelScroll { view: grid; onScrolled: catalogState.saveScroll(view.contentY) }
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        visible: !root.rows; clip: true; bottomMargin: 32
-        property int columns: Math.max(1, Math.floor((width + 24) / (Theme.cardWidth + 24)))
-        cellWidth: width / columns; cellHeight: cellWidth + 84
-        model: root.current ? catalogState.itemsModel : null; ScrollBar.vertical: ScrollBar {}
-        header: Loader { width: grid.width; height: root.headerHeight; sourceComponent: controls }
+        visible: !root.rows; clip: true; bottomMargin: Theme.space6 + root.bottomInset
+        // As many columns as fit, with the cards stretched to fill the row exactly.
+        property int columns: Theme.columns(width, Theme.cardWidthFor(root.width), Theme.cardGap)
+        readonly property real cardWidth: Theme.span(width, columns, Theme.cardGap)
+        cellWidth: width / columns; cellHeight: Theme.cardHeightFor(cardWidth) + Theme.cardRowGap
+        model: root.current ? catalogState.itemsModel : null; ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
+        header: Loader { width: grid.width; height: item ? item.implicitHeight : 0; sourceComponent: controls }
         delegate: MediaCard {
             required property var modelData
-            width: grid.cellWidth - 24; height: grid.cellHeight - 24; media: modelData
+            required property int index
+            width: grid.cardWidth; height: Theme.cardHeightFor(width)
+            transform: Translate { x: Theme.cellShift(index, grid.columns, Theme.cardGap) }
+            media: modelData
             onActivated: item => browseState.open(item)
             onPlayRequested: item => browseState.play(item)
         }
         onContentYChanged: if (moving) catalogState.saveScroll(contentY)
         footer: Column {
             width: grid.width
-            LoadingSkeleton { width: parent.width; view: grid; mode: "grid"; columns: grid.columns; cellWidth: grid.cellWidth; cellHeight: grid.cellHeight }
+            LoadingSkeleton { width: parent.width; view: grid; mode: "grid"; minimumCardWidth: Theme.cardWidthFor(root.width) }
+            PagingSpinner { width: parent.width }
         }
     }
     ListView {
         // Route views may be replaced immediately; avoid unfinished offscreen delegates.
         cacheBuffer: 0
         id: songs
+        reuseItems: true
         WheelScroll { view: songs; onScrolled: catalogState.saveScroll(view.contentY) }
         objectName: "librarySongs"
         anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
-        visible: root.rows; clip: true; bottomMargin: 32; model: root.current ? catalogState.itemsModel : null
-        ScrollBar.vertical: ScrollBar {}
-        header: Loader { width: songs.width; height: root.headerHeight; sourceComponent: controls }
+        visible: root.rows; clip: true; bottomMargin: Theme.space6 + root.bottomInset; model: root.current ? catalogState.itemsModel : null
+        ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
+        header: Loader { width: songs.width; height: item ? item.implicitHeight : 0; sourceComponent: controls }
         delegate: SongRow {
             required property var modelData
             width: songs.width; media: modelData
@@ -104,6 +107,7 @@ Item {
         footer: Column {
             width: songs.width
             LoadingSkeleton { width: parent.width; view: songs; mode: "rows" }
+            PagingSpinner { width: parent.width }
         }
     }
     // Nothing in the loaded section matches the Library search.
@@ -113,16 +117,15 @@ Item {
         width: parent.width - 80
         visible: root.current && !!catalogState.query && !root.history && !catalogState.busy && (root.result.items || []).length > 0 && (root.rows ? songs.count : grid.count) === 0
         text: "No " + libraryState.selectedSection.toLowerCase() + " match “" + catalogState.query + "”."
-        textFormat: Text.PlainText; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.textTitle
+        textFormat: Text.PlainText; color: themeState.secondary; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.title
     }
     Column {
-        anchors.centerIn: parent; width: parent.width - 80; spacing: 20
+        anchors.centerIn: parent; width: parent.width - 80; spacing: Theme.space5
         visible: !catalogState.busy && !(root.result.items || []).length
-        Text { width: parent.width; text: catalogState.error || (!accountState.connected && !appState.fixtureMode ? "Connect YouTube Music to browse your library." : root.history ? "No listening history yet." : "Your " + libraryState.selectedSection.toLowerCase() + " will appear here."); textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: 16; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter }
-        ThemeActionButton { anchors.horizontalCenter: parent.horizontalCenter; text: "Retry"; visible: !!catalogState.error; onClicked: catalogState.refresh() }
-        ThemeActionButton { anchors.horizontalCenter: parent.horizontalCenter; primary: true; text: "Connect YouTube Music"; visible: !accountState.connected && !appState.fixtureMode; onClicked: appState.openAccount() }
+        Text { width: parent.width; text: catalogState.error || (!accountState.connected && !appState.fixtureMode ? "Connect YouTube Music to browse your library." : root.history ? "No listening history yet." : "Your " + libraryState.selectedSection.toLowerCase() + " will appear here."); textFormat: Text.PlainText; color: themeState.secondary; font.pixelSize: Theme.title; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter }
+        AppButton { anchors.horizontalCenter: parent.horizontalCenter; text: "Retry"; visible: !!catalogState.error; onClicked: catalogState.refresh() }
+        AppButton { anchors.horizontalCenter: parent.horizontalCenter; variant: "primary"; text: "Connect YouTube Music"; visible: !accountState.connected && !appState.fixtureMode; onClicked: appState.openAccount() }
     }
-    BusyIndicator { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 16; running: catalogState.busy && !catalogState.revalidating; visible: running && (root.result.items || []).length > 0 }
     property int revision: -1
     function restoreScroll() {
         if (catalogState.busy || revision === catalogState.revision) return

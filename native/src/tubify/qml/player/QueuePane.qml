@@ -7,8 +7,7 @@ import "../components"
 Item {
     id: root
     objectName: "queuePane"
-    property bool showCloseButton: true
-    property real gutter: 16
+    property real gutter: Theme.space4
     property var draggedTrack: ({})
     property string draggingKey: ""
     property string dropKey: ""
@@ -18,15 +17,18 @@ Item {
     property bool dropToManual: false
     property point dragPosition: Qt.point(0, 0)
     property point lastHandlePosition: Qt.point(0, 0)
-    // Read the queue once per change; each read converts every row from Python.
-    property var allEntries: playerState.entries
-    property var currentEntry: allEntries.find(entry => entry.current) || ({})
-    property var queueEntries: allEntries.filter(entry => entry.group === "Next in queue")
-    property var nextEntries: allEntries.filter(entry => !entry.current && entry.group !== "Next in queue")
+    // Rows come from Python and change one by one; the model follows the queue only while a pane watches it.
+    readonly property var queueModel: playerState.queueModel
+    readonly property var currentEntry: queueModel.current
     readonly property bool dragging: draggingKey.length > 0
+    // Every row, the pinned one included, keeps this slot at the right edge so trailing controls share one column.
+    readonly property real handleSlot: Theme.space5
+    // Pending additions show here rather than as a toast while the queue is open.
+    readonly property var inlineMessages: browseState.queueBusy ? [browseState.queueMessage] : []
+    Component.onCompleted: queueModel.watch()
+    Component.onDestruction: queueModel.release()
     // An empty "Next in queue" section stays hidden; while dragging, the drop band stands in for it.
-    readonly property bool showManualHeading: queueEntries.length > 0 || browseState.queueBusy
-    property var rows: (showManualHeading ? [{rowType: "manualHeading"}] : []).concat(queueEntries, [{rowType: "sourceHeading"}], nextEntries.length ? nextEntries : [{rowType: "empty"}])
+    Binding { target: root.queueModel; property: "manualBusy"; value: browseState.queueBusy }
 
     function clearDrop() {
         dropKey = ""
@@ -46,8 +48,8 @@ Item {
         }
         var contentY = point.y + queueList.contentY
         var index = queueList.indexAt(point.x + queueList.contentX, contentY)
-        var row = index >= 0 ? rows[index] : null
-        if (!row) return
+        var row = index >= 0 ? queueModel.row(index) : null
+        if (!row || !(row.rowType || row.key)) return
         if (row.rowType === "manualHeading") {
             dropToManual = true
             return
@@ -65,8 +67,7 @@ Item {
         updateDrag(sceneX, sceneY)
     }
     function appendToManual(key) {
-        var last = queueEntries.length ? queueEntries[queueEntries.length - 1].key : ""
-        playerState.moveToManual(key, last, true)
+        playerState.moveToManual(key, queueModel.lastManualKey(), true)
     }
     function finishDrag(sourceKey, sceneX, sceneY) {
         if (!sourceKey || !draggingKey) return
@@ -81,10 +82,11 @@ Item {
         if (append) appendToManual(sourceKey)
         else if (manual) playerState.moveToManual(sourceKey, targetKey, after)
         else if (targetKey && targetKey !== sourceKey) {
-            var from = nextEntries.findIndex(entry => entry.key === sourceKey)
-            var to = nextEntries.findIndex(entry => entry.key === targetKey)
-            var destination = to + (after ? 1 : 0) - (from < to ? 1 : 0)
-            if (from >= 0 && destination >= 0 && destination < nextEntries.length) playerState.moveToKey(sourceKey, nextEntries[destination].key)
+            // Source rows are contiguous, so the row at the destination is a source song or the move is out of range.
+            var from = queueModel.indexOfKey(sourceKey)
+            var to = queueModel.indexOfKey(targetKey)
+            var destination = queueModel.row(to + (after ? 1 : 0) - (from < to ? 1 : 0))
+            if (from >= 0 && to >= 0 && destination.key && destination.group !== "Next in queue") playerState.moveToKey(sourceKey, destination.key)
         }
     }
     HoverHandler {
@@ -106,124 +108,97 @@ Item {
         }
     }
 
+    // Count, length and Autoplay sit above the pinned song in the dock and in the tray alike: the
+    // dock header's tabs leave too little room for them at the narrowest panel widths.
+    Item {
+        id: queueHeader
+        objectName: "queueHeaderBar"
+        x: root.gutter
+        width: queueList.width
+        height: autoplaySwitch.height
+        Text {
+            objectName: "queueSummary"
+            anchors.left: parent.left
+            anchors.right: autoplaySwitch.left; anchors.rightMargin: Theme.space2
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.queueModel.summary
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: themeState.textSecondary
+            font.pixelSize: Theme.small
+        }
+        ThemedSwitch {
+            id: autoplaySwitch
+            objectName: "queueAutoplay"
+            anchors.right: parent.right
+            text: "Autoplay"
+            checked: playerState.autoplay
+            Accessible.name: "Autoplay similar music"
+            Accessible.description: checked ? "On. Play similar music after the queue." : "Off. Stop when the queue ends."
+            onClicked: playerState.toggleAutoplay()
+        }
+    }
     Item {
         id: nowPanel
         objectName: "queueNowPlayingPanel"
         x: root.gutter
+        y: queueHeader.height
         width: queueList.width
-        height: nowHeading.height + nowContent.height + autoplaySwitch.height + 8
-        Item {
-            id: nowHeading
-            width: parent.width; height: 36
-            Text {
-                text: "Now playing"
-                color: themeState.foreground
-                font.pixelSize: 16
-                font.bold: true
-                y: 12
-            }
-            IconButton {
-                objectName: "queueCollapseButton"
-                visible: root.showCloseButton
-                anchors.right: parent.right
-                y: 2
-                width: 36
-                height: 36
-                iconSize: 20
-                iconName: "right"
-                tip: "Close Queue"
-                onClicked: appState.toggleQueue()
-            }
+        height: Theme.rowSong
+        RowHighlight {
+            anchors.fill: parent
+            visible: playerState.hasTrack
+            hovered: true
         }
-        Item {
-            id: nowContent
-            y: nowHeading.height
-            width: parent.width
-            height: 68
-            SongRow {
-                objectName: "queueSidebarSong-" + (root.currentEntry.key || "current")
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: 64
-                visible: playerState.hasTrack
-                queueRow: true
-                media: root.currentEntry
-                menuContext: root.currentEntry.key ? ({queueKey: root.currentEntry.key}) : ({})
-                onActivated: if (root.currentEntry.key) playerState.selectKey(root.currentEntry.key)
-            }
-            Text {
-                y: 18
-                visible: !playerState.hasTrack
-                text: "Choose a song to start listening"
-                width: parent.width
-                elide: Text.ElideRight
-                color: themeState.secondary
-                font.pixelSize: 13
-            }
+        SongRow {
+            objectName: "queueSidebarSong-" + (root.currentEntry.key || "current")
+            anchors.fill: parent
+            trailingInset: root.handleSlot
+            visible: playerState.hasTrack
+            queueRow: true
+            media: root.currentEntry
+            menuContext: root.currentEntry.key ? ({queueKey: root.currentEntry.key}) : ({})
+            onActivated: if (root.currentEntry.key) playerState.selectKey(root.currentEntry.key)
         }
-        Switch {
-            id: autoplaySwitch
-            objectName: "queueAutoplay"
-            y: nowContent.y + nowContent.height; width: parent.width; height: 40
-            padding: 0
-            spacing: Theme.spacingSmall
-            text: "Autoplay"
-            checked: playerState.autoplay
-            Accessible.name: "Autoplay similar music"
-            Accessible.checkable: true
-            Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Space) event.accepted = true }
-            Accessible.description: checked ? "On. Play similar music after the queue." : "Off. Stop when the queue ends."
-            contentItem: Text {
-                objectName: "queueAutoplayLabel"
-                text: autoplaySwitch.text
-                color: themeState.foreground
-                font.pixelSize: Theme.textBody
-                verticalAlignment: Text.AlignVCenter
-                rightPadding: autoplaySwitch.indicator.width + autoplayState.width + autoplaySwitch.spacing * 2
-                elide: Text.ElideRight
-            }
-            Text {
-                id: autoplayState
-                objectName: "queueAutoplayState"
-                x: autoplaySwitch.indicator.x - width - autoplaySwitch.spacing
-                width: 32
-                height: parent.height
-                text: autoplaySwitch.checked ? "On" : "Off"
-                color: autoplaySwitch.checked ? themeState.foreground : themeState.secondary
-                font.pixelSize: 13
-                horizontalAlignment: Text.AlignRight
-                verticalAlignment: Text.AlignVCenter
-                Accessible.ignored: true
-            }
-            indicator: Item {
-                objectName: "queueAutoplayIndicator"
-                implicitWidth: 44
-                implicitHeight: 40
-                x: autoplaySwitch.width - width
-                y: (autoplaySwitch.height - height) / 2
-                Rectangle {
-                    objectName: "queueAutoplayTrack"
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 44; height: 24; radius: Theme.radiusMedium
-                    color: autoplaySwitch.checked ? themeState.accent : themeState.progressTrack
-                    Behavior on color { enabled: !appState.reducedMotion; ColorAnimation { duration: Theme.motionMedium } }
-                    border.width: autoplaySwitch.visualFocus ? 2 : 0
-                    border.color: themeState.foreground
-                    Rectangle {
-                        objectName: "queueAutoplayThumb"
-                        x: 3 + autoplaySwitch.visualPosition * (parent.width - width - 6)
-                        y: 3
-                        width: 18; height: 18; radius: 9
-                        Behavior on x { enabled: !appState.reducedMotion && !autoplaySwitch.pressed; NumberAnimation { duration: Theme.motionMedium; easing.type: Easing.OutCubic } }
-                        color: autoplaySwitch.checked ? themeState.onAccent : themeState.foreground
-                        Behavior on color { enabled: !appState.reducedMotion; ColorAnimation { duration: Theme.motionMedium } }
-                        border.width: autoplaySwitch.checked ? 0 : 1
-                        border.color: themeState.background
-                    }
-                }
-            }
-            onClicked: playerState.toggleAutoplay()
+        Text {
+            anchors.fill: parent
+            visible: !playerState.hasTrack
+            text: "Choose a song to start listening"
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+            color: themeState.textSecondary
+            font.pixelSize: Theme.body
+        }
+    }
+    Item {
+        id: addingStatus
+        objectName: "queueAddingStatus"
+        x: root.gutter
+        y: nowPanel.y + nowPanel.height
+        width: queueList.width
+        height: browseState.queueBusy ? Theme.rowCompact : 0
+        visible: browseState.queueBusy
+        Text {
+            objectName: "queueAddingText"
+            anchors.left: parent.left
+            anchors.right: cancelAdding.left; anchors.rightMargin: Theme.space2
+            anchors.verticalCenter: parent.verticalCenter
+            text: browseState.queueMessage
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: themeState.textSecondary
+            font.pixelSize: Theme.body
+        }
+        AppButton {
+            id: cancelAdding
+            objectName: "queueAddingCancel"
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            variant: "tertiary"
+            size: "sm"
+            text: "Cancel"
+            Accessible.name: "Cancel adding songs to the queue"
+            onClicked: browseState.cancelQueueAdditions()
         }
     }
 
@@ -232,18 +207,18 @@ Item {
         objectName: "queueUpcomingList"
         WheelScroll { view: queueList }
         anchors.fill: parent
-        anchors.topMargin: nowPanel.height
+        anchors.topMargin: addingStatus.y + addingStatus.height
         anchors.leftMargin: root.gutter
         anchors.rightMargin: root.gutter
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        model: root.rows
+        model: root.queueModel
         // Avoid pending offscreen delegates when a dock or tray queue is destroyed.
         cacheBuffer: 0
         property string focusKey: ""
         property string restoreKey: ""
         function focusSong(index, direction) {
-            while (index >= 0 && index < count && root.rows[index].rowType) index += direction
+            while (index >= 0 && index < count && root.queueModel.row(index).rowType) index += direction
             if (index < 0 || index >= count) return
             currentIndex = index
             positionViewAtIndex(index, ListView.Contain)
@@ -252,7 +227,7 @@ Item {
         function restoreFocus() {
             var key = restoreKey || focusKey
             restoreKey = ""
-            var index = root.rows.findIndex(entry => entry.key === key)
+            var index = root.queueModel.indexOfKey(key)
             if (index >= 0) focusSong(index, 1)
         }
         Connections {
@@ -276,7 +251,7 @@ Item {
             property bool dropTarget: root.dropIndex === index && root.draggingKey !== modelData.key
             readonly property bool actionsShown: rowHover.hovered || activeFocus || root.draggingKey === modelData.key
             width: queueList.width
-            height: songRow ? 64 : modelData.rowType === "empty" ? 72 : 44
+            height: songRow ? Theme.rowSong : modelData.rowType === "empty" ? 72 : Theme.rowCompact
             opacity: songRow && root.draggingKey === modelData.key ? 0.38 : 1
             function focusEntry() { if (songRow) song.forceActiveFocus() }
             HoverHandler { id: rowHover }
@@ -290,21 +265,20 @@ Item {
                 width: parent.width - (clearQueue.visible ? clearQueue.width + 8 : 0)
                 elide: Text.ElideRight
                 color: themeState.foreground
-                font.pixelSize: 16
+                font.pixelSize: Theme.title
                 font.bold: true
+                font.capitalization: Font.Capitalize
             }
-            TextLink {
+            AppButton {
                 id: clearQueue
                 objectName: modelData.rowType === "manualHeading" ? "queueClearButton" : ""
-                visible: modelData.rowType === "manualHeading" && (playerState.manualCount > 0 || browseState.queueBusy)
-                text: browseState.queueBusy ? "Cancel" : "Clear queue"
+                visible: modelData.rowType === "manualHeading" && playerState.manualCount > 0
+                variant: "tertiary"
+                size: "sm"
+                text: "Clear queue"
                 Accessible.name: "Clear queued songs and cancel pending additions"
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                height: 32
-                pixelSize: 13
-                bold: true
-                textColor: hovered ? themeState.foreground : themeState.secondary
                 onClicked: playerState.clearManualQueue()
             }
             Text {
@@ -312,16 +286,15 @@ Item {
                 anchors.centerIn: parent
                 text: "No Upcoming Songs"
                 color: themeState.secondary
-                font.pixelSize: 13
+                font.pixelSize: Theme.body
             }
-            Rectangle {
+            RowHighlight {
                 objectName: songRow ? "queueSidebarRowHighlight-" + modelData.key : ""
                 visible: queueEntry.songRow
                 anchors.fill: parent
-                radius: 6
-                color: queueEntry.dropTarget ? themeState.selected : rowHover.hovered || queueEntry.activeFocus ? themeState.hover : "transparent"
-                border.color: queueEntry.dropTarget || queueEntry.activeFocus ? themeState.accent : "transparent"
-                border.width: queueEntry.dropTarget || queueEntry.activeFocus ? 1 : 0
+                selected: queueEntry.dropTarget
+                hovered: rowHover.hovered || queueEntry.activeFocus
+                focused: queueEntry.dropTarget || queueEntry.activeFocus
             }
             Rectangle {
                 objectName: songRow ? "queueSidebarDropBefore-" + modelData.key : ""
@@ -344,8 +317,7 @@ Item {
                 visible: queueEntry.songRow
                 focus: queueEntry.songRow
                 anchors.fill: parent
-                // The text runs under the drag handle's space until the handle shows.
-                anchors.rightMargin: queueEntry.actionsShown ? 28 : 0
+                trailingInset: root.handleSlot
                 actionsHeld: queueEntry.actionsShown
                 reorderable: queueEntry.songRow
                 queueRow: true
@@ -356,9 +328,7 @@ Item {
                 onReorderDragMoved: (sceneX, sceneY) => root.updateDrag(sceneX, sceneY)
                 onReorderDragFinished: (sceneX, sceneY) => root.finishDrag(queueEntry.modelData.key, sceneX, sceneY)
                 Keys.onDeletePressed: {
-                    var following = root.rows.slice(queueEntry.index + 1).find(entry => !!entry.key)
-                    var preceding = root.rows.slice(0, queueEntry.index).reverse().find(entry => !!entry.key)
-                    queueList.restoreKey = following ? following.key : preceding ? preceding.key : ""
+                    queueList.restoreKey = root.queueModel.songKeyFrom(queueEntry.index + 1, 1) || root.queueModel.songKeyFrom(queueEntry.index - 1, -1)
                     playerState.removeKey(queueEntry.modelData.key)
                 }
                 Keys.onUpPressed: event => {
@@ -377,19 +347,27 @@ Item {
                 }
                 onActiveFocusChanged: if (activeFocus) { queueList.currentIndex = queueEntry.index; queueList.focusKey = queueEntry.modelData.key }
             }
-            IconButton {
+            // Drag only: the row's More button opens the menu, and Alt+arrows reorder from the keyboard.
+            Item {
                 objectName: queueEntry.songRow ? "queueSidebarDrag-" + queueEntry.modelData.key : ""
                 visible: queueEntry.songRow
-                // Hidden at rest only: it stays clickable, draggable and focusable.
+                // Hidden at rest only: it stays draggable.
                 opacity: queueEntry.actionsShown ? 1 : 0
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                width: 28
-                background: Rectangle { color: "transparent" }
-                iconName: "drag"
-                iconSize: 20
-                tip: "Reorder song: Alt+Up/Down; Alt+Right moves to queued songs"
-                onClicked: appState.showMenu(queueEntry.modelData, {queueKey: queueEntry.modelData.key})
+                width: root.handleSlot
+                height: Theme.iconButtonSmall
+                Accessible.ignored: true
+                Symbol {
+                    anchors.centerIn: parent
+                    width: Theme.iconSmall; height: width
+                    name: "drag"
+                    color: dragHover.hovered ? themeState.foreground : themeState.textSecondary
+                }
+                HoverHandler { id: dragHover; cursorShape: Qt.OpenHandCursor }
+                ToolTip.text: "Drag to reorder. Alt+Up/Down moves the song; Alt+Right moves it to queued songs"
+                ToolTip.visible: dragHover.hovered && !root.dragging
+                ToolTip.delay: 600
                 DragHandler {
                     target: null
                     onCentroidChanged: if (active) { root.lastHandlePosition = centroid.scenePosition; root.updateDrag(root.lastHandlePosition.x, root.lastHandlePosition.y) }
@@ -402,25 +380,36 @@ Item {
         }
     }
     // Lies over the top of the list during a drag, so the rows being reordered never shift under the pointer.
+    // It reads as a queue row: the panel's surface under the row highlight, with no outline.
     Rectangle {
         id: dropBand
         objectName: "queueSidebarAddToQueueDrop"
         visible: root.dragging
         x: queueList.x; y: queueList.y
         width: queueList.width; height: 44
-        radius: Theme.radiusSmall
-        color: root.dropToManual ? themeState.selected : themeState.surface
-        border.color: root.dropToManual ? themeState.accent : themeState.border
-        border.width: root.dropToManual ? 2 : 1
-        Text {
+        radius: Theme.radiusControl
+        color: themeState.surface
+        border.width: 0
+        RowHighlight {
+            objectName: "queueDropHighlight"
             anchors.fill: parent
-            anchors.margins: 8
-            text: root.dropToManual ? "Drop to queue" : "Drop here to add to queue"
-            color: themeState.foreground
-            font.pixelSize: 13
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
+            hovered: true
+            selected: root.dropToManual
+        }
+        Row {
+            anchors.left: parent.left; anchors.leftMargin: Theme.space3
+            anchors.right: parent.right; anchors.rightMargin: Theme.space3
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space2
+            Symbol { name: "plus"; width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter; color: root.dropToManual ? themeState.accent : themeState.textSecondary }
+            Text {
+                width: parent.width - 18 - parent.spacing
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.dropToManual ? "Drop to add to queue" : "Drag here to add to queue"
+                color: root.dropToManual ? themeState.foreground : themeState.textSecondary
+                font.pixelSize: Theme.body
+                elide: Text.ElideRight
+            }
         }
         Accessible.role: Accessible.StaticText
         Accessible.name: "Drop songs here to add them to the end of queued songs"

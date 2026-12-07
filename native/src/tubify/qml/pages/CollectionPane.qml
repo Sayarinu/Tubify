@@ -7,6 +7,8 @@ import "../player"
 
 Item {
     id: root
+    // How far the floating player bar reaches up into the page; lists scroll their ends clear of it.
+    property real bottomInset: 0
     objectName: "collectionPane"
     property bool playlist: catalogState.route === "playlist"
     // Do not incubate delegates for another route while the page is being replaced.
@@ -16,11 +18,18 @@ Item {
     readonly property bool local: !!album.local
     // Rows from many albums show their artwork and album, as in a playlist.
     readonly property bool mixed: playlist || local && album.localKind !== "album"
-    property real margin: Theme.gutter(width)
+    // Gutters follow the content-width breakpoint and centre the content past its maximum width.
+    readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
+    property real margin: margins.left
     // Next to an open panel the gutter narrows, leaving room for the scrollbar that overlays the rows.
-    readonly property real rightMargin: appState.panel ? 12 : margin
+    readonly property real rightMargin: margins.right + (appState.panel ? Theme.space3 : 0)
     property bool compact: width < 1000
     property bool descriptionExpanded: false
+    // The first load shows skeleton shapes in place of the hero's placeholder text.
+    readonly property bool loading: current && catalogState.busy && !album.title
+    // Action and download results show above the songs; the toast leaves these alone.
+    readonly property string notice: actionsState.message || downloadsState.message || ""
+    readonly property var inlineMessages: notice ? [notice] : []
     property string durationLabel: {
         var minutes = Math.floor((album.duration || 0) / 60)
         var hours = Math.floor(minutes / 60)
@@ -31,11 +40,12 @@ Item {
         // Route views may be replaced immediately; avoid unfinished offscreen delegates.
         cacheBuffer: 0
         id: songs
+        reuseItems: true
         WheelScroll { view: songs; onScrolled: catalogState.saveScroll(view.contentY) }
         objectName: "collectionSongs"
-        anchors.fill: parent; clip: true; bottomMargin: 24
+        anchors.fill: parent; clip: true; bottomMargin: Theme.space5 + root.bottomInset
         model: root.current ? catalogState.itemsModel : null
-        ScrollBar.vertical: ScrollBar {}
+        ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
         header: Column {
             width: songs.width
             Item {
@@ -47,51 +57,50 @@ Item {
                 Cover {
                     id: cover
                     x: root.margin; anchors.verticalCenter: parent.verticalCenter
-                    width: root.compact ? 144 : 216; height: width; radius: Theme.radiusMedium
+                    width: root.compact ? 144 : 216; height: width; radius: Theme.radiusArt
                     source: root.album.thumbnail || ""; mediaKey: catalogState.route + ":" + (catalogState.parameters.id || ""); accent: themeState.selected
                 }
                 Column {
                     id: summary
                     x: cover.x + cover.width + 28; width: parent.width - x - root.rightMargin
-                    anchors.verticalCenter: parent.verticalCenter; spacing: 10
-                    Text { text: root.local ? ({artist: "ARTIST", folder: "FOLDER"}[root.album.localKind] || "ALBUM") + " · LOCAL MUSIC" : root.playlist ? root.album.privacy === "PRIVATE" ? "PRIVATE PLAYLIST" : "PLAYLIST" : "ALBUM"; color: themeState.accent; font.pixelSize: Theme.textSmall; font.bold: true; font.letterSpacing: 1 }
-                    Text { width: parent.width; text: root.album.title || (root.playlist ? "Playlist" : "Album"); textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; color: themeState.foreground; font.pixelSize: root.compact ? 32 : 48; font.bold: true }
-                    Text { id: description; objectName: "collectionDescription"; width: parent.width; visible: !!root.album.subtitle; text: root.album.subtitle || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: root.descriptionExpanded ? 1000 : 2; elide: Text.ElideRight; color: themeState.secondary; font.pixelSize: Theme.textBody }
-                    TextLink { objectName: "descriptionToggle"; visible: description.truncated || root.descriptionExpanded; text: root.descriptionExpanded ? "Less" : "More"; height: 28; leftPadding: 0; horizontalAlignment: Text.AlignLeft; Accessible.role: Accessible.Button; onClicked: root.descriptionExpanded = !root.descriptionExpanded }
-                    Text { width: parent.width; visible: root.playlist; text: root.album.author || "YouTube Music"; textFormat: Text.PlainText; color: themeState.foreground; elide: Text.ElideRight; font.pixelSize: Theme.textBody; font.bold: true }
-                    TextLink { id: artist; width: Math.min(implicitWidth, parent.width); visible: !root.playlist && (!root.local || root.album.localKind === "album"); text: root.album.artists && root.album.artists.length ? root.album.artists[0].name : "Artist"; height: 28; leftPadding: 0; horizontalAlignment: Text.AlignLeft; bold: true; enabled: root.local || !!(root.album.artists && root.album.artists.length && root.album.artists[0].id); onClicked: root.local ? localState.openArtistNamed(text) : browseState.open({kind: "artist", id: root.album.artists[0].id, title: text}) }
-                    Text { width: parent.width; text: (root.album.year ? root.album.year + " · " : "") + (root.album.trackCount || (root.album.items || []).length) + " songs" + (root.album.duration ? " · " + root.durationLabel : ""); color: themeState.secondary; font.pixelSize: 13; wrapMode: Text.Wrap }
+                    anchors.verticalCenter: parent.verticalCenter; spacing: Theme.space3
+                    LoadingSkeleton { width: parent.width; mode: "header"; active: root.loading }
+                    Text { visible: !root.loading; text: root.local ? ({artist: "ARTIST", folder: "FOLDER"}[root.album.localKind] || "ALBUM") + " · LOCAL MUSIC" : root.playlist ? root.album.privacy === "PRIVATE" ? "PRIVATE PLAYLIST" : "PLAYLIST" : "ALBUM"; color: themeState.accent; font.pixelSize: Theme.small; font.bold: true; font.letterSpacing: 1 }
+                    Text { width: parent.width; visible: !root.loading; text: root.album.title || (root.playlist ? "Playlist" : "Album"); textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; color: themeState.foreground; font.pixelSize: Theme.hero; font.weight: Theme.weightHeavy }
+                    Text { id: description; objectName: "collectionDescription"; width: parent.width; visible: !!root.album.subtitle; text: root.album.subtitle || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: root.descriptionExpanded ? 1000 : 2; elide: Text.ElideRight; color: themeState.secondary; font.pixelSize: Theme.body }
+                    Link { objectName: "descriptionToggle"; visible: description.truncated || root.descriptionExpanded; text: root.descriptionExpanded ? "Show less" : "Show more"; restColor: themeState.foreground; font.weight: Font.DemiBold; height: 28; verticalAlignment: Text.AlignVCenter; Accessible.role: Accessible.Button; onActivated: root.descriptionExpanded = !root.descriptionExpanded }
+                    Text { width: parent.width; visible: root.playlist && !root.loading; text: root.album.author || "YouTube Music"; textFormat: Text.PlainText; color: themeState.foreground; elide: Text.ElideRight; font.pixelSize: Theme.body; font.bold: true }
+                    Link { id: artist; width: Math.min(implicitWidth, parent.width); visible: !root.loading && !root.playlist && (!root.local || root.album.localKind === "album"); text: root.album.artists && root.album.artists.length ? root.album.artists[0].name : "Artist"; restColor: themeState.foreground; font.bold: true; height: 28; verticalAlignment: Text.AlignVCenter; linked: root.local || !!(root.album.artists && root.album.artists.length && root.album.artists[0].id); onActivated: root.local ? localState.openArtistNamed(text) : browseState.open({kind: "artist", id: root.album.artists[0].id, title: text}) }
+                    Text { width: parent.width; visible: !root.loading; text: (root.album.year ? root.album.year + " · " : "") + (root.album.trackCount || (root.album.items || []).length) + " songs" + (root.album.duration ? " · " + root.durationLabel : ""); color: themeState.secondary; font.pixelSize: Theme.body; wrapMode: Text.Wrap }
                 }
+                // Reloading the songs already shown, for example after an edit to this playlist.
+                RefreshBar { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 2; running: catalogState.refreshing }
             }
             Row {
-                x: root.margin; spacing: Theme.spacingMedium; height: 80
-                Button { id: play; anchors.verticalCenter: parent.verticalCenter; width: 56; height: 56; padding: 14; enabled: (root.album.items || []).length > 0; Accessible.name: root.playlist ? "Play playlist" : "Play album"; background: Rectangle { radius: width / 2; color: play.hovered ? themeState.accentHover : themeState.accent; border.width: play.visualFocus ? 2 : 0; border.color: themeState.foreground } contentItem: Symbol { name: "play"; color: themeState.onAccent } onClicked: browseState.playView() }
+                x: root.margin; spacing: Theme.space3; height: 80
+                PlayButton { id: play; objectName: "collectionPlay"; anchors.verticalCenter: parent.verticalCenter; size: "hero"; label: root.playlist ? "playlist" : "album"; enabled: (root.album.items || []).length > 0; onClicked: browseState.playView() }
+                IconButton { anchors.verticalCenter: parent.verticalCenter; iconName: "shuffle"; tip: root.playlist ? "Shuffle Playlist" : "Shuffle Album"; enabled: (root.album.items || []).length > 0; onClicked: browseState.shuffleView() }
                 DownloadButton { anchors.verticalCenter: parent.verticalCenter; visible: !root.local; media: ({kind: root.playlist ? "playlist" : "album", id: catalogState.parameters.id || "", title: root.album.title || "", thumbnail: root.album.thumbnail || ""}) }
                 IconButton { anchors.verticalCenter: parent.verticalCenter; visible: !root.local && (!root.playlist || !root.album.editable); iconName: "library"; tip: root.album.saved ? "Remove from Library" : "Add to Library"; iconColor: root.album.saved ? themeState.accent : themeState.secondary; enabled: !actionsState.busy && (accountState.connected || appState.fixtureMode) && (root.playlist || !!root.album.audioPlaylistId); onClicked: actionsState.set(root.playlist ? "playlist_library" : "album_library", root.playlist ? catalogState.parameters.id : root.album.audioPlaylistId, !root.album.saved, catalogState.parameters.id) }
                 IconButton { anchors.verticalCenter: parent.verticalCenter; visible: root.playlist && !!root.album.editable; iconName: "edit"; tip: "Rename Playlist"; enabled: !actionsState.busy && (accountState.connected || appState.fixtureMode); onClicked: libraryState.edit("playlist_rename", {id: catalogState.parameters.id, title: root.album.title}) }
-                IconButton { anchors.verticalCenter: parent.verticalCenter; iconName: "shuffle"; tip: root.playlist ? "Shuffle Playlist" : "Shuffle Album"; enabled: (root.album.items || []).length > 0; onClicked: browseState.shuffleView() }
-                ThemedComboBox {
-                    id: sortChoice
-                    objectName: "collectionSort"
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 172; height: 40
-                    readonly property var keys: ["number", "title", "artist", "album", "duration"]
-                    model: ["Number", "Title", "Artist", "Album", "Duration"]
-                    currentIndex: Math.max(0, keys.indexOf(catalogState.sortKey))
-                    Accessible.name: "Sort songs"
-                    onActivated: index => catalogState.setSort(keys[index], keys[index] === catalogState.sortKey ? catalogState.sortDescending : false)
-                }
-                IconButton { objectName: "collectionSortDirection"; anchors.verticalCenter: parent.verticalCenter; iconName: catalogState.sortDescending ? "down" : "up"; tip: catalogState.sortDescending ? "Descending" : "Ascending"; onClicked: catalogState.setSort(catalogState.sortKey, !catalogState.sortDescending) }
                 IconButton { anchors.verticalCenter: parent.verticalCenter; visible: !root.local; iconName: "more"; tip: root.playlist ? "Playlist Options" : "Album Options"; onClicked: appState.showMenu({kind: root.playlist ? "playlist" : "album", id: catalogState.parameters.id, title: root.album.title, owned: root.playlist && !!root.album.editable}, {}) }
             }
-            Text { x: root.margin; width: parent.width - root.margin - root.rightMargin; text: actionsState.message || downloadsState.message || ""; visible: !!text; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.textBody; bottomPadding: 12 }
+            Text { x: root.margin; width: parent.width - root.margin - root.rightMargin; text: root.notice; visible: !!text; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.body; bottomPadding: Theme.space3 }
             Item {
                 width: parent.width; height: 40
                 Rectangle { anchors.bottom: parent.bottom; x: root.margin; width: parent.width - root.margin - root.rightMargin; height: 1; color: themeState.border }
                 SortHeader { objectName: "sortDefault"; x: root.margin + 8; anchors.verticalCenter: parent.verticalCenter; label: "#"; sortKey: "number" }
-                SortHeader { objectName: "sortTitle"; x: root.margin + (root.mixed ? 96 : 44); anchors.verticalCenter: parent.verticalCenter; label: "TITLE"; sortKey: "title" }
-                SortHeader { objectName: "sortAlbum"; x: root.margin + (parent.width - root.margin - root.rightMargin) * 0.56; anchors.verticalCenter: parent.verticalCenter; visible: root.mixed && !root.compact; label: "ALBUM"; sortKey: "album" }
-                SortHeader { objectName: "sortDuration"; anchors.right: parent.right; anchors.rightMargin: root.rightMargin + 52; anchors.verticalCenter: parent.verticalCenter; label: "TIME"; sortKey: "duration" }
+                // The title column also shows each song's artist, and the album when the album column is hidden.
+                Row {
+                    id: titleHeaders
+                    x: root.margin + (root.mixed ? 96 : 44); anchors.verticalCenter: parent.verticalCenter
+                    SortHeader { objectName: "sortTitle"; anchors.verticalCenter: parent.verticalCenter; label: "TITLE"; sortKey: "title" }
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: "·"; rightPadding: Theme.space2; color: themeState.textSecondary; font.pixelSize: Theme.small }
+                    SortHeader { objectName: "sortArtist"; anchors.verticalCenter: parent.verticalCenter; label: "ARTIST"; sortKey: "artist" }
+                    Text { anchors.verticalCenter: parent.verticalCenter; visible: root.mixed && root.compact; text: "·"; rightPadding: Theme.space2; color: themeState.textSecondary; font.pixelSize: Theme.small }
+                }
+                SortHeader { objectName: "sortAlbum"; x: root.compact ? titleHeaders.x + titleHeaders.width : root.margin + (parent.width - root.margin - root.rightMargin) * 0.56; anchors.verticalCenter: parent.verticalCenter; visible: root.mixed; label: "ALBUM"; sortKey: "album" }
+                SortHeader { objectName: "sortDuration"; anchors.right: parent.right; anchors.rightMargin: root.rightMargin + Theme.iconButtonLarge + Theme.space1; anchors.verticalCenter: parent.verticalCenter; label: "TIME"; sortKey: "duration" }
             }
         }
         delegate: Item {
@@ -110,10 +119,10 @@ Item {
             width: songs.width
             // Table rows: number column first, playlist covers at 44px, album rows without artwork.
             LoadingSkeleton { width: parent.width; view: songs; gutter: root.margin; rightGutter: root.rightMargin; mode: "rows"; coverInset: 44; coverSize: root.playlist ? 40 : 0; textInset: root.playlist ? 100 : 48; showDuration: true }
-            Text { width: parent.width; padding: 24; text: "Add songs from a song’s menu."; visible: root.playlist && !catalogState.busy && !catalogState.error && !(root.album.items || []).length; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; color: themeState.secondary; font.pixelSize: 16 }
+            PagingSpinner { width: parent.width }
+            Text { width: parent.width; padding: Theme.space5; text: "Add songs from a song’s menu."; visible: root.playlist && !catalogState.busy && !catalogState.error && !(root.album.items || []).length; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; color: themeState.secondary; font.pixelSize: Theme.title }
         }
     }
-    BusyIndicator { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 16; running: catalogState.busy; visible: running && (root.album.items || []).length > 0 }
     RetryBanner { message: catalogState.error; busy: catalogState.busy; onRetry: catalogState.refresh() }
     property int revision: -1
     function restoreScroll() {
