@@ -536,6 +536,8 @@ def main():
                 image = window.grabWindow()
                 assert not image.isNull()
                 scale = image.width() / window.width()
+                bar_item = window.findChild(QObject, "playerBar")
+                print("DIAG check", shell.page, view.route, window.geometry().getRect(), image.width(), image.height(), bar_item.mapRectToScene(bar_item.boundingRect()).getRect(), flush=True)
                 for item in visual_items(window.contentItem()):
                     if item.property("mediaKey") is not None and item.property("ready") and item.width() > 80 and fully_visible(item):
                         # Probe beyond 100 px as well as the center: SVG percentage masks can clip larger covers.
@@ -724,6 +726,11 @@ def main():
                     for size in ((1600, 900), (1280, 820), (920, 620)):
                         print(f"Checking visual matrix at {size[0]}×{size[1]}", flush=True)
                         window.resize(*size)
+                        screen = window.screen()
+                        print("DIAG screen", screen.name(), screen.geometry().getRect(), screen.availableGeometry().getRect(), screen.devicePixelRatio(), flush=True)
+                        for wait in (0, 200, 1000):
+                            QTest.qWait(wait)
+                            print("DIAG window after", wait, "ms", window.geometry().getRect(), window.width(), window.height(), window.contentItem().height(), flush=True)
                         shell.navigate("Home")
                         QTest.qWait(30)
                         home = next(item for item in visual_items(window.contentItem()) if item.objectName() == "navigationButton-Home")
