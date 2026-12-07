@@ -129,6 +129,12 @@ def main():
                 downloads._artwork[key] = (Path(folder) / "60.png").as_uri()
                 downloads._large_artwork[key] = {"url": (Path(folder) / "1200.png").as_uri(), "width": 1200, "height": 1200}
                 downloads.changed.emit()
+                # The playing song's full-screen artwork loads before the full-screen player opens.
+                preload = find("stageArtworkPreload")
+                deadline = time.monotonic() + 2
+                while not preload.property("ready") and time.monotonic() < deadline:
+                    QTest.qWait(10)
+                assert preload.property("ready") and preload.findChild(QObject, "coverArtwork").property("source").toString().endswith("1200.png")
                 before = (player.currentTrack, player.position, player.playing)
                 browse_page = find("browsePane")
                 browsing = find("browseSections")
