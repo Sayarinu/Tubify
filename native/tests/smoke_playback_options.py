@@ -95,6 +95,9 @@ def main():
                 preview = window.findChild(QObject, "seekPreview")
                 assert preview.property("visible")
                 assert preview.property("text") == f"{int(player.duration/2)//60}:{int(player.duration/2)%60:02}"
+                # It sits above the cursor, clear of the bar.
+                assert preview.property("y") + preview.property("height") < 0
+                assert abs(preview.property("x") + preview.property("width") / 2 - seek.width() / 2) <= 1
                 applied = []
                 args[8].applied.connect(applied.append)
                 shell.showMenu(player.currentTrack, {})

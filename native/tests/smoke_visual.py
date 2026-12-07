@@ -484,19 +484,16 @@ def main():
                 assert player_bar.x() == margin and player_bar.width() == window.width() - 2 * margin
                 assert player_bar.height() == 92 and player_bar.y() + 92 + margin == window.height()
                 seek = window.findChild(QObject, "playbackSeek")
-                elapsed = window.findChild(QObject, "playbackElapsed")
-                duration = window.findChild(QObject, "playbackDuration")
                 transport = window.findChild(QObject, "playerTransport")
                 assert not window.findChild(QObject, "playerLike") and not window.findChild(QObject, "playerDislike")
-                assert elapsed and duration and seek and transport
-                # The seek bar spans the bar's top edge; the transport sits centered on the bar with the times either side.
+                # Times show only above the cursor on the seek bar, not in the bar.
+                assert seek and transport and not window.findChild(QObject, "playbackElapsed") and not window.findChild(QObject, "playbackDuration")
+                # The seek bar spans the bar's top edge; the transport sits centered on the bar.
                 scene = lambda item: item.mapRectToScene(item.boundingRect())
                 bar_rect, seek_rect, transport_rect = scene(player_bar), scene(seek), scene(transport)
                 assert (seek_rect.left(), seek_rect.top(), seek_rect.width()) == (bar_rect.left(), bar_rect.top(), bar_rect.width())
                 assert abs(transport_rect.center().y() - bar_rect.center().y()) <= 1, (transport_rect.getRect(), bar_rect.getRect())
                 assert seek_rect.bottom() <= transport_rect.top()
-                assert scene(elapsed).right() <= transport_rect.left() and scene(duration).left() >= transport_rect.right()
-                assert abs(scene(elapsed).center().y() - transport_rect.center().y()) <= 1, (scene(elapsed).getRect(), transport_rect.getRect())
                 assert seek.property("fillColor").name().upper() == theme_state.progressFill
                 # The strip is drawn over the bar, not hidden behind it.
                 track_y = round((seek_rect.top() + seek.property("topPadding") + seek.property("availableHeight") / 2) * window.devicePixelRatio())

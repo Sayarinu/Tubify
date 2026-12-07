@@ -24,10 +24,8 @@ Rectangle {
     readonly property real volumeSliderWidth: 84
     // The bar's fixed insets: the track's left inset, the gaps either side of the transport and the tools' right inset.
     readonly property real insets: Theme.space4 + Theme.space2 + 2 * Theme.space3
-    // The transport with the elapsed and total times either side of it.
-    readonly property real timesWidth: 2 * (44 + Theme.space3)
-    readonly property real transportWidth: 4 * Theme.transportButton + Theme.playButtonBar + 4 * Theme.space1 + timesWidth
-    readonly property real denseTransportWidth: 4 * Theme.iconButtonLarge + Theme.playButtonCard + 4 * Theme.space1 + timesWidth
+    readonly property real transportWidth: 4 * Theme.transportButton + Theme.playButtonBar + 4 * Theme.space1
+    readonly property real denseTransportWidth: 4 * Theme.iconButtonLarge + Theme.playButtonCard + 4 * Theme.space1
     readonly property real extraTools: following ? listenAlongStop.implicitWidth : 0
     function transportRoom(trackWidth, toolsWidth) { return width - insets - trackWidth - toolsWidth - extraTools }
     readonly property bool compact: width < 1100 || transportRoom(Math.min(380, width * 0.34), toolCount * Theme.iconButtonLarge + volumeSliderWidth) < transportWidth
@@ -180,6 +178,7 @@ Rectangle {
             acceptedButtons: Qt.RightButton
             onClicked: if (playerState.hasTrack) appState.showMenu(playerState.currentTrack, {nowPlaying: true})
         }
+        // The only place the time shows: above the cursor while it hovers or drags the bar.
         ToolTip {
             objectName: "seekPreview"
             visible: progress.enabled && (seekHover.hovered || progress.pressed)
@@ -193,7 +192,6 @@ Rectangle {
         anchors.left: track.right; anchors.leftMargin: Theme.space2
         anchors.right: tools.left; anchors.rightMargin: Theme.space3
         height: parent.height
-        Text { objectName: "playbackElapsed"; anchors.right: transport.left; anchors.rightMargin: Theme.space3; anchors.verticalCenter: transport.verticalCenter; text: Theme.timeLabel(playerState.position); color: themeState.secondary; font.pixelSize: Theme.caption }
         Row {
             id: transport
             objectName: "playerTransport"
@@ -204,7 +202,6 @@ Rectangle {
             IconButton { size: root.controlSize; iconName: "next"; tip: "Next"; enabled: playerState.hasTrack; onClicked: playerState.next() }
             IconButton { size: root.controlSize; iconName: playerState.repeat === "one" ? "repeatOne" : "repeat"; iconColor: playerState.repeat !== "off" ? themeState.accent : themeState.secondary; tip: "Repeat: " + playerState.repeat; enabled: playerState.hasTrack; onClicked: appState.requestAction("repeat") }
         }
-        Text { objectName: "playbackDuration"; anchors.left: transport.right; anchors.leftMargin: Theme.space3; anchors.verticalCenter: transport.verticalCenter; text: Theme.timeLabel(playerState.duration); color: themeState.secondary; font.pixelSize: Theme.caption }
         BusyIndicator { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; visible: playerState.busy; running: visible }
     }
     Row {
