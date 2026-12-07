@@ -20,7 +20,9 @@ Item {
     readonly property var album: typeof track.album === "object" && track.album ? track.album : ({})
     readonly property string albumName: typeof track.album === "string" ? track.album : album.name || track.albumName || track.albumTitle || ""
     readonly property string albumId: album.id || album.browseId || ""
-    readonly property real coverSize: Math.max(80, Math.min(stageWidth - 48, height - metadata.height - 64 - (modeSwitch.visible ? modeSwitch.height + Theme.space5 : 0), 720))
+    // Artwork takes its own shape, as large as fits within this box.
+    readonly property real artMaxWidth: Math.max(80, Math.min(stageWidth - 48, 1280))
+    readonly property real artMaxHeight: Math.max(80, Math.min(height - metadata.height - 64 - (modeSwitch.visible ? modeSwitch.height + Theme.space5 : 0), 720))
     // Music videos play here once they have a picture; leaving the expanded player returns to audio only.
     readonly property bool videoShown: playerState.showingVideo
     readonly property real videoWidth: Math.max(160, Math.min(stageWidth - 48, (height - metadata.height - 116) * 16 / 9, 1280))
@@ -68,14 +70,9 @@ Item {
         }
         Cover {
             objectName: "immersiveArtwork"
-            // Video thumbnails are wide, often with black bars above and below; they fill the
-            // video stage's 16:9 frame instead of being cropped to a square.
-            readonly property bool wide: artworkAspect > 1.2
             anchors.horizontalCenter: parent.horizontalCenter
             visible: !root.videoShown
-            width: wide ? root.videoWidth : root.coverSize; height: wide ? width * 9 / 16 : width; radius: Theme.radiusArt
-            // A wide thumbnail fills the 16:9 frame; cropping only trims a 4:3 thumbnail's black bars.
-            fillMode: wide ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+            width: Math.min(root.artMaxWidth, root.artMaxHeight * artworkAspect); height: width / artworkAspect; radius: Theme.radiusArt
             largeArtwork: true
             media: root.track
             source: root.track.largeThumbnail || root.track.thumbnail || ""

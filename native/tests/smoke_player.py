@@ -319,30 +319,34 @@ def main():
                 assert not find("immersiveAlbum").property("linked")
                 canvas = find("immersiveArtwork").findChild(QObject, "coverCanvas")
                 assert canvas.property("canvasSource") == ""
-                # A video thumbnail (4:3 with black bars, like YouTube's hqdefault) fills a 16:9 frame instead of a square crop.
-                wide = QImage(480, 360, QImage.Format.Format_RGB32)
-                wide.fill(QColor("black"))
+                # A wide video thumbnail gets a frame of its own 16:9 shape, as large as the box allows, with nothing
+                # cropped: the red and blue strips on its left and right edges both show.
+                wide = QImage(640, 360, QImage.Format.Format_RGB32)
+                wide.fill(QColor("#33aa55"))
                 painter = QPainter(wide)
-                painter.fillRect(0, 45, 480, 270, QColor("#33aa55"))
+                painter.fillRect(0, 0, 24, 360, QColor("#dd2222"))
+                painter.fillRect(616, 0, 24, 360, QColor("#2222dd"))
                 painter.end()
                 assert wide.save(str(Path(folder) / "video.png"))
                 video = {**track, "videoId": "stage00000v", "thumbnail": (Path(folder) / "video.png").as_uri(), "largeThumbnail": ""}
                 player.playTracks([video])
                 cover = find("immersiveArtwork")
                 deadline = time.monotonic() + 2
-                while not cover.property("wide") and time.monotonic() < deadline:
+                while not (cover.property("artworkAspect") > 1.5 and cover.property("ready")) and time.monotonic() < deadline:
                     QTest.qWait(10)
                 settle()
-                assert cover.property("wide") and abs(cover.width() / cover.height() - 16 / 9) < 0.01, (cover.width(), cover.height())
-                assert cover.width() == find("expandedPlayer").property("videoWidth")
-                edge = window.grabWindow().pixelColor((cover.mapToScene(QPointF(cover.width() / 2, 4)) * window.devicePixelRatio()).toPoint())
-                assert edge.green() > 120, edge.name()
+                stage = find("expandedPlayer")
+                box = lambda: (stage.property("artMaxWidth"), stage.property("artMaxHeight"))
+                assert abs(cover.width() / cover.height() - 16 / 9) < 0.01, (cover.width(), cover.height())
+                assert min(box()[0] - cover.width(), box()[1] - cover.height()) < 0.5, (box(), cover.width(), cover.height())
+                pixel = lambda x: window.grabWindow().pixelColor((cover.mapToScene(QPointF(x, cover.height() / 2)) * window.devicePixelRatio()).toPoint())
+                assert pixel(cover.width() * 0.01).red() > 150 and pixel(cover.width() * 0.99).blue() > 150, (pixel(cover.width() * 0.01).name(), pixel(cover.width() * 0.99).name())
                 if options.output_dir:
                     assert window.grabWindow().save(str(options.output_dir / "immersive-video.png"))
                 # Square covers show the whole wide image, with the cover's background above and below.
                 bar_cover = find("playerBarCover")
                 bar_art = bar_cover.findChild(QObject, "coverArtwork")
-                assert bar_art.property("paintedWidth") == bar_cover.width() and abs(bar_art.property("paintedHeight") - bar_cover.width() * 0.75) < 1
+                assert bar_art.property("paintedWidth") == bar_cover.width() and abs(bar_art.property("paintedHeight") - bar_cover.width() * 9 / 16) < 1
                 # Any YouTube video thumbnail gives way to the same video's whole frame: 4:3 ones carry black bars,
                 # and signed sizes can be crops (this sqp asks for x 213-1066, y 120-600 of the 1280x720 frame).
                 whole = lambda url, pixels: QMetaObject.invokeMethod(bar_cover, "fullFrame", Q_RETURN_ARG("QVariant"), Q_ARG("QVariant", url), Q_ARG("QVariant", pixels))
@@ -352,9 +356,9 @@ def main():
                 assert whole("https://i.ytimg.com/vi/abcdefghijk/hq720.jpg", 1080) == "" and whole("https://lh3.googleusercontent.com/x=w120-h120", 120) == ""
                 player.playTracks([track])
                 deadline = time.monotonic() + 2
-                while (cover.property("wide") or not cover.property("ready")) and time.monotonic() < deadline:
+                while (cover.property("artworkAspect") != 1 or not cover.property("ready")) and time.monotonic() < deadline:
                     QTest.qWait(10)
-                assert not cover.property("wide") and cover.width() == cover.height()
+                assert cover.width() == cover.height() == min(box()), (cover.width(), cover.height(), box())
                 center = lambda: window.grabWindow().pixelColor((cover.mapToScene(QPointF(cover.width() / 2, cover.height() / 2)) * window.devicePixelRatio()).toPoint())
                 deadline = time.monotonic() + 2
                 while center().blue() < 180 and time.monotonic() < deadline:
