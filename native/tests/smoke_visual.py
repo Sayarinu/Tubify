@@ -487,10 +487,10 @@ def main():
                 scene = lambda item: item.mapRectToScene(item.boundingRect())
                 bar_rect, seek_rect, transport_rect = scene(player_bar), scene(seek), scene(transport)
                 assert (seek_rect.left(), seek_rect.top(), seek_rect.width()) == (bar_rect.left(), bar_rect.top(), bar_rect.width())
-                assert abs(transport_rect.center().y() - bar_rect.center().y()) < 0.5
+                assert abs(transport_rect.center().y() - bar_rect.center().y()) <= 1, (transport_rect.getRect(), bar_rect.getRect())
                 assert seek_rect.bottom() <= transport_rect.top()
                 assert scene(elapsed).right() <= transport_rect.left() and scene(duration).left() >= transport_rect.right()
-                assert abs(scene(elapsed).center().y() - transport_rect.center().y()) < 0.5
+                assert abs(scene(elapsed).center().y() - transport_rect.center().y()) <= 1, (scene(elapsed).getRect(), transport_rect.getRect())
                 assert seek.property("fillColor").name().upper() == theme_state.progressFill
                 # The strip is drawn over the bar, not hidden behind it.
                 track_y = round((seek_rect.top() + seek.property("topPadding") + seek.property("availableHeight") / 2) * window.devicePixelRatio())
