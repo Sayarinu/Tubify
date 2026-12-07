@@ -495,10 +495,9 @@ ApplicationWindow {
 
     PlayerBar {
         id: player
-        // The sidebar is reparented here after the bar is built, which would stack it on top; the bar floats over it.
+        // The sidebar is reparented here after the bar is built, which would stack it on top; the bar sits over it.
         z: 1
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        anchors.margins: Theme.space3
     }
 
     Toast {
