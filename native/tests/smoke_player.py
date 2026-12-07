@@ -155,6 +155,11 @@ def main():
                             QTest.qWait(10)
                         assert shell.expanded and window.visibility() != window.Visibility.FullScreen
                         stage, cover = find("expandedPlayer"), find("immersiveArtwork")
+                        # Opening focuses the stage, so the title is not drawn as hovered; Tab reaches the title next.
+                        stage_title = find("immersiveTrackTitle")
+                        assert window.activeFocusItem() == stage and not stage_title.property("font").underline()
+                        QTest.keyClick(window, Qt.Key.Key_Tab)
+                        assert window.activeFocusItem() == stage_title and stage_title.property("font").underline()
                         assert stage and stage.isVisible() and stage.width() >= 320
                         assert not find("navigationRail").isVisible() and not find("mainHeader").isVisible()
                         assert find("browsePane") == browse_page and not browse_page.isVisible()
