@@ -24,8 +24,10 @@ Rectangle {
     readonly property real volumeSliderWidth: 84
     // The bar's fixed insets: the track's left inset, the gaps either side of the transport and the tools' right inset.
     readonly property real insets: Theme.space4 + Theme.space2 + 2 * Theme.space3
-    readonly property real transportWidth: 4 * Theme.transportButton + Theme.playButtonBar + 4 * Theme.space1
-    readonly property real denseTransportWidth: 4 * Theme.iconButtonLarge + Theme.playButtonCard + 4 * Theme.space1
+    // The transport with the elapsed and total times either side of it.
+    readonly property real timesWidth: 2 * (44 + Theme.space3)
+    readonly property real transportWidth: 4 * Theme.transportButton + Theme.playButtonBar + 4 * Theme.space1 + timesWidth
+    readonly property real denseTransportWidth: 4 * Theme.iconButtonLarge + Theme.playButtonCard + 4 * Theme.space1 + timesWidth
     readonly property real extraTools: following ? listenAlongStop.implicitWidth : 0
     function transportRoom(trackWidth, toolsWidth) { return width - insets - trackWidth - toolsWidth - extraTools }
     readonly property bool compact: width < 1100 || transportRoom(Math.min(380, width * 0.34), toolCount * Theme.iconButtonLarge + volumeSliderWidth) < transportWidth
@@ -161,41 +163,43 @@ Rectangle {
             }
         }
     }
+    // The seek bar runs the full width of the bar's top edge, between its rounded corners.
+    AccentSlider {
+        id: progress
+        objectName: "playbackSeek"
+        x: 0; y: 0; width: root.width; height: 12
+        leftPadding: root.radius; rightPadding: root.radius; topPadding: 0; bottomPadding: 0
+        fillColor: themeState.progressFill
+        from: 0; to: 1; value: playerState.progress
+        enabled: playerState.hasTrack; Accessible.name: "Playback position"
+        onMoved: playerState.seekFraction(value)
+        HoverHandler { id: seekHover }
+        ToolTip {
+            objectName: "seekPreview"
+            visible: progress.enabled && (seekHover.hovered || progress.pressed)
+            delay: 150
+            text: Theme.timeLabel(playerState.duration * (progress.pressed ? progress.value : Math.max(0, Math.min(1, (seekHover.point.position.x - progress.leftPadding) / Math.max(1, progress.availableWidth)))))
+            x: Math.max(0, Math.min(progress.width - width, seekHover.point.position.x - width / 2))
+            y: -height - 8
+        }
+    }
     Item {
         anchors.left: track.right; anchors.leftMargin: Theme.space2
         anchors.right: tools.left; anchors.rightMargin: Theme.space3
         height: parent.height
-        AccentSlider {
-            id: progress
-            objectName: "playbackSeek"
-            z: -1
-            x: root.dense ? 0 : 46; y: 54; width: parent.width - 2 * x; height: 16
-            from: 0; to: 1; value: playerState.progress
-            enabled: playerState.hasTrack; Accessible.name: "Playback position"
-            onMoved: playerState.seekFraction(value)
-            HoverHandler { id: seekHover }
-            ToolTip {
-                objectName: "seekPreview"
-                visible: progress.enabled && (seekHover.hovered || progress.pressed)
-                delay: 150
-                text: Theme.timeLabel(playerState.duration * (progress.pressed ? progress.value : Math.max(0, Math.min(1, (seekHover.point.position.x - progress.leftPadding) / Math.max(1, progress.availableWidth)))))
-                x: Math.max(0, Math.min(progress.width - width, seekHover.point.position.x - width / 2))
-                y: -height - 8
-            }
-        }
+        Text { objectName: "playbackElapsed"; anchors.right: transport.left; anchors.rightMargin: Theme.space3; anchors.verticalCenter: transport.verticalCenter; text: Theme.timeLabel(playerState.position); color: themeState.secondary; font.pixelSize: Theme.caption }
         Row {
             id: transport
             objectName: "playerTransport"
-            anchors.horizontalCenter: parent.horizontalCenter; y: 8; spacing: Theme.space1
+            anchors.centerIn: parent; spacing: Theme.space1
             IconButton { size: root.controlSize; iconName: "shuffle"; iconColor: playerState.shuffled ? themeState.accent : themeState.secondary; tip: "Shuffle"; enabled: playerState.hasTrack; onClicked: appState.requestAction("shuffle") }
             IconButton { size: root.controlSize; iconName: "previous"; tip: "Previous"; enabled: playerState.hasTrack; onClicked: playerState.previous() }
             PlayButton { objectName: "playerPlayPause"; anchors.verticalCenter: parent.verticalCenter; size: root.dense ? "card" : "bar"; playing: playerState.playing; enabled: playerState.hasTrack; onClicked: playerState.togglePlayback() }
             IconButton { size: root.controlSize; iconName: "next"; tip: "Next"; enabled: playerState.hasTrack; onClicked: playerState.next() }
             IconButton { size: root.controlSize; iconName: playerState.repeat === "one" ? "repeatOne" : "repeat"; iconColor: playerState.repeat !== "off" ? themeState.accent : themeState.secondary; tip: "Repeat: " + playerState.repeat; enabled: playerState.hasTrack; onClicked: appState.requestAction("repeat") }
         }
-        Text { objectName: "playbackElapsed"; x: progress.x + progress.leftPadding; y: progress.y + progress.height + 2; text: Theme.timeLabel(playerState.position); color: themeState.secondary; font.pixelSize: Theme.caption }
-        Text { objectName: "playbackDuration"; x: progress.x + progress.width - progress.rightPadding - width; y: progress.y + progress.height + 2; text: Theme.timeLabel(playerState.duration); color: themeState.secondary; font.pixelSize: Theme.caption }
-        BusyIndicator { anchors.right: parent.right; y: 10; width: 28; height: 28; visible: playerState.busy; running: visible }
+        Text { objectName: "playbackDuration"; anchors.left: transport.right; anchors.leftMargin: Theme.space3; anchors.verticalCenter: transport.verticalCenter; text: Theme.timeLabel(playerState.duration); color: themeState.secondary; font.pixelSize: Theme.caption }
+        BusyIndicator { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; visible: playerState.busy; running: visible }
     }
     Row {
         id: tools
