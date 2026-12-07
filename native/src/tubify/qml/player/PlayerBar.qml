@@ -174,6 +174,12 @@ Rectangle {
         enabled: playerState.hasTrack; Accessible.name: "Playback position"
         onMoved: playerState.seekFraction(value)
         HoverHandler { id: seekHover }
+        // The slider takes every button, so a right-click on it opens the song's menu as it does on the rest of the bar.
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.RightButton
+            onClicked: if (playerState.hasTrack) appState.showMenu(playerState.currentTrack, {nowPlaying: true})
+        }
         ToolTip {
             objectName: "seekPreview"
             visible: progress.enabled && (seekHover.hovered || progress.pressed)
