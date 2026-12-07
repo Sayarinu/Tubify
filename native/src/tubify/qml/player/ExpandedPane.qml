@@ -73,6 +73,8 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: !root.videoShown
             width: wide ? root.videoWidth : root.coverSize; height: wide ? width * 9 / 16 : width; radius: Theme.radiusArt
+            // A wide thumbnail fills the 16:9 frame; cropping only trims a 4:3 thumbnail's black bars.
+            fillMode: wide ? Image.PreserveAspectCrop : Image.PreserveAspectFit
             largeArtwork: true
             media: root.track
             source: root.track.largeThumbnail || root.track.thumbnail || ""

@@ -1,6 +1,6 @@
 import QtQuick
 
-// Draws a hidden, PreserveAspectCrop Image clipped to a rounded rectangle in one
+// Draws a hidden Image, cropped or fitted, clipped to a rounded rectangle in one
 // pass, sampling the Image's own texture: no layer, mask image or texture copy.
 ShaderEffect {
     id: effect
@@ -13,7 +13,7 @@ ShaderEffect {
     readonly property variant source: image
     readonly property point clipOrigin: Qt.point(-x, -y)
     readonly property size clipSize: Qt.size(clipWidth, clipHeight)
-    // A cropped image paints beyond its item; the shader cuts it back to the clip rectangle.
+    // A cropped image paints beyond its item and the shader cuts it back to the clip rectangle; a fitted one paints inside it.
     x: (clipWidth - image.paintedWidth) / 2
     y: (clipHeight - image.paintedHeight) / 2
     width: image.paintedWidth

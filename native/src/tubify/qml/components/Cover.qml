@@ -54,6 +54,12 @@ Rectangle {
         }
         return prefix + head + code.slice(8)
     }
+    // YouTube's default, hqdefault and sddefault video thumbnails are 4:3 with the 16:9 picture between
+    // black bars. Every video also has mqdefault (320x180) and most have hq720 (1280x720) without them.
+    function unboxed(url, pixels) {
+        var match = /^https:\/\/i\d?\.ytimg\.com\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\/(?:default|hqdefault|sddefault)\.(?:jpg|webp)(?:\?.*)?$/.exec(url || "")
+        return match ? "https://i.ytimg.com/vi/" + match[1] + (pixels > 320 ? "/hq720.jpg" : "/mqdefault.jpg") : ""
+    }
     readonly property string displaySource: sharpSource !== failedSource ? sharpSource : source
     onPhysicalSizeChanged: requestUpgrade(true)
     onMediaChanged: { failedSource = ""; requestUpgrade(true) }
@@ -100,6 +106,8 @@ Rectangle {
             if (root.sampleTint && artwork.source.toString() === source) themeState.setArtwork(result.image)
         }, Qt.size(16, 16))
     }
+    // The whole image shows, with the cover's background beside it when its shape differs from the cover's.
+    property int fillMode: Image.PreserveAspectFit
     property string placeholder: "music"
     property color accent: themeState.selected
     property string failedSource: ""
@@ -128,9 +136,9 @@ Rectangle {
         anchors.fill: parent
         readonly property bool showing: root.largeArtwork && status === Image.Ready && artwork.opacity < 1
         visible: showing && !softwareMask.active && !root.shaderRounded
-        source: root.previewSource
+        source: root.unboxed(root.previewSource, 0) || root.previewSource
         asynchronous: true
-        fillMode: Image.PreserveAspectCrop
+        fillMode: root.fillMode
         sourceSize: artwork.sourceSize
         onStatusChanged: {
             Qt.callLater(root.measureAspect)
@@ -150,7 +158,7 @@ Rectangle {
         property bool hasImage: false
         anchors.fill: parent
         visible: !softwareMask.active && !root.shaderRounded
-        source: {
+        readonly property string chosen: {
             if (!root.mediaKey) return root.displaySource
             if (!downloadsState.initialized) return ""
             downloadsState.artworkRevision
@@ -161,6 +169,9 @@ Rectangle {
             var preferred = root.largeArtwork ? downloadsState.artworkSource(root.media, root.physicalSize) : ""
             return preferred && preferred !== root.failedSource ? preferred : root.displaySource
         }
+        // The barless thumbnail when there is one; if it is missing, the chosen one, bars and all.
+        readonly property string barless: root.unboxed(chosen, root.physicalSize)
+        source: barless && barless !== root.failedSource ? barless : chosen
         retainWhileLoading: true
         // Artwork fades in over the preview or accent placeholder rather than popping in. It leaves at
         // once, so a cover recycled for another item never shows the previous artwork fading out.
@@ -176,7 +187,7 @@ Rectangle {
         onPaintedWidthChanged: if (softwareMask.active) softwareMask.requestPaint()
         onPaintedHeightChanged: if (softwareMask.active) softwareMask.requestPaint()
         asynchronous: true
-        fillMode: Image.PreserveAspectCrop
+        fillMode: root.fillMode
         sourceSize.width: Math.ceil(root.width * Screen.devicePixelRatio * appState.uiScaleFactor)
         sourceSize.height: Math.ceil(root.height * Screen.devicePixelRatio * appState.uiScaleFactor)
     }
