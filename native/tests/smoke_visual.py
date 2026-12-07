@@ -66,6 +66,19 @@ def topmost(item, point):
     return None
 
 
+def layout_snapshot(window, item):
+    """Where the cover, the bar and the scrolling lists are, to tell which one moved during the probe."""
+    bar = window.findChild(QObject, "playerBar")
+    rect = lambda value: tuple(round(number, 1) for number in value.getRect())
+    parent, lists = item.parentItem(), []
+    while parent:
+        if parent.property("contentY") is not None:
+            lists.append((item_label(parent), parent.property("contentY"), parent.property("originY"), parent.property("contentHeight"), parent.property("height")))
+        parent = parent.parentItem()
+    return {"t": round(time.monotonic(), 3), "window": (window.width(), window.height()), "cover": rect(item.mapRectToScene(item.boundingRect())),
+            "bar": rect(bar.mapRectToScene(bar.boundingRect())), "barVisible": bar.isVisible(), "lists": lists}
+
+
 def cover_report(window, item, fraction, pixel, point, shell, view):
     """Everything needed to tell what drew over a cover that should have been visible."""
     chain, parent = [], item
@@ -528,6 +541,7 @@ def main():
                         # Probe beyond 100 px as well as the center: SVG percentage masks can clip larger covers.
                         for fraction in (.2, .5, .8):
                             point = item.mapToScene(item.boundingRect().topLeft())
+                            before = layout_snapshot(window, item)
                             px, py = round((point.x() + item.width() * fraction) * scale), round((point.y() + item.height() / 2) * scale)
                             if 0 <= px < image.width() and 0 <= py < image.height():
                                 pixel = image.pixelColor(px, py)
@@ -537,7 +551,7 @@ def main():
                                     QTest.qWait(30)
                                     image = window.grabWindow()
                                     pixel = image.pixelColor(px, py)
-                                assert pixel.red() + pixel.blue() > 240, cover_report(window, item, fraction, pixel, QPointF(px / scale, py / scale), shell, view)
+                                assert pixel.red() + pixel.blue() > 240, {**cover_report(window, item, fraction, pixel, QPointF(px / scale, py / scale), shell, view), "before": before, "after": layout_snapshot(window, item), "probe": (px / scale, py / scale)}
                     if args.native_gpu and item.property("mediaKey") is not None and item.property("ready") and item.width() > 80 and abs(item.property("radius") - item.width() / 2) < 1 and fully_visible(item):
                         position = item.mapToScene(item.boundingRect().topLeft())
                         x, y = round(position.x() * scale), round(position.y() * scale)
