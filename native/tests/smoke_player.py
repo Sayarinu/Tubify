@@ -8,7 +8,7 @@ import time
 import traceback
 
 from PySide6.QtCore import QObject, QMetaObject, QPointF, QTimer, Qt
-from PySide6.QtGui import QAccessible, QColor, QGuiApplication, QImage
+from PySide6.QtGui import QAccessible, QColor, QGuiApplication, QImage, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtQml import QQmlProperty
 
@@ -308,6 +308,38 @@ def main():
                 assert not find("immersiveAlbum").property("linked")
                 canvas = find("immersiveArtwork").findChild(QObject, "coverCanvas")
                 assert canvas.property("canvasSource") == ""
+                # A video thumbnail (4:3 with black bars, like YouTube's hqdefault) fills a 16:9 frame instead of a square crop.
+                wide = QImage(480, 360, QImage.Format.Format_RGB32)
+                wide.fill(QColor("black"))
+                painter = QPainter(wide)
+                painter.fillRect(0, 45, 480, 270, QColor("#33aa55"))
+                painter.end()
+                assert wide.save(str(Path(folder) / "video.png"))
+                video = {**track, "videoId": "stage00000v", "thumbnail": (Path(folder) / "video.png").as_uri(), "largeThumbnail": ""}
+                player.playTracks([video])
+                cover = find("immersiveArtwork")
+                deadline = time.monotonic() + 2
+                while not cover.property("wide") and time.monotonic() < deadline:
+                    QTest.qWait(10)
+                settle()
+                assert cover.property("wide") and abs(cover.width() / cover.height() - 16 / 9) < 0.01, (cover.width(), cover.height())
+                assert cover.width() == find("expandedPlayer").property("videoWidth")
+                edge = window.grabWindow().pixelColor((cover.mapToScene(QPointF(cover.width() / 2, 4)) * window.devicePixelRatio()).toPoint())
+                assert edge.green() > 120, edge.name()
+                if options.output_dir:
+                    assert window.grabWindow().save(str(options.output_dir / "immersive-video.png"))
+                player.playTracks([track])
+                deadline = time.monotonic() + 2
+                while (cover.property("wide") or not cover.property("ready")) and time.monotonic() < deadline:
+                    QTest.qWait(10)
+                assert not cover.property("wide") and cover.width() == cover.height()
+                center = lambda: window.grabWindow().pixelColor((cover.mapToScene(QPointF(cover.width() / 2, cover.height() / 2)) * window.devicePixelRatio()).toPoint())
+                deadline = time.monotonic() + 2
+                while center().blue() < 180 and time.monotonic() < deadline:
+                    QTest.qWait(20)
+                assert center().blue() > 180, center().name()
+                if options.output_dir:
+                    assert window.grabWindow().save(str(options.output_dir / "immersive-square.png"))
                 # Collaborators share one centered line instead of stacking.
                 duet = {**track, "videoId": "stage000003", "artists": [{"name": "Gotts Street Park", "id": "UCfirst"}, {"name": "Olive Jones", "id": "UCsecond"}]}
                 player.playTracks([duet])
