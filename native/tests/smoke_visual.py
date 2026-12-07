@@ -32,6 +32,12 @@ def visual_items(item):
 def fully_visible(item):
     if not item.isVisible():
         return False
+    # Items drawn at no opacity, such as the hidden cover that preloads full-screen artwork, show nothing.
+    parent = item
+    while parent:
+        if parent.opacity() == 0:
+            return False
+        parent = parent.parentItem()
     # Pages run behind the floating player bar, which hides whatever it covers.
     root = item
     while root.parentItem():

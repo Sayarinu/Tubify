@@ -54,6 +54,21 @@ ApplicationWindow {
         sourceSize.width: size
         sourceSize.height: size
     }
+    // Load the playing song's full-screen artwork while the full-screen player is closed, so opening it
+    // shows the large cover at once instead of fetching it then. Sized like the stage's square cover in
+    // this window; it is never drawn, but stays visible so the cover asks for its large artwork.
+    Cover {
+        objectName: "stageArtworkPreload"
+        width: Math.max(80, Math.min(720, uiRoot.width - window.panelSpace - 48, uiRoot.height - window.playerInset - 200))
+        height: width
+        opacity: 0
+        enabled: false
+        Accessible.ignored: true
+        largeArtwork: true
+        media: playerState.currentTrack
+        source: playerState.currentTrack.largeThumbnail || playerState.currentTrack.thumbnail || ""
+        mediaKey: playerState.currentTrack.videoId || playerState.currentTrack.id || ""
+    }
     // The sidebar collapses to an icon rail when the full sidebar would leave the page in the compact breakpoint.
     // Measured with the saved widths, so collapsing never feeds back into the decision.
     readonly property bool wideNavigation: Theme.breakpoint(uiRoot.width - appState.sidebarWidth - (panelOpen ? appState.panelWidth + 2 * panelGap : 0)) !== "compact"
