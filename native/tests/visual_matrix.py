@@ -237,7 +237,9 @@ def check_player_bar(everything, active_popup):
     bounds = scene(bar).adjusted(-0.5, -0.5, 0.5, 0.5)
     label = lambda control: control.objectName() or control.property("tip") or control.metaObject().className()
     controls = [item for item in items(bar) if item is not bar and item.inherits("QQuickControl") and shown(item) and item.width() > 0]
-    problems = [f"player-bar control outside the bar: {label(control)}" for control in controls if not bounds.contains(scene(control))]
+    # The seek bar sits right above the bar, so it may reach up by its own height.
+    allowed = lambda control: bounds.adjusted(0, -control.height(), 0, 0) if control.objectName() == "playbackSeek" else bounds
+    problems = [f"player-bar control outside the bar: {label(control)}" for control in controls if not allowed(control).contains(scene(control))]
     buttons = [(control, scene(control), label(control)) for control in controls if control.inherits("QQuickAbstractButton")]
     return problems + [f"player-bar controls overlap: {first} / {second}" for first, second in overlaps(buttons, 1)]
 
