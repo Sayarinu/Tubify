@@ -71,7 +71,7 @@ def main():
                             assert bar.isVisible()
                             bounds = bar.mapRectToScene(bar.boundingRect())
                             assert bounds.left() >= 0 and bounds.right() <= size[0] + 0.1
-                            assert bounds.bottom() <= size[1] and bounds.height() > 0
+                            assert abs(bounds.bottom() - size[1]) < 0.1 and bounds.height() > 0, (bounds.getRect(), size)
                             # With a panel open the page keeps 480 px; it only gets less once the panel is down to its 280 px minimum.
                             if side_panel.isVisible():
                                 assert side_panel.width() >= 280

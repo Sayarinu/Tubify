@@ -10,7 +10,6 @@ Rectangle {
     function focusPanelToggle(name) { (root.overflow ? moreButton : name === "Lyrics" ? lyricsToggle : name === "NowPlaying" ? nowPlayingToggle : queueToggle).forceActiveFocus() }
     function focusImmersiveToggle() { immersiveToggle.forceActiveFocus() }
     height: 92
-    radius: Theme.radiusSurface
     color: themeState.surface
     readonly property bool sleepMenuOpen: sleepMenu.opened
     // As the bar narrows it drops controls in a fixed order, so it never wraps or clips:
@@ -166,7 +165,7 @@ Rectangle {
         id: progress
         objectName: "playbackSeek"
         x: 0; y: 0; width: root.width; height: 12
-        leftPadding: root.radius; rightPadding: root.radius; topPadding: 0; bottomPadding: 0
+        padding: 0
         fillColor: themeState.progressFill
         from: 0; to: 1; value: playerState.progress
         enabled: playerState.hasTrack; Accessible.name: "Playback position"

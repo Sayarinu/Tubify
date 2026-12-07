@@ -54,9 +54,9 @@ def main():
                         assert lyrics._active == (name == "Lyrics")
                         # The panel header no longer names the lyrics' source or offers Reload.
                         assert window.findChild(QObject, "lyricSource") is None and window.findChild(QObject, "lyricReload") is None
-                        # The card lines up with the player bar, and its header divider with the page's.
-                        assert panel.x() + panel.width() == bar.x() + bar.width() == size[0] - 12
-                        # The card runs behind the floating bar to the window's margin; its panes stop at the bar.
+                        # The card keeps its margin from the window edge; the bar spans the whole width.
+                        assert panel.x() + panel.width() == size[0] - 12 and bar.x() + bar.width() == size[0]
+                        # The card runs behind the bar to the window's margin; its panes stop at the bar.
                         assert panel.y() + panel.height() + 12 == size[1]
                         body = window.findChild(QObject, "panelPages")
                         assert body.mapToScene(QPointF(0, body.height())).y() == bar.y()

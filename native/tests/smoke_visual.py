@@ -479,10 +479,9 @@ def main():
                 assert not engine.property("qmlWarnings"), engine.property("qmlWarnings")
                 player_bar = window.findChild(QObject, "playerBar")
                 content = window.findChild(QObject, "pageContent")
-                # The bar floats with a 12 px margin in every view, the full-screen player included.
-                margin = 12
-                assert player_bar.x() == margin and player_bar.width() == window.width() - 2 * margin
-                assert player_bar.height() == 92 and player_bar.y() + 92 + margin == window.height()
+                # The bar is a square-cornered strip across the window's full width, flush with its bottom, in every view.
+                assert player_bar.x() == 0 and player_bar.width() == window.width() and player_bar.property("radius") == 0
+                assert player_bar.height() == 92 and player_bar.y() + 92 == window.height()
                 seek = window.findChild(QObject, "playbackSeek")
                 transport = window.findChild(QObject, "playerTransport")
                 assert not window.findChild(QObject, "playerLike") and not window.findChild(QObject, "playerDislike")
@@ -492,6 +491,7 @@ def main():
                 scene = lambda item: item.mapRectToScene(item.boundingRect())
                 bar_rect, seek_rect, transport_rect = scene(player_bar), scene(seek), scene(transport)
                 assert (seek_rect.left(), seek_rect.top(), seek_rect.width()) == (bar_rect.left(), bar_rect.top(), bar_rect.width())
+                assert seek.property("leftPadding") == 0 and seek.property("rightPadding") == 0
                 assert abs(transport_rect.center().y() - bar_rect.center().y()) <= 1, (transport_rect.getRect(), bar_rect.getRect())
                 assert seek_rect.bottom() <= transport_rect.top()
                 assert seek.property("fillColor").name().upper() == theme_state.progressFill
