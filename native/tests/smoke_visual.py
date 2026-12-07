@@ -487,10 +487,12 @@ def main():
                 assert not window.findChild(QObject, "playerLike") and not window.findChild(QObject, "playerDislike")
                 # Times show only above the cursor on the seek bar, not in the bar.
                 assert seek and transport and not window.findChild(QObject, "playbackElapsed") and not window.findChild(QObject, "playbackDuration")
-                # The seek bar spans the bar's top edge; the transport sits centered on the bar.
+                # The seek bar sits right above the bar across its full width; the transport sits centered on the bar.
                 scene = lambda item: item.mapRectToScene(item.boundingRect())
                 bar_rect, seek_rect, transport_rect = scene(player_bar), scene(seek), scene(transport)
-                assert (seek_rect.left(), seek_rect.top(), seek_rect.width()) == (bar_rect.left(), bar_rect.top(), bar_rect.width())
+                assert (seek_rect.left(), seek_rect.width()) == (bar_rect.left(), bar_rect.width())
+                track_bottom = seek_rect.top() + seek.property("topPadding") + seek.property("availableHeight") / 2 + 2
+                assert track_bottom == bar_rect.top(), (track_bottom, bar_rect.top())
                 assert seek.property("leftPadding") == 0 and seek.property("rightPadding") == 0
                 assert abs(transport_rect.center().y() - bar_rect.center().y()) <= 1, (transport_rect.getRect(), bar_rect.getRect())
                 assert seek_rect.bottom() <= transport_rect.top()

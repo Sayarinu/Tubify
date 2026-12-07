@@ -164,7 +164,8 @@ Rectangle {
     AccentSlider {
         id: progress
         objectName: "playbackSeek"
-        x: 0; y: 0; width: root.width; height: 12
+        // Sits right above the bar: the 4 px track's bottom meets the bar's top edge, and the handle rides above it.
+        x: 0; y: -8; width: root.width; height: 12
         padding: 0
         fillColor: themeState.progressFill
         from: 0; to: 1; value: playerState.progress
