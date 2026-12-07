@@ -104,6 +104,15 @@ Rectangle {
     property color accent: themeState.selected
     property string failedSource: ""
     readonly property bool ready: artwork.status === Image.Ready || artwork.status === Image.Loading && artwork.hasImage
+    // Width over height of the artwork shown, or of its preview while it loads. It is measured once an
+    // image arrives, after the change that loaded it, because a parent that sizes the cover from it also
+    // changes which source and decode size the image asks for.
+    property real artworkAspect: 1
+    function measureAspect() {
+        var image = artwork.status === Image.Ready ? artwork : preview.status === Image.Ready ? preview : null
+        if (image && image.implicitHeight > 0) artworkAspect = image.implicitWidth / image.implicitHeight
+        else if (artwork.status === Image.Null || artwork.status === Image.Error) artworkAspect = 1
+    }
     readonly property real pixelRatio: Screen.devicePixelRatio * appState.uiScaleFactor
     // GPU renderers round corners in one shader pass; the software renderer uses the Canvas below.
     readonly property bool shaderRounded: root.radius > 0 && GraphicsInfo.api !== GraphicsInfo.Software && roundedArtwork.status !== ShaderEffect.Error
@@ -123,7 +132,10 @@ Rectangle {
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
         sourceSize: artwork.sourceSize
-        onStatusChanged: if (softwareMask.active) paintAfterLoad.restart()
+        onStatusChanged: {
+            Qt.callLater(root.measureAspect)
+            if (softwareMask.active) paintAfterLoad.restart()
+        }
     }
     RoundedImage {
         objectName: "coverPreviewRounded"
@@ -157,6 +169,7 @@ Rectangle {
         onStatusChanged: {
             if (status === Image.Ready) hasImage = true
             if (status === Image.Error) root.failedSource = source.toString()
+            Qt.callLater(root.measureAspect)
             root.sampleArtwork()
             if (softwareMask.active) paintAfterLoad.restart()
         }

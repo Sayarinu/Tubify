@@ -67,9 +67,12 @@ Item {
         }
         Cover {
             objectName: "immersiveArtwork"
+            // Video thumbnails are wide, often with black bars above and below; they fill the
+            // video stage's 16:9 frame instead of being cropped to a square.
+            readonly property bool wide: artworkAspect > 1.2
             anchors.horizontalCenter: parent.horizontalCenter
             visible: !root.videoShown
-            width: root.coverSize; height: width; radius: Theme.radiusArt
+            width: wide ? root.videoWidth : root.coverSize; height: wide ? width * 9 / 16 : width; radius: Theme.radiusArt
             largeArtwork: true
             media: root.track
             source: root.track.largeThumbnail || root.track.thumbnail || ""
