@@ -7,7 +7,7 @@ import tempfile
 import time
 import traceback
 
-from PySide6.QtCore import QObject, QMetaObject, QPointF, QTimer, Qt
+from PySide6.QtCore import Q_ARG, Q_RETURN_ARG, QObject, QMetaObject, QPointF, QTimer, Qt
 from PySide6.QtGui import QAccessible, QColor, QGuiApplication, QImage, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtQml import QQmlProperty
@@ -333,6 +333,15 @@ def main():
                 assert edge.green() > 120, edge.name()
                 if options.output_dir:
                     assert window.grabWindow().save(str(options.output_dir / "immersive-video.png"))
+                # Square covers show the whole wide image, with the cover's background above and below.
+                bar_cover = find("playerBarCover")
+                bar_art = bar_cover.findChild(QObject, "coverArtwork")
+                assert bar_art.property("paintedWidth") == bar_cover.width() and abs(bar_art.property("paintedHeight") - bar_cover.width() * 0.75) < 1
+                # YouTube's 4:3 thumbnails with black bars give way to the same video's 16:9 thumbnail.
+                unboxed = lambda url, pixels: QMetaObject.invokeMethod(bar_cover, "unboxed", Q_RETURN_ARG("QVariant"), Q_ARG("QVariant", url), Q_ARG("QVariant", pixels))
+                assert unboxed("https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg?sqp=x&rs=y", 120) == "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg"
+                assert unboxed("https://i9.ytimg.com/vi_webp/abcdefghijk/sddefault.webp", 1080) == "https://i.ytimg.com/vi/abcdefghijk/hq720.jpg"
+                assert unboxed("https://i.ytimg.com/vi/abcdefghijk/hq720.jpg", 1080) == "" and unboxed("https://lh3.googleusercontent.com/x=w120-h120", 120) == ""
                 player.playTracks([track])
                 deadline = time.monotonic() + 2
                 while (cover.property("wide") or not cover.property("ready")) and time.monotonic() < deadline:
