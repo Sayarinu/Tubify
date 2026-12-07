@@ -27,7 +27,8 @@ Item {
     Component.onCompleted: playerState.setVideoSurface(visible)
     Component.onDestruction: playerState.setVideoSurface(false)
     onVisibleChanged: playerState.setVideoSurface(visible)
-    function focusStage() { title.forceActiveFocus() }
+    // The stage takes focus, not its title: a focused link draws as hovered. Tab reaches the title next.
+    function focusStage() { root.forceActiveFocus() }
 
     Rectangle {
         objectName: "immersiveBackground"
