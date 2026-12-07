@@ -343,11 +343,13 @@ def main():
                 bar_cover = find("playerBarCover")
                 bar_art = bar_cover.findChild(QObject, "coverArtwork")
                 assert bar_art.property("paintedWidth") == bar_cover.width() and abs(bar_art.property("paintedHeight") - bar_cover.width() * 0.75) < 1
-                # YouTube's 4:3 thumbnails with black bars give way to the same video's 16:9 thumbnail.
-                unboxed = lambda url, pixels: QMetaObject.invokeMethod(bar_cover, "unboxed", Q_RETURN_ARG("QVariant"), Q_ARG("QVariant", url), Q_ARG("QVariant", pixels))
-                assert unboxed("https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg?sqp=x&rs=y", 120) == "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg"
-                assert unboxed("https://i9.ytimg.com/vi_webp/abcdefghijk/sddefault.webp", 1080) == "https://i.ytimg.com/vi/abcdefghijk/hq720.jpg"
-                assert unboxed("https://i.ytimg.com/vi/abcdefghijk/hq720.jpg", 1080) == "" and unboxed("https://lh3.googleusercontent.com/x=w120-h120", 120) == ""
+                # Any YouTube video thumbnail gives way to the same video's whole frame: 4:3 ones carry black bars,
+                # and signed sizes can be crops (this sqp asks for x 213-1066, y 120-600 of the 1280x720 frame).
+                whole = lambda url, pixels: QMetaObject.invokeMethod(bar_cover, "fullFrame", Q_RETURN_ARG("QVariant"), Q_ARG("QVariant", url), Q_ARG("QVariant", pixels))
+                assert whole("https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg?sqp=x&rs=y", 120) == "https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg"
+                assert whole("https://i9.ytimg.com/vi_webp/abcdefghijk/sddefault.webp", 1080) == "https://i.ytimg.com/vi/abcdefghijk/hq720.jpg"
+                assert whole("https://i.ytimg.com/vi/abcdefghijk/hq720.jpg?sqp=-oaymwEXCNUGEOADIAQqCwjVARCqCBh4INgESFo&rs=z", 1080) == "https://i.ytimg.com/vi/abcdefghijk/hq720.jpg"
+                assert whole("https://i.ytimg.com/vi/abcdefghijk/hq720.jpg", 1080) == "" and whole("https://lh3.googleusercontent.com/x=w120-h120", 120) == ""
                 player.playTracks([track])
                 deadline = time.monotonic() + 2
                 while (cover.property("wide") or not cover.property("ready")) and time.monotonic() < deadline:

@@ -25,6 +25,38 @@ def bucket(pixels):
     return next(size for size in SIZE_BUCKETS if size >= pixels)
 
 
+# Signed YouTube thumbnails carry their size, and sometimes a crop of the frame, in the sqp parameter:
+# "-oaymw" encodes the bytes FA 86 B2 9B 01, then a message whose field 5 is a crop rectangle.
+YOUTUBE_SQP = re.compile(r"^https://i\d?\.ytimg\.com/vi(?:_webp)?/[A-Za-z0-9_-]{11}/[A-Za-z0-9_]+\.(?:jpg|webp)\?(?:.*&)?sqp=([A-Za-z0-9_-]+)")
+
+
+def _cropped(url):
+    """Whether a signed YouTube thumbnail shows a crop of the video frame rather than all of it."""
+    match = YOUTUBE_SQP.match(url)
+    if not match:
+        return False
+    try:
+        data = base64.urlsafe_b64decode(match.group(1) + "=" * (-len(match.group(1)) % 4))
+        if data[:5] != b"\xfa\x86\xb2\x9b\x01":
+            return False
+        length, index = _varint(data, 5)
+        end = min(len(data), index + length)
+        while index < end:
+            key, index = _varint(data, index)
+            if key >> 3 == 5:
+                return True
+            if key & 7 == 0:
+                _, index = _varint(data, index)
+            elif key & 7 == 2:
+                size, index = _varint(data, index)
+                index += size
+            else:
+                return False
+    except (binascii.Error, ValueError, IndexError):
+        return False
+    return False
+
+
 def variants(value):
     if isinstance(value, dict):
         value = value.get("thumbnails", [])
@@ -35,7 +67,7 @@ def variants(value):
         if not isinstance(row, dict):
             continue
         url = row.get("url")
-        if not isinstance(url, str) or len(url) > 8192:
+        if not isinstance(url, str) or len(url) > 8192 or _cropped(url):
             continue
         try:
             parsed = urlsplit(url)

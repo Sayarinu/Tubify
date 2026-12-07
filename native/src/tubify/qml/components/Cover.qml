@@ -54,11 +54,14 @@ Rectangle {
         }
         return prefix + head + code.slice(8)
     }
-    // YouTube's default, hqdefault and sddefault video thumbnails are 4:3 with the 16:9 picture between
-    // black bars. Every video also has mqdefault (320x180) and most have hq720 (1280x720) without them.
-    function unboxed(url, pixels) {
-        var match = /^https:\/\/i\d?\.ytimg\.com\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\/(?:default|hqdefault|sddefault)\.(?:jpg|webp)(?:\?.*)?$/.exec(url || "")
-        return match ? "https://i.ytimg.com/vi/" + match[1] + (pixels > 320 ? "/hq720.jpg" : "/mqdefault.jpg") : ""
+    // A video's whole frame, for any YouTube video thumbnail. The 4:3 names (default, hqdefault, sddefault)
+    // put the picture between black bars, and the signed sizes YouTube Music hands out can carry a crop in
+    // their sqp parameter. Every video has mqdefault (320x180) and most have hq720 (1280x720) whole.
+    function fullFrame(url, pixels) {
+        var match = /^https:\/\/i\d?\.ytimg\.com\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\/[A-Za-z0-9_]+\.(?:jpg|webp)(?:\?.*)?$/.exec(url || "")
+        if (!match) return ""
+        var whole = "https://i.ytimg.com/vi/" + match[1] + (pixels > 320 ? "/hq720.jpg" : "/mqdefault.jpg")
+        return whole !== url ? whole : ""
     }
     readonly property string displaySource: sharpSource !== failedSource ? sharpSource : source
     onPhysicalSizeChanged: requestUpgrade(true)
@@ -136,7 +139,7 @@ Rectangle {
         anchors.fill: parent
         readonly property bool showing: root.largeArtwork && status === Image.Ready && artwork.opacity < 1
         visible: showing && !softwareMask.active && !root.shaderRounded
-        source: root.unboxed(root.previewSource, 0) || root.previewSource
+        source: root.fullFrame(root.previewSource, 0) || root.previewSource
         asynchronous: true
         fillMode: root.fillMode
         sourceSize: artwork.sourceSize
@@ -169,9 +172,9 @@ Rectangle {
             var preferred = root.largeArtwork ? downloadsState.artworkSource(root.media, root.physicalSize) : ""
             return preferred && preferred !== root.failedSource ? preferred : root.displaySource
         }
-        // The barless thumbnail when there is one; if it is missing, the chosen one, bars and all.
-        readonly property string barless: root.unboxed(chosen, root.physicalSize)
-        source: barless && barless !== root.failedSource ? barless : chosen
+        // The video's whole frame when it has one; if that is missing, the chosen thumbnail as it is.
+        readonly property string whole: root.fullFrame(chosen, root.physicalSize)
+        source: whole && whole !== root.failedSource ? whole : chosen
         retainWhileLoading: true
         // Artwork fades in over the preview or accent placeholder rather than popping in. It leaves at
         // once, so a cover recycled for another item never shows the previous artwork fading out.

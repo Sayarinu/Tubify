@@ -82,3 +82,15 @@ def test_mix_artwork_is_resized_like_google_artwork():
     assert with_resized(values, 500) == values
     # An address that isn't a well-formed mix cover is left alone.
     assert resized([{"url": "https://music.youtube.com/image/mixart?r=bm90LWEtbWl4", "width": 600, "height": 600}], 1000) == []
+
+
+def test_cropped_youtube_thumbnails_are_never_chosen():
+    from tubify.artwork.artwork_sources import choose, variants
+
+    base = "https://i.ytimg.com/vi/iYh-L-M8wQM/hq720.jpg?sqp="
+    # YouTube Music's player hands out this 853x480 crop (x 213-1066, y 120-600 of the frame) beside
+    # an 853x479 rendering of the whole frame; the crop used to win by a pixel.
+    whole = {"url": base + "-oaymwEKCNUGEN8DIABIWg&rs=a", "width": 853, "height": 479}
+    crop = {"url": base + "-oaymwEXCNUGEOADIAQqCwjVARCqCBh4INgESFo&rs=b", "width": 853, "height": 480}
+    assert variants([whole, crop]) == [whole]
+    assert choose([whole, crop], 1080) == whole
