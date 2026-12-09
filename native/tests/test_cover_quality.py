@@ -247,3 +247,43 @@ print('ok')
     env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software", "QT_SCALE_FACTOR": "1", "PYTHONPATH": str(Path(__file__).parents[1] / "src")}
     result = subprocess.run([sys.executable, "-c", script, str(tmp_path)], env=env, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0 and "ok" in result.stdout, result.stdout + result.stderr
+
+
+def test_cover_stops_when_every_artwork_address_fails(tmp_path):
+    script = r'''
+from pathlib import Path
+import sys
+from PySide6.QtCore import QObject, QUrl, Slot
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtTest import QTest
+from tubify.downloads.download_view import DownloadView
+from tubify.theme import ThemeState
+from tubify.shell import ShellController
+from tubify.app import PACKAGE
+app = QGuiApplication([])
+root = Path(sys.argv[1])
+class QuietDownloads(DownloadView):
+    @Slot("QVariantMap", int, bool)
+    def ensureArtwork(self, media, pixels, retry):
+        pass
+downloads = QuietDownloads(root, fixture=True)
+downloads._artwork['abcdefghijk'] = (root / 'missing-small.png').as_uri()
+downloads._large_artwork['abcdefghijk'] = {'url': (root / 'missing-large.png').as_uri(), 'width': 1200, 'height': 1200}
+engine = QQmlApplicationEngine()
+shell, theme = ShellController(root / 'shell.ini'), ThemeState(root / 'theme.ini')
+engine.rootContext().setContextProperty('appState', shell)
+engine.rootContext().setContextProperty('downloadsState', downloads)
+engine.rootContext().setContextProperty('themeState', theme)
+engine.loadData(b'import QtQuick\nimport QtQuick.Window\nimport "."\nWindow { visible: true; width: 400; height: 400; Cover { objectName: "cover"; width: 300; height: 300; largeArtwork: true; mediaKey: "abcdefghijk"; media: ({videoId: "abcdefghijk"}) } }', QUrl.fromLocalFile(str(PACKAGE / 'qml' / 'components' / 'test.qml')))
+window = engine.rootObjects()[0]
+art = window.findChild(QObject, 'cover').findChild(QObject, 'coverArtwork')
+tried = []
+art.sourceChanged.connect(lambda: tried.append(art.property('source').toString()))
+QTest.qWait(1000)
+assert len(tried) <= 3, (len(tried), tried[:6])
+print('ok')
+'''
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software", "QT_SCALE_FACTOR": "1", "PYTHONPATH": str(Path(__file__).parents[1] / "src")}
+    result = subprocess.run([sys.executable, "-c", script, str(tmp_path)], env=env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0 and "ok" in result.stdout, result.stdout + result.stderr[-2000:]

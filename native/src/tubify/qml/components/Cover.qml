@@ -63,9 +63,9 @@ Rectangle {
         var whole = "https://i.ytimg.com/vi/" + match[1] + (pixels > 320 ? "/hq720.jpg" : "/mqdefault.jpg")
         return whole !== url ? whole : ""
     }
-    readonly property string displaySource: sharpSource !== failedSource ? sharpSource : source
+    readonly property string displaySource: !hasFailed(sharpSource) ? sharpSource : source
     onPhysicalSizeChanged: requestUpgrade(true)
-    onMediaChanged: { failedSource = ""; requestUpgrade(true) }
+    onMediaChanged: { failedSource = ""; failedSources = ({}); requestUpgrade(true) }
     onMediaKeyChanged: {
         if (artwork) artwork.hasImage = false
         if (softwareMask) softwareMask.resetForMedia()
@@ -114,6 +114,16 @@ Rectangle {
     property string placeholder: "music"
     property color accent: themeState.selected
     property string failedSource: ""
+    // Every address that failed for this song, so a cover never goes back to one: with only the last
+    // failure remembered, two failing addresses were tried in turn without end.
+    property var failedSources: ({})
+    onFailedSourceChanged: {
+        if (!failedSource || failedSources[failedSource]) return
+        var failed = Object.assign({}, failedSources)
+        failed[failedSource] = true
+        failedSources = failed
+    }
+    function hasFailed(url) { return !!failedSources[url] }
     readonly property bool ready: artwork.status === Image.Ready || artwork.status === Image.Loading && artwork.hasImage
     // Width over height of the artwork shown, or of its preview while it loads. It is measured once an
     // image arrives, after the change that loaded it, because a parent that sizes the cover from it also
@@ -167,14 +177,14 @@ Rectangle {
             downloadsState.artworkRevision
             var cached = downloadsState.artworkFor(root.mediaKey)
             var large = root.largeArtwork ? downloadsState.largeArtworkFor(root.mediaKey) : null
-            if (large && large.url && large.url !== root.failedSource) return large.url
-            if (cached) return cached
+            if (large && large.url && !root.hasFailed(large.url)) return large.url
+            if (cached && !root.hasFailed(cached)) return cached
             var preferred = root.largeArtwork ? downloadsState.artworkSource(root.media, root.physicalSize) : ""
-            return preferred && preferred !== root.failedSource ? preferred : root.displaySource
+            return preferred && !root.hasFailed(preferred) ? preferred : root.displaySource
         }
         // The video's whole frame when it has one; if that is missing, the chosen thumbnail as it is.
         readonly property string whole: root.fullFrame(chosen, root.physicalSize)
-        source: whole && whole !== root.failedSource ? whole : chosen
+        source: whole && !root.hasFailed(whole) ? whole : chosen
         retainWhileLoading: true
         // Artwork fades in over the preview or accent placeholder rather than popping in. It leaves at
         // once, so a cover recycled for another item never shows the previous artwork fading out.
