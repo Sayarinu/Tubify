@@ -131,7 +131,12 @@ Rectangle {
     property real artworkAspect: 1
     function measureAspect() {
         var image = artwork.status === Image.Ready ? artwork : preview.status === Image.Ready ? preview : null
-        if (image && image.implicitHeight > 0) artworkAspect = image.implicitWidth / image.implicitHeight
+        if (image && image.implicitHeight > 0) {
+            // A decode rounds each side to a whole pixel, so a box sized from the shape can measure it a
+            // little differently every time and never settle. Changes within that rounding are ignored.
+            var measured = image.implicitWidth / image.implicitHeight
+            if (Math.abs(measured / artworkAspect - 1) > 2 / Math.min(image.implicitWidth, image.implicitHeight)) artworkAspect = measured
+        }
         else if (artwork.status === Image.Null || artwork.status === Image.Error) artworkAspect = 1
     }
     readonly property real pixelRatio: Screen.devicePixelRatio * appState.uiScaleFactor

@@ -332,3 +332,45 @@ print('ok')
     env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software", "QT_SCALE_FACTOR": "1", "PYTHONPATH": str(Path(__file__).parents[1] / "src")}
     result = subprocess.run([sys.executable, "-c", script, str(tmp_path)], env=env, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0 and "ok" in result.stdout, result.stdout + result.stderr[-2000:]
+
+
+@pytest.mark.parametrize("scale, image_size, box", [("1.5", (2048, 1999), (1000, 600)), ("1.25", (1080, 1350), (853, 517))])
+def test_full_screen_cover_settles_on_one_shape(tmp_path, scale, image_size, box):
+    # Sized like the full-screen cover: the box follows the decoded shape and the decode follows the box.
+    script = r'''
+from pathlib import Path
+import sys
+from PySide6.QtCore import QObject, QUrl
+from PySide6.QtGui import QGuiApplication, QImage
+from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtTest import QTest
+from tubify.downloads.download_view import DownloadView
+from tubify.theme import ThemeState
+from tubify.shell import ShellController
+from tubify.app import PACKAGE
+app = QGuiApplication([])
+root = Path(sys.argv[1])
+image_width, image_height, box_width, box_height = map(int, sys.argv[2:6])
+image = QImage(image_width, image_height, QImage.Format.Format_RGB32)
+image.fill(0xFF2A6F97)
+assert image.save(str(root / 'art.png'))
+downloads = DownloadView(root, fixture=True)
+shell, theme = ShellController(root / 'shell.ini'), ThemeState(root / 'theme.ini')
+engine = QQmlApplicationEngine()
+engine.rootContext().setContextProperty('appState', shell)
+engine.rootContext().setContextProperty('downloadsState', downloads)
+engine.rootContext().setContextProperty('themeState', theme)
+engine.rootContext().setContextProperty('art', (root / 'art.png').as_uri())
+engine.loadData(('import QtQuick\nimport QtQuick.Window\nimport "."\nWindow { visible: true; width: 1400; height: 800; Cover { objectName: "cover"; property int changes: 0; onArtworkAspectChanged: changes++; width: Math.min(%d, %d * artworkAspect); height: width / artworkAspect; source: art } }' % (box_width, box_height)).encode(), QUrl.fromLocalFile(str(PACKAGE / 'qml' / 'components' / 'test.qml')))
+window = engine.rootObjects()[0]
+cover = window.findChild(QObject, 'cover')
+QTest.qWait(1500)
+settled = cover.property('changes')
+QTest.qWait(1500)
+assert cover.property('changes') == settled, (settled, cover.property('changes'))
+assert abs(cover.property('artworkAspect') - image_width / image_height) < 0.01, cover.property('artworkAspect')
+print('ok')
+'''
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software", "QT_SCALE_FACTOR": scale, "PYTHONPATH": str(Path(__file__).parents[1] / "src")}
+    result = subprocess.run([sys.executable, "-c", script, str(tmp_path), *map(str, image_size + box)], env=env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0 and "ok" in result.stdout, result.stdout + result.stderr[-2000:]
