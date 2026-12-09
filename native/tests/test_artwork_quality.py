@@ -178,3 +178,24 @@ def test_streamed_song_with_resizable_artwork_needs_no_worker(tmp_path, monkeypa
     view.ensureArtwork({**resizable, "videoId": "lmnopqrstuv"}, 900)
     assert len(worker.requests) == 2
     view.close()
+
+
+def test_covers_of_different_sizes_settle_on_one_artwork_request(tmp_path, monkeypatch):
+    from tubify.downloads import download_view
+    from test_playback import FakeWorker
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker = FakeWorker()
+    monkeypatch.setattr(download_view, "Worker", lambda *args, **kwargs: worker)
+    view = download_view.DownloadView(tmp_path, fixture=True)
+    view.fixture = False
+    media = {"videoId": VIDEO, "thumbnail": "https://i.ytimg.com/vi/abcdefghijk/sddefault.jpg"}
+    # The hidden preload cover and the full-screen cover ask again whenever artwork changes, as Cover.qml does.
+    sizes = [523, 704]
+    view.artworkChanged.connect(lambda: [view.ensureArtwork(media, pixels) for pixels in sizes])
+    for pixels in sizes:
+        view.ensureArtwork(media, pixels, True)
+    for _ in range(5):
+        worker.succeeded.emit(len(worker.requests), {"videoId": VIDEO, "url": "https://i.ytimg.com/vi/abcdefghijk/hq720.jpg", "width": 1280, "height": 720})
+    assert len(worker.requests) == 2
+    assert worker.requests[-1][1]["pixels"] == 704
+    view.close()
