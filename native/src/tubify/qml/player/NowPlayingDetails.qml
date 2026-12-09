@@ -10,17 +10,26 @@ Column {
     readonly property var track: playerState.currentTrack
     readonly property var artists: track.artists && track.artists.length ? track.artists : []
     spacing: Theme.space3
-    Cover {
-        objectName: "queueNowPlayingArtwork"
-        width: parent.width; height: width; radius: Theme.radiusArt
-        largeArtwork: true
-        media: root.track
-        source: root.track.largeThumbnail || root.track.thumbnail || ""
-        mediaKey: root.track.videoId || root.track.id || ""
-        Accessible.role: Accessible.Graphic
-        Accessible.name: "Artwork for " + (root.track.title || "current song")
-        // The player bar's More button is the visible entry; right-click is a shortcut to the same menu.
-        MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: appState.showMenu(root.track, {nowPlaying: true}) }
+    // Wide artwork shortens its slot to its own shape, up to 16:9. The slot eases to the new height
+    // while the cover takes it at once, so the cover never decodes again at each step.
+    Item {
+        width: parent.width
+        height: Math.round(width / Math.min(Math.max(nowPlayingArtwork.artworkAspect, 1), 16 / 9))
+        clip: true
+        Behavior on height { enabled: !appState.reducedMotion; NumberAnimation { duration: Theme.motionMedium; easing.type: Easing.OutCubic } }
+        Cover {
+            id: nowPlayingArtwork
+            objectName: "queueNowPlayingArtwork"
+            width: parent.width; height: Math.round(width / Math.min(Math.max(artworkAspect, 1), 16 / 9)); radius: Theme.radiusArt
+            largeArtwork: true
+            media: root.track
+            source: root.track.largeThumbnail || root.track.thumbnail || ""
+            mediaKey: root.track.videoId || root.track.id || ""
+            Accessible.role: Accessible.Graphic
+            Accessible.name: "Artwork for " + (root.track.title || "current song")
+            // The player bar's More button is the visible entry; right-click is a shortcut to the same menu.
+            MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: appState.showMenu(root.track, {nowPlaying: true}) }
+        }
     }
     Column {
         width: parent.width

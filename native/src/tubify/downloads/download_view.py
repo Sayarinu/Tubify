@@ -320,10 +320,15 @@ class DownloadView(QObject):
             # artworkSource already gives QML this exact resizable URL; the worker would
             # only start a process to return the same answer.
             return
-        signature = (pixels, self._allow_network, json.dumps(media_variants(media), sort_keys=True), self._artwork.get(video_id, ""))
-        if self._artwork_attempts.get(video_id) == signature:
+        inputs = (self._allow_network, json.dumps(media_variants(media), sort_keys=True), self._artwork.get(video_id, ""))
+        previous = self._artwork_attempts.get(video_id)
+        if previous and previous[1:] == inputs and previous[0] >= pixels:
+            # Covers of different sizes all ask again when artwork changes; the largest request
+            # already serves the smaller ones, and asking for each in turn never settled.
             if not retry or time.monotonic() - self._artwork_times.get(video_id, 0) < 30:
                 return
+            pixels = previous[0]
+        signature = (pixels,) + inputs
         if not self.artwork_worker:
             # Kept for a minute so consecutive songs do not each pay a process start.
             self.artwork_worker = Worker(self, idle_ms=60000)

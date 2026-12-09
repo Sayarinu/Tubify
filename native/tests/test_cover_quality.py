@@ -247,3 +247,88 @@ print('ok')
     env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software", "QT_SCALE_FACTOR": "1", "PYTHONPATH": str(Path(__file__).parents[1] / "src")}
     result = subprocess.run([sys.executable, "-c", script, str(tmp_path)], env=env, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0 and "ok" in result.stdout, result.stdout + result.stderr
+
+
+def test_cover_stops_when_every_artwork_address_fails(tmp_path):
+    script = r'''
+from pathlib import Path
+import sys
+from PySide6.QtCore import QObject, QUrl, Slot
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtTest import QTest
+from tubify.downloads.download_view import DownloadView
+from tubify.theme import ThemeState
+from tubify.shell import ShellController
+from tubify.app import PACKAGE
+app = QGuiApplication([])
+root = Path(sys.argv[1])
+class QuietDownloads(DownloadView):
+    @Slot("QVariantMap", int, bool)
+    def ensureArtwork(self, media, pixels, retry):
+        pass
+downloads = QuietDownloads(root, fixture=True)
+downloads._artwork['abcdefghijk'] = (root / 'missing-small.png').as_uri()
+downloads._large_artwork['abcdefghijk'] = {'url': (root / 'missing-large.png').as_uri(), 'width': 1200, 'height': 1200}
+engine = QQmlApplicationEngine()
+shell, theme = ShellController(root / 'shell.ini'), ThemeState(root / 'theme.ini')
+engine.rootContext().setContextProperty('appState', shell)
+engine.rootContext().setContextProperty('downloadsState', downloads)
+engine.rootContext().setContextProperty('themeState', theme)
+engine.loadData(b'import QtQuick\nimport QtQuick.Window\nimport "."\nWindow { visible: true; width: 400; height: 400; Cover { objectName: "cover"; width: 300; height: 300; largeArtwork: true; mediaKey: "abcdefghijk"; media: ({videoId: "abcdefghijk"}) } }', QUrl.fromLocalFile(str(PACKAGE / 'qml' / 'components' / 'test.qml')))
+window = engine.rootObjects()[0]
+art = window.findChild(QObject, 'cover').findChild(QObject, 'coverArtwork')
+tried = []
+art.sourceChanged.connect(lambda: tried.append(art.property('source').toString()))
+QTest.qWait(1000)
+assert len(tried) <= 3, (len(tried), tried[:6])
+print('ok')
+'''
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software", "QT_SCALE_FACTOR": "1", "PYTHONPATH": str(Path(__file__).parents[1] / "src")}
+    result = subprocess.run([sys.executable, "-c", script, str(tmp_path)], env=env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0 and "ok" in result.stdout, result.stdout + result.stderr[-2000:]
+
+
+def test_artwork_takes_its_own_shape_inside_the_cover_box(tmp_path):
+    script = r'''
+from pathlib import Path
+import sys
+import time
+from PySide6.QtCore import QObject, QUrl
+from PySide6.QtGui import QGuiApplication, QImage
+from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtTest import QTest
+from tubify.downloads.download_view import DownloadView
+from tubify.theme import ThemeState
+from tubify.shell import ShellController
+from tubify.app import PACKAGE
+app = QGuiApplication([])
+root = Path(sys.argv[1])
+image = QImage(1280, 720, QImage.Format.Format_RGB32)
+image.fill(0xFF2A6F97)
+assert image.save(str(root / 'wide.png'))
+downloads = DownloadView(root, fixture=True)
+shell, theme = ShellController(root / 'shell.ini'), ThemeState(root / 'theme.ini')
+engine = QQmlApplicationEngine()
+engine.rootContext().setContextProperty('appState', shell)
+engine.rootContext().setContextProperty('downloadsState', downloads)
+engine.rootContext().setContextProperty('themeState', theme)
+engine.rootContext().setContextProperty('wideArt', (root / 'wide.png').as_uri())
+engine.loadData(b'import QtQuick\nimport QtQuick.Window\nimport "."\nWindow { visible: true; width: 700; height: 400; Cover { objectName: "card"; width: 320; height: 320; source: wideArt; verticalAlignment: Qt.AlignBottom; horizontalAlignment: Qt.AlignLeft; Rectangle { objectName: "overlay"; anchors.fill: parent } } Cover { objectName: "round"; x: 340; width: 320; height: 320; radius: 160; source: wideArt } }', QUrl.fromLocalFile(str(PACKAGE / 'qml' / 'components' / 'test.qml')))
+window = engine.rootObjects()[0]
+card, round_cover = window.findChild(QObject, 'card'), window.findChild(QObject, 'round')
+deadline = time.monotonic() + 3
+while abs(card.property('artworkAspect') - 16 / 9) > 0.01 and time.monotonic() < deadline:
+    QTest.qWait(10)
+frame = card.findChild(QObject, 'coverFrame')
+geometry = [round(frame.property(name)) for name in ('x', 'y', 'width', 'height')]
+assert geometry == [0, 140, 320, 180], geometry
+overlay = card.findChild(QObject, 'overlay')
+assert round(overlay.property('height')) == 180, overlay.property('height')
+round_frame = round_cover.findChild(QObject, 'coverFrame')
+assert [round(round_frame.property(name)) for name in ('width', 'height')] == [320, 320]
+print('ok')
+'''
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software", "QT_SCALE_FACTOR": "1", "PYTHONPATH": str(Path(__file__).parents[1] / "src")}
+    result = subprocess.run([sys.executable, "-c", script, str(tmp_path)], env=env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0 and "ok" in result.stdout, result.stdout + result.stderr[-2000:]
