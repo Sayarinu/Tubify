@@ -57,7 +57,8 @@ FocusScope {
     }
     // Keyboard focus rings the artwork rather than a frame around the whole card.
     Rectangle {
-        anchors.fill: cover; anchors.margins: -Theme.space1
+        x: cover.x + cover.artX - Theme.space1; y: cover.y + cover.artY - Theme.space1
+        width: cover.artWidth + 2 * Theme.space1; height: cover.artHeight + 2 * Theme.space1
         radius: cover.radius + Theme.space1
         color: "transparent"; border.width: 2; border.color: themeState.accent
         visible: root.keyboardFocus
@@ -67,6 +68,10 @@ FocusScope {
         width: root.width
         height: width
         radius: root.artist ? width / 2 : Theme.radiusArt
+        // Wide artwork sits on the title, so titles along a shelf stay in one line, and narrow artwork
+        // starts where the title does.
+        verticalAlignment: Qt.AlignBottom
+        horizontalAlignment: Qt.AlignLeft
         placeholder: root.artist ? "profile" : "music"
         source: root.media.thumbnail || ""
         mediaKey: root.album || root.media.kind === "playlist" ? root.media.kind + ":" + root.media.id : root.media.videoId || root.media.id || ""

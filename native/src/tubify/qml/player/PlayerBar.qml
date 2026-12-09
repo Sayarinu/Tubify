@@ -61,9 +61,17 @@ Rectangle {
     Item {
         id: track
         x: 16; width: root.dense ? root.width * 0.28 : Math.min(380, root.width * 0.34); height: parent.height
-        Cover { id: cover; objectName: "playerBarCover"; sampleTint: true; anchors.verticalCenter: parent.verticalCenter; width: root.coverSize; height: width; radius: Theme.radiusControl; source: playerState.currentTrack.thumbnail || ""; mediaKey: playerState.currentTrack.videoId || playerState.currentTrack.id || ""; accent: themeState.selected }
+        // Wide artwork, such as a music video's, widens its slot up to 16:9. The slot eases to the new
+        // width while the cover takes it at once, so the cover never decodes again at each step.
+        Item {
+            id: coverSlot
+            width: Math.round(root.coverSize * Math.min(Math.max(cover.artworkAspect, 1), 16 / 9))
+            height: parent.height
+            Behavior on width { enabled: !appState.reducedMotion; NumberAnimation { duration: Theme.motionMedium; easing.type: Easing.OutCubic } }
+        }
+        Cover { id: cover; objectName: "playerBarCover"; sampleTint: true; anchors.verticalCenter: parent.verticalCenter; width: Math.round(root.coverSize * Math.min(Math.max(artworkAspect, 1), 16 / 9)); height: root.coverSize; radius: Theme.radiusControl; source: playerState.currentTrack.thumbnail || ""; mediaKey: playerState.currentTrack.videoId || playerState.currentTrack.id || ""; accent: themeState.selected }
         Column {
-            x: root.dense ? 56 : 80; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; spacing: Theme.space1
+            x: coverSlot.width + (root.dense ? 8 : 12); width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; spacing: Theme.space1
             Item {
                 id: titleViewport
                 width: parent.width
