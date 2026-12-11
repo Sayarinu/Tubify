@@ -201,6 +201,8 @@ ApplicationWindow {
     NavigationSidebar {
         id: sidebar
         parent: window.compactNavigation ? drawerContent : uiRoot
+        // Coming back from the drawer makes it the last child, which would draw it over the sliding full-screen player.
+        z: -1
         // The drawer has room for the names, so it always shows the full sidebar.
         wide: window.wideNavigation || window.compactNavigation
         collapsed: window.chromeHidden
