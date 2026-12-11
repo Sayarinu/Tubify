@@ -11,9 +11,7 @@ Item {
     // Do not incubate delegates for another route while the page is being replaced.
     property var artist: (catalogState.route === "artist") ? catalogState.data : ({})
     // Gutters follow the content-width breakpoint and centre the content past its maximum width.
-    readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
-    property real gutter: margins.left
-    readonly property real rightGutter: margins.right
+    property real gutter: Theme.pageMargin(width)
     property bool descriptionExpanded: false
     // The first load shows skeleton shapes in place of the hero's placeholder text.
     readonly property bool loading: catalogState.route === "artist" && catalogState.busy && !artist.title
@@ -28,7 +26,7 @@ Item {
         reuseItems: true
         WheelScroll { view: sections; onScrolled: { root.pinnedTop = false; catalogState.saveScroll(view.contentY) } }
         onMovementStarted: root.pinnedTop = false
-        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
+        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.gutter
         clip: true; spacing: Theme.space6; bottomMargin: Theme.space7 + root.bottomInset
         model: root.artist.shelves || []; ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
         header: Item {

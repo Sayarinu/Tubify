@@ -22,12 +22,10 @@ function cardWidthFor(width) { return cardWidths[breakpoint(width)] }
 function gutterFor(width) { return gutters[breakpoint(width)] }
 // Content stops at this width; wider pages centre it and widen the gutters instead.
 var maxContentWidth = 1680
-// The page's left and right gutters. Next to an open panel the panel's own gap replaces the right gutter.
-function pageMargins(width, panelOpen) {
+// The gutter on each side of a page.
+function pageMargin(width) {
     var gutter = gutterFor(width)
-    var right = panelOpen ? 0 : gutter
-    var spare = Math.max(0, width - gutter - right - maxContentWidth) / 2
-    return { left: gutter + spare, right: right + spare }
+    return gutter + Math.max(0, width - 2 * gutter - maxContentWidth) / 2
 }
 // Cards: a square cover with two lines of text under it. Rows of cards are separated by cardGap
 // across and cardRowGap down.

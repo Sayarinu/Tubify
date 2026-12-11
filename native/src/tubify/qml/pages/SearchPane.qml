@@ -8,9 +8,7 @@ Item {
     // How far the floating player bar reaches up into the page; lists scroll their ends clear of it.
     property real bottomInset: 0
     // Gutters follow the content-width breakpoint and centre the content past its maximum width.
-    readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
-    property real gutter: margins.left
-    readonly property real rightGutter: margins.right
+    property real gutter: Theme.pageMargin(width)
     // Do not incubate delegates for another route while the page is being replaced.
     readonly property bool current: catalogState.route === "search"
     property var result: current ? catalogState.data : ({})
@@ -36,7 +34,7 @@ Item {
         reuseItems: true
         objectName: "searchResults"
         WheelScroll { view: results; onScrolled: catalogState.saveScroll(view.contentY) }
-        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
+        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.gutter
         topMargin: Theme.pageTop; bottomMargin: Theme.space7 + root.bottomInset; clip: true; model: root.overview ? root.sections : root.current ? catalogState.itemsModel : null
         ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
         header: Column {

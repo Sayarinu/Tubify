@@ -19,10 +19,7 @@ Item {
     // Rows from many albums show their artwork and album, as in a playlist.
     readonly property bool mixed: playlist || local && album.localKind !== "album"
     // Gutters follow the content-width breakpoint and centre the content past its maximum width.
-    readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
-    property real margin: margins.left
-    // Next to an open panel the gutter narrows, leaving room for the scrollbar that overlays the rows.
-    readonly property real rightMargin: margins.right + (appState.panel ? Theme.space3 : 0)
+    property real margin: Theme.pageMargin(width)
     property bool compact: width < 1000
     property bool descriptionExpanded: false
     // The first load shows skeleton shapes in place of the hero's placeholder text.
@@ -62,7 +59,7 @@ Item {
                 }
                 Column {
                     id: summary
-                    x: cover.x + cover.width + 28; width: parent.width - x - root.rightMargin
+                    x: cover.x + cover.width + 28; width: parent.width - x - root.margin
                     anchors.verticalCenter: parent.verticalCenter; spacing: Theme.space3
                     LoadingSkeleton { width: parent.width; mode: "header"; active: root.loading }
                     Text { visible: !root.loading; text: root.local ? ({artist: "ARTIST", folder: "FOLDER"}[root.album.localKind] || "ALBUM") + " · LOCAL MUSIC" : root.playlist ? root.album.privacy === "PRIVATE" ? "PRIVATE PLAYLIST" : "PLAYLIST" : "ALBUM"; color: themeState.accent; font.pixelSize: Theme.small; font.bold: true; font.letterSpacing: 1 }
@@ -85,10 +82,10 @@ Item {
                 IconButton { anchors.verticalCenter: parent.verticalCenter; visible: root.playlist && !!root.album.editable; iconName: "edit"; tip: "Rename Playlist"; enabled: !actionsState.busy && (accountState.connected || appState.fixtureMode); onClicked: libraryState.edit("playlist_rename", {id: catalogState.parameters.id, title: root.album.title}) }
                 IconButton { anchors.verticalCenter: parent.verticalCenter; visible: !root.local; iconName: "more"; tip: root.playlist ? "Playlist Options" : "Album Options"; onClicked: appState.showMenu({kind: root.playlist ? "playlist" : "album", id: catalogState.parameters.id, title: root.album.title, owned: root.playlist && !!root.album.editable}, {}) }
             }
-            Text { x: root.margin; width: parent.width - root.margin - root.rightMargin; text: root.notice; visible: !!text; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.body; bottomPadding: Theme.space3 }
+            Text { x: root.margin; width: parent.width - root.margin - root.margin; text: root.notice; visible: !!text; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.body; bottomPadding: Theme.space3 }
             Item {
                 width: parent.width; height: 40
-                Rectangle { anchors.bottom: parent.bottom; x: root.margin; width: parent.width - root.margin - root.rightMargin; height: 1; color: themeState.border }
+                Rectangle { anchors.bottom: parent.bottom; x: root.margin; width: parent.width - root.margin - root.margin; height: 1; color: themeState.border }
                 SortHeader { objectName: "sortDefault"; x: root.margin + 8; anchors.verticalCenter: parent.verticalCenter; label: "#"; sortKey: "number" }
                 // The title column also shows each song's artist, and the album when the album column is hidden.
                 Row {
@@ -99,8 +96,8 @@ Item {
                     SortHeader { objectName: "sortArtist"; anchors.verticalCenter: parent.verticalCenter; label: "ARTIST"; sortKey: "artist" }
                     Text { anchors.verticalCenter: parent.verticalCenter; visible: root.mixed && root.compact; text: "·"; rightPadding: Theme.space2; color: themeState.textSecondary; font.pixelSize: Theme.small }
                 }
-                SortHeader { objectName: "sortAlbum"; x: root.compact ? titleHeaders.x + titleHeaders.width : root.margin + (parent.width - root.margin - root.rightMargin) * 0.56; anchors.verticalCenter: parent.verticalCenter; visible: root.mixed; label: "ALBUM"; sortKey: "album" }
-                SortHeader { objectName: "sortDuration"; anchors.right: parent.right; anchors.rightMargin: root.rightMargin + Theme.iconButtonLarge + Theme.space1; anchors.verticalCenter: parent.verticalCenter; label: "TIME"; sortKey: "duration" }
+                SortHeader { objectName: "sortAlbum"; x: root.compact ? titleHeaders.x + titleHeaders.width : root.margin + (parent.width - root.margin - root.margin) * 0.56; anchors.verticalCenter: parent.verticalCenter; visible: root.mixed; label: "ALBUM"; sortKey: "album" }
+                SortHeader { objectName: "sortDuration"; anchors.right: parent.right; anchors.rightMargin: root.margin + Theme.iconButtonLarge + Theme.space1; anchors.verticalCenter: parent.verticalCenter; label: "TIME"; sortKey: "duration" }
             }
         }
         delegate: Item {
@@ -108,7 +105,7 @@ Item {
             required property var modelData
             width: songs.width; height: 64
             SongRow {
-                x: root.margin; width: parent.width - root.margin - root.rightMargin; height: parent.height
+                x: root.margin; width: parent.width - root.margin - root.margin; height: parent.height
                 showArtwork: root.mixed; showDuration: true; tableLayout: true; showAlbum: root.mixed && !root.compact
                 menuContext: ({playlistId: root.playlist ? catalogState.parameters.id : "", index: parent.index})
                 media: parent.modelData; number: (parent.modelData.position !== undefined ? parent.modelData.position : parent.index) + 1; onActivated: browseState.playAt(parent.index)
@@ -118,7 +115,7 @@ Item {
         footer: Column {
             width: songs.width
             // Table rows: number column first, playlist covers at 44px, album rows without artwork.
-            LoadingSkeleton { width: parent.width; view: songs; gutter: root.margin; rightGutter: root.rightMargin; mode: "rows"; coverInset: 44; coverSize: root.playlist ? 40 : 0; textInset: root.playlist ? 100 : 48; showDuration: true }
+            LoadingSkeleton { width: parent.width; view: songs; gutter: root.margin; mode: "rows"; coverInset: 44; coverSize: root.playlist ? 40 : 0; textInset: root.playlist ? 100 : 48; showDuration: true }
             PagingSpinner { width: parent.width }
             Text { width: parent.width; padding: Theme.space5; text: "Add songs from a song’s menu."; visible: root.playlist && !catalogState.busy && !catalogState.error && !(root.album.items || []).length; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; color: themeState.secondary; font.pixelSize: Theme.title }
         }

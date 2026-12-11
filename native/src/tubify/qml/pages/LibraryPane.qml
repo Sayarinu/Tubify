@@ -9,9 +9,7 @@ Item {
     property real bottomInset: 0
     objectName: "libraryPane"
     // Gutters follow the content-width breakpoint and centre the content past its maximum width.
-    readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
-    property real gutter: margins.left
-    readonly property real rightGutter: margins.right
+    property real gutter: Theme.pageMargin(width)
     // Do not incubate delegates for another route while the page is being replaced.
     readonly property bool current: catalogState.route.indexOf("library_") === 0 || catalogState.route === "history"
     property var result: current ? catalogState.data : ({})
@@ -61,7 +59,7 @@ Item {
         id: grid
         reuseItems: true
         WheelScroll { view: grid; onScrolled: catalogState.saveScroll(view.contentY) }
-        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
+        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.gutter
         visible: !root.rows; clip: true; bottomMargin: Theme.space6 + root.bottomInset
         // As many columns as fit, with the cards stretched to fill the row exactly.
         property int columns: Theme.columns(width, Theme.cardWidthFor(root.width), Theme.cardGap)
@@ -92,7 +90,7 @@ Item {
         reuseItems: true
         WheelScroll { view: songs; onScrolled: catalogState.saveScroll(view.contentY) }
         objectName: "librarySongs"
-        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
+        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.gutter
         visible: root.rows; clip: true; bottomMargin: Theme.space6 + root.bottomInset; model: root.current ? catalogState.itemsModel : null
         ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
         header: Loader { width: songs.width; height: item ? item.implicitHeight : 0; sourceComponent: controls }

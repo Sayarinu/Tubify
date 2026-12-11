@@ -72,19 +72,17 @@ ApplicationWindow {
     }
     // The sidebar collapses to an icon rail when the full sidebar would leave the page in the compact breakpoint.
     // Measured with the saved widths, so collapsing never feeds back into the decision.
-    readonly property bool wideNavigation: Theme.breakpoint(uiRoot.width - appState.sidebarWidth - (panelOpen ? appState.panelWidth + 2 * panelGap : 0)) !== "compact"
+    readonly property bool wideNavigation: Theme.breakpoint(uiRoot.width - appState.sidebarWidth - (panelOpen ? appState.panelWidth : 0)) !== "compact"
     readonly property bool compactNavigation: !window.chromeHidden && window.panelOpen && uiRoot.width < 780
     onCompactNavigationChanged: navigationDrawer.close()
     readonly property bool panelOpen: appState.panel !== ""
-    // The panel card keeps the player bar's margin from the window edge, from the bar and from the page.
-    readonly property real panelGap: Theme.space3
     // The panel never takes the last 480 px from the page; below that it stops at its 280 px minimum.
-    readonly property real panelBudget: Math.max(280, uiRoot.width - navigationEdge.width - 480 - 2 * panelGap)
+    readonly property real panelBudget: Math.max(280, uiRoot.width - navigationEdge.width - 480)
     readonly property real panelWidth: Math.min(appState.panelWidth, panelBudget)
-    // What the panel and its gaps take from the right of the window. The full player's background runs underneath.
-    readonly property real panelSpace: panelOpen ? panelWidth + 2 * panelGap : 0
+    // What the panel takes from the right of the window. The full player's background runs underneath.
+    readonly property real panelSpace: panelOpen ? panelWidth : 0
     // The same space, following the panel while it slides.
-    readonly property real panelSlideSpace: (panelWidth + 2 * panelGap) * sidePanel.revealed
+    readonly property real panelSlideSpace: panelWidth * sidePanel.revealed
     // The pages, the sidebar and the panel run behind the floating bar; this is how far up it reaches.
     readonly property real playerInset: player.height + player.anchors.bottomMargin
     function restorePanelFocus() {
@@ -206,7 +204,7 @@ ApplicationWindow {
         // The drawer has room for the names, so it always shows the full sidebar.
         wide: window.wideNavigation || window.compactNavigation
         collapsed: window.chromeHidden
-        width: window.chromeHidden ? 0 : window.compactNavigation ? navigationDrawer.width : !window.wideNavigation ? Theme.railWidth : Math.min(appState.sidebarWidth, Math.max(180, uiRoot.width - (window.panelOpen ? 280 + 480 + 2 * window.panelGap : 320)))
+        width: window.chromeHidden ? 0 : window.compactNavigation ? navigationDrawer.width : !window.wideNavigation ? Theme.railWidth : Math.min(appState.sidebarWidth, Math.max(180, uiRoot.width - (window.panelOpen ? 280 + 480 : 320)))
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         bottomInset: window.compactNavigation ? 0 : window.playerInset
@@ -219,8 +217,6 @@ ApplicationWindow {
         // Follows the panel's slide, so its buttons never end up underneath the panel.
         anchors.right: parent.right
         anchors.rightMargin: window.panelSlideSpace
-        dividerExtension: Math.min(window.panelGap, anchors.rightMargin)
-        panelRevealed: sidePanel.revealed
         compactNavigation: window.compactNavigation
         collapsed: window.chromeHidden
         onNavigationRequested: navigationDrawer.open()
@@ -300,7 +296,6 @@ ApplicationWindow {
         objectName: "pageContent"
         anchors.left: navigationEdge.right
         anchors.right: window.panelOpen ? sidePanel.left : parent.right
-        anchors.rightMargin: window.panelOpen ? window.panelGap : 0
         anchors.top: reconnectBanner.bottom
         // Pages show through the margins around the floating bar and scroll their ends clear of it.
         anchors.bottom: parent.bottom
@@ -447,15 +442,14 @@ ApplicationWindow {
         }
         property string queueTab: "Queue"
         shown: window.panelOpen
-        anchors.top: parent.top; anchors.topMargin: window.panelGap
-        anchors.right: parent.right; anchors.rightMargin: window.panelGap
-        anchors.bottom: parent.bottom; anchors.bottomMargin: window.panelGap
+        onStage: appState.expanded
+        anchors.top: parent.top; anchors.right: parent.right; anchors.bottom: parent.bottom
         width: window.panelWidth
         Item {
             id: panelBody
             objectName: "panelBody"
             anchors.fill: parent
-            // Keeps the incoming pane inside the card while it slides.
+            // Keeps the incoming pane inside the panel while it slides.
             clip: pageSwitch.running
             Item {
                 id: panelPages
@@ -463,20 +457,21 @@ ApplicationWindow {
                 property real shift: 0
                 anchors.fill: parent
                 anchors.topMargin: panelHeader.height
-                // The card runs behind the bar; its panes stop at the bar's top.
-                anchors.bottomMargin: window.playerInset - window.panelGap
+                // The panel runs behind the bar; its panes stop at the bar's top.
+                anchors.bottomMargin: window.playerInset
                 transform: Translate { x: panelPages.shift }
                 // Each pane is built only while the panel shows it, including its slide out.
-                Loader { active: sidePanel.visible && sidePanel.shownPage === "Lyrics"; anchors.fill: parent; sourceComponent: LyricsPane {} }
-                Loader { id: queueLoader; active: sidePanel.visible && sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Queue"; anchors.fill: parent; sourceComponent: QueuePane {} }
-                Loader { active: sidePanel.visible && sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Recently played"; anchors.fill: parent; sourceComponent: RecentlyPlayedPane {} }
+                Loader { active: sidePanel.visible && sidePanel.shownPage === "Lyrics"; anchors.fill: parent; sourceComponent: LyricsPane { backing: sidePanel.color; onTint: sidePanel.onStage } }
+                Loader { id: queueLoader; active: sidePanel.visible && sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Queue"; anchors.fill: parent; sourceComponent: QueuePane { backing: sidePanel.color; onTint: sidePanel.onStage } }
+                Loader { active: sidePanel.visible && sidePanel.shownPage === "Queue" && sidePanel.queueTab === "Recently played"; anchors.fill: parent; sourceComponent: RecentlyPlayedPane { onTint: sidePanel.onStage } }
                 Loader { active: sidePanel.visible && sidePanel.shownPage === "NowPlaying"; anchors.fill: parent; sourceComponent: NowPlayingPane {} }
             }
         }
         DockHeader {
             id: panelHeader
             // Its divider continues the line under the page header, whose height collapses in the full player.
-            height: header.fullHeight - window.panelGap
+            height: header.fullHeight
+            dividerShown: !sidePanel.onStage
             title: sidePanel.shownPage === "NowPlaying" ? "Now Playing" : sidePanel.shownPage
             tabs: sidePanel.shownPage === "Queue" ? ["Queue", "Recently played"] : []
             currentTab: sidePanel.queueTab
@@ -484,7 +479,6 @@ ApplicationWindow {
             onTabSelected: tab => sidePanel.queueTab = tab
             onCloseRequested: appState.setPanel("")
         }
-        Rectangle { objectName: "panelBorder"; anchors.fill: parent; radius: sidePanel.radius; color: "transparent"; border.color: themeState.border }
         PanelResizeHandle {
             objectName: "panelResizeHandle"
             panelWidth: sidePanel.width

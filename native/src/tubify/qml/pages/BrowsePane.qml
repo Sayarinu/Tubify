@@ -10,9 +10,7 @@ Item {
     property real bottomInset: 0
     objectName: "browsePane"
     // Gutters follow the content-width breakpoint and centre the content past its maximum width.
-    readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
-    property real gutter: margins.left
-    readonly property real rightGutter: margins.right
+    property real gutter: Theme.pageMargin(width)
     // Do not incubate delegates for another route while the page is being replaced.
     readonly property bool current: ["album", "playlist", "artist", "search", "downloads", "history"].indexOf(catalogState.route) < 0 && catalogState.route.indexOf("library_") !== 0
     property var result: current ? catalogState.data : ({})
@@ -71,7 +69,7 @@ Item {
         readonly property int count: shelfRepeater.count
         readonly property Item headerItem: feedHeader
         WheelScroll { view: sections; onScrolled: catalogState.saveScroll(view.contentY) }
-        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
+        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.gutter
         topMargin: Theme.pageTop; bottomMargin: root.bottomInset
         clip: true; boundsBehavior: Flickable.StopAtBounds; flickableDirection: Flickable.VerticalFlick
         contentWidth: width; contentHeight: feed.height
@@ -222,7 +220,7 @@ Item {
         id: songList
         reuseItems: true
         WheelScroll { view: songList; onScrolled: catalogState.saveScroll(view.contentY) }
-        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
+        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.gutter
         topMargin: Theme.pageTop; bottomMargin: Theme.space7 + root.bottomInset; clip: true; visible: root.songs || root.loading && root.loadingLayout === "rows"
         model: root.current ? catalogState.itemsModel : null; boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {
@@ -262,7 +260,7 @@ Item {
         id: collectionGrid
         reuseItems: true
         WheelScroll { view: collectionGrid; onScrolled: catalogState.saveScroll(view.contentY) }
-        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
+        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.gutter
         topMargin: Theme.pageTop; bottomMargin: Theme.space7 + root.bottomInset; clip: true
         visible: !root.songs && (root.result.items || []).length > 0 || root.loading && root.loadingLayout === "grid"
         // As many columns as fit, with the cards stretched to fill the row exactly.
@@ -294,7 +292,7 @@ Item {
     }
 
     ScrollView {
-        anchors.fill: parent; anchors.margins: root.gutter; anchors.rightMargin: root.rightGutter; anchors.bottomMargin: root.gutter + root.bottomInset
+        anchors.fill: parent; anchors.margins: root.gutter; anchors.rightMargin: root.gutter; anchors.bottomMargin: root.gutter + root.bottomInset
         visible: catalogState.route === "moods" && root.moodItems.length > 0
         Flow {
             width: parent.width; spacing: Theme.space4
