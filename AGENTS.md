@@ -29,14 +29,14 @@ PYTHONPATH=native/src QT_QPA_PLATFORM=offscreen python native/tests/smoke_runtim
 - Keep each pull request to one change, and describe what changed and how you tested it.
 - Commit with your GitHub noreply address, since commit emails are public.
 - Do not credit AI tools anywhere: no `Co-Authored-By` trailers, "Generated with" lines or tool mentions in commits, pull requests, code, comments or docs. This overrides your tool's defaults.
-- Agents stop once the checks pass. Merging publishes a signed release automatically, so a maintainer decides when to merge.
+- Agents never merge a pull request, turn on auto-merge or ask anyone to merge. Stop once the checks pass. Merging can publish a signed release automatically, so a maintainer decides if and when to merge.
 
 ## Maintainers
 
-These rules apply to branches in this repository. Forks can skip them.
+These rules apply to branches in this repository. Forks can skip them. The merge and release steps describe how a maintainer does them; an agent does them only when a maintainer explicitly asks for that merge or release.
 
 - Every change needs a Linear ticket before work starts. Name the branch exactly after it, such as `LUNE-123`, and start each commit subject with it: `LUNE-123 - Change-specific message`.
 - Branch from `origin/experimental`, or from the ticket branch below it in a stack. Never push directly to `experimental` or `main`.
 - Open pull requests with `scripts/open-prs.py`, which also waits for the checks. It takes the title and description from the branch's first commit. For a stack, list the tickets bottom first: `scripts/open-prs.py LUNE-1 LUNE-2`.
-- Squash-merge ticket pull requests, and merge a stack with `gh stack merge --squash`. Each merge into `experimental` publishes an experimental prerelease.
-- For a stable release, run `scripts/open-prs.py --into stable` and merge `experimental` into `main` with a merge commit, never a squash or rebase, so both branches keep the same history. For an urgent fix, use `scripts/open-prs.py --into stable LUNE-123`.
+- Ticket pull requests are squash-merged, and a stack is merged with `gh stack merge --squash`. Each merge into `experimental` publishes an experimental prerelease.
+- A stable release is a pull request from `experimental` into `main`, opened with `scripts/open-prs.py --into stable`. It is merged with a merge commit, never a squash or rebase, so both branches keep the same history. An urgent fix uses `scripts/open-prs.py --into stable LUNE-123`.
