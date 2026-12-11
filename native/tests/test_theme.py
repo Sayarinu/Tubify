@@ -15,12 +15,32 @@ def _app():
 def test_builtin_themes_and_role_palette(tmp_path):
     _app()
     theme = ThemeState(tmp_path / "theme.ini")
-    assert len([entry for entry in theme.themes if entry["builtin"]]) == 14
+    assert len([entry for entry in theme.themes if entry["builtin"]]) == 15
     assert sum(entry["light"] for entry in theme.themes) == 4
     assert theme.activeThemeId == DEFAULT_THEME_ID
-    assert theme.activeThemeName == "Classic"
+    assert theme.activeThemeName == "Tubify"
+    assert theme.themes[0]["id"] == DEFAULT_THEME_ID
     assert {entry["name"] for entry in theme.themes if entry["id"] in ("classic-dark", "classic-light")} == {"Classic", "Classic Light"}
     assert {entry["key"] for entry in theme.palette} == set(DEFAULT_COLORS)
+
+
+def test_the_default_theme_is_black_with_readable_yellow(tmp_path):
+    _app()
+    theme = ThemeState(tmp_path / "theme.ini")
+    assert (theme.background, theme.accent, theme.onAccent) == ("#0A0A0A", "#FFC414", "#000000")
+    for plane in (theme.background, theme.surface):
+        assert ThemeState._contrast(theme.accent, plane) >= 4.5
+    for fill in (theme.accent, theme.accentHover):
+        assert ThemeState._contrast(theme.onAccent, fill) >= 4.5
+
+
+def test_an_existing_install_keeps_classic_when_the_default_changes(tmp_path):
+    _app()
+    path = tmp_path / "theme.ini"
+    path.write_text("[theme]\nactive=classic-dark\n")
+    theme = ThemeState(path)
+    assert theme.activeThemeId == "classic-dark"
+    assert theme.accent == DEFAULT_COLORS["accent"]
 
 
 def test_select_custom_palette_is_reactive_and_persists(tmp_path):
