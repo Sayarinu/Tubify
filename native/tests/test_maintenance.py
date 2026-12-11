@@ -1,3 +1,4 @@
+import gzip
 import io
 import json
 from pathlib import Path
@@ -34,13 +35,39 @@ def test_pagination_and_limit():
     calls = []
     def fetch(request, **kwargs):
         calls.append(request.full_url)
-        return io.BytesIO(json.dumps([{"tag_name": "v1.0.0"}] * 100 if len(calls) == 1 else [{"tag_name": "Tubify-0.1.1"}]).encode())
+        return io.BytesIO(json.dumps([{"tag_name": "v1.0.0"}] * 30 if len(calls) == 1 else [{"tag_name": "Tubify-0.1.1"}]).encode())
     assert lookup_release(fetch)["tag"] == "Tubify-0.1.1"
     assert len(calls) == 2 and calls[1].endswith("page=2")
     with pytest.raises(ValueError):
-        lookup_release(opener([{}] * 100))
+        lookup_release(opener([{}] * 30))
     with pytest.raises(ValueError):
         lookup_release(lambda *a, **k: io.BytesIO(b" " * (2 * 1024 * 1024 + 1)))
+
+
+def test_lookup_stops_at_the_first_page_with_a_release_for_the_channel():
+    experimental = [{"tag_name": f"Tubify-Experimental-1.5.0b{n}", "prerelease": True} for n in range(30, 0, -1)]
+    stable = [{"tag_name": "Tubify-1.4.9"}, {"tag_name": "Tubify-1.4.10"}] + [{"tag_name": "Tubify-1.0.0"}] * 28
+    calls = []
+    def fetch(request, **kwargs):
+        calls.append(request.full_url)
+        return io.BytesIO(json.dumps(experimental if request.full_url.endswith("&page=1") else stable).encode())
+    assert lookup_release(fetch, "experimental")["tag"] == "Tubify-Experimental-1.5.0b30" and len(calls) == 1
+    assert lookup_release(fetch)["tag"] == "Tubify-1.4.10" and len(calls) == 3
+
+
+def test_lookup_reads_compressed_lists_and_still_bounds_their_full_size():
+    requests = []
+    def serve(body):
+        def fetch(request, **kwargs):
+            requests.append(request)
+            response = io.BytesIO(gzip.compress(body))
+            response.headers = {"Content-Encoding": "gzip"}
+            return response
+        return fetch
+    assert lookup_release(serve(b'[{"tag_name": "Tubify-0.2.0"}]'))["tag"] == "Tubify-0.2.0"
+    assert requests[0].get_header("Accept-encoding") == "gzip"
+    with pytest.raises(ValueError, match="too large"):
+        lookup_release(serve(b" " * (2 * 1024 * 1024 + 1)))
 
 
 def test_offline_cache_is_labeled_and_corruption_is_safe(tmp_path):
