@@ -155,14 +155,50 @@ def test_experimental_channel_offers_newer_builds_and_stable_offers_the_way_back
 ])
 def test_a_chosen_switch_is_offered_again_after_a_restart(tmp_path, monkeypatch, installed, channel, due):
     item = service(tmp_path, monkeypatch, installed, channel)
-    # With automatic checks off, and a check moments ago, only the switch still looks for a release.
+    # With automatic checks off, only the switch still looks for a release.
     item.setAutomaticChecks(False)
-    item.settings.setValue('updates/lastAttempt', maintenance.time.time())
     scheduled = []
     monkeypatch.setattr(maintenance.QTimer, 'singleShot', lambda delay, action: scheduled.append(action))
     item.start()
     scheduled[0]()
     assert bool(item._worker and item._worker.requests) == due
+    item.close()
+
+
+@pytest.mark.parametrize('installed,channel', [('0.7.0', 'stable'), ('0.7.0b1', 'experimental')])
+def test_every_launch_checks_the_builds_own_channel_then_every_ten_minutes(tmp_path, monkeypatch, installed, channel):
+    scheduled = []
+    monkeypatch.setattr(maintenance.QTimer, 'singleShot', lambda delay, action: scheduled.append(action))
+    # The second launch comes right after the first one's check.
+    for _ in range(2):
+        item = service(tmp_path, monkeypatch, installed)
+        item.start()
+        scheduled.pop()()
+        assert [request[1]['channel'] for request in item._worker.requests] == [channel]
+        assert item.timer.isActive() and item.timer.interval() == 10 * 60 * 1000
+        item._worker.succeeded.emit(1, {'tag': updates.release_tag(installed)})
+        item.timer.timeout.emit()
+        assert [request[1]['channel'] for request in item._worker.requests] == [channel] * 2
+        item.close()
+
+
+@pytest.mark.parametrize('failure', [{'error': 'Release information is unavailable.'}, {'tag': 'Tubify-0.7.1', 'stale': True}])
+def test_a_repeated_check_keeps_the_offer_up_and_moves_it_to_a_newer_release(tmp_path, monkeypatch, failure):
+    item = service(tmp_path, monkeypatch, '0.7.0', 'stable')
+    item.checkRelease()
+    item._worker.succeeded.emit(1, {'tag': 'Tubify-0.7.1'})
+    offer = item.status
+    item.timer.timeout.emit()
+    assert item.busy and item.updateAvailable and item.status == offer
+    item._worker.succeeded.emit(2, failure)
+    assert item.updateAvailable and item.latestName == 'Tubify 0.7.1' and item.status == offer
+    item.timer.timeout.emit()
+    item._worker.succeeded.emit(3, {'tag': 'Tubify-0.7.2'})
+    assert item.updateAvailable and item.latestName == 'Tubify 0.7.2' and not item.busy
+    # A check the user asks for still reports the failure.
+    item.checkRelease()
+    item._worker.succeeded.emit(4, {'error': 'Release information is unavailable.'})
+    assert item.status == 'Release information is unavailable.'
     item.close()
 
 

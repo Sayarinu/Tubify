@@ -99,24 +99,23 @@ def test_interrupted_download_leaves_no_executable(tmp_path):
     assert not list(tmp_path.iterdir())
 
 
-def test_daily_checks_and_stale_cache_never_install(tmp_path, monkeypatch):
+def test_automatic_checks_follow_the_setting_and_stale_cache_never_installs(tmp_path, monkeypatch):
     app = QCoreApplication.instance() or QCoreApplication([])
     monkeypatch.setattr(updates, 'supported', lambda: True)
     service = maintenance.Maintenance(tmp_path/'cache/release.json', object(), worker_factory=Worker)
-    monkeypatch.setattr(maintenance.time, 'time', lambda: 100000.)
     service._check_due()
     worker = service._worker
     assert len(worker.requests) == 1
     worker.succeeded.emit(1, {'tag':'Tubify-9.0.0', 'stale':True})
     assert not service.updateAvailable
     service._check_due()
-    assert len(worker.requests) == 1
+    assert len(worker.requests) == 2
+    worker.succeeded.emit(2, {'tag':'Tubify-9.0.0', 'stale':True})
     service.setAutomaticChecks(False)
-    monkeypatch.setattr(maintenance.time, 'time', lambda: 300000.)
     service._check_due()
-    assert len(worker.requests) == 1
+    assert len(worker.requests) == 2
     service.checkRelease()
-    worker.succeeded.emit(2, {'tag':'Tubify-9.0.0'})
+    worker.succeeded.emit(3, {'tag':'Tubify-9.0.0'})
     assert service.updateAvailable
     service.close()
 
