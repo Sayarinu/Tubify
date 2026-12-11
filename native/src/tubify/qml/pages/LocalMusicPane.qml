@@ -14,9 +14,7 @@ Item {
     property real bottomInset: 0
     objectName: "localMusicPane"
     // Gutters follow the content-width breakpoint and centre the content past its maximum width.
-    readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
-    property real gutter: margins.left
-    readonly property real rightGutter: margins.right
+    property real gutter: Theme.pageMargin(width)
     readonly property bool songs: localState.filter === "Songs"
     readonly property bool empty: localState.initialized && localState.folders.length === 0
     // Nothing listed yet: the first load, or the first scan of a newly added folder.
@@ -106,7 +104,7 @@ Item {
         reuseItems: true
         objectName: "localGrid"
         WheelScroll { view: grid }
-        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
+        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.gutter
         visible: !root.songs && !root.empty; clip: true; bottomMargin: Theme.space6 + root.bottomInset
         // As many columns as fit, with the cards stretched to fill the row exactly.
         property int columns: Theme.columns(width, Theme.cardWidthFor(root.width), Theme.cardGap)
@@ -130,7 +128,7 @@ Item {
         reuseItems: true
         objectName: "localSongs"
         WheelScroll { view: songList }
-        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
+        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.gutter
         visible: root.songs && !root.empty; clip: true; bottomMargin: Theme.space6 + root.bottomInset
         model: localState.songsModel
         ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
@@ -154,7 +152,7 @@ Item {
     Item {
         anchors.fill: parent
         visible: root.empty
-        PageHeader { x: root.gutter; y: Theme.pageTop; width: parent.width - root.gutter - root.rightGutter; height: Theme.pageHeaderHeight; title: "Local Music" }
+        PageHeader { x: root.gutter; y: Theme.pageTop; width: parent.width - root.gutter - root.gutter; height: Theme.pageHeaderHeight; title: "Local Music" }
         Column {
             objectName: "localEmptyState"
             anchors.centerIn: parent; anchors.verticalCenterOffset: -root.bottomInset / 2; width: Math.min(520, parent.width - 80); spacing: Theme.space4

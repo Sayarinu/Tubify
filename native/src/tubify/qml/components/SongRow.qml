@@ -11,6 +11,8 @@ FocusScope {
     property bool showAlbum: false
     property bool reorderable: false
     property bool queueRow: false
+    // The row sits on the artwork's tint, in a panel over the full-screen player.
+    property bool onTint: false
     property var menuContext: ({})
     // Duration and hover actions share the trailing edge: More, then the time column, then Download.
     // Row buttons are lg (40) on pages and md (32) in the queue.
@@ -82,7 +84,7 @@ FocusScope {
         anchors.verticalCenter: parent.verticalCenter
         width: Math.max(0, (root.showAlbum ? parent.width * 0.54 : parent.width - root.trailingWidth) - x); spacing: Theme.space1
         opacity: root.media.available === false ? 0.5 : 1
-        Text { width: parent.width; text: root.media.title || "Unavailable song"; textFormat: Text.PlainText; elide: Text.ElideRight; color: root.queueRow && root.currentSong ? themeState.accent : themeState.foreground; font.pixelSize: Theme.body }
+        Text { width: parent.width; text: root.media.title || "Unavailable song"; textFormat: Text.PlainText; elide: Text.ElideRight; color: root.queueRow && root.currentSong ? (root.onTint ? themeState.accentOnTint : themeState.accent) : themeState.foreground; font.pixelSize: Theme.body }
         Row {
             id: metadata
             width: parent.width; height: 18; spacing: Theme.space1; clip: true

@@ -14,6 +14,7 @@ Item {
     property alias actions: actionRow.data
     // The title and tabs fade with the panel's content; the divider and close button stay put.
     property real labelOpacity: 1
+    property bool dividerShown: true
     signal tabSelected(string tab)
     signal closeRequested()
     function focusControl() {
@@ -21,7 +22,7 @@ Item {
     }
     width: parent.width
     height: 48
-    Rectangle { objectName: "panelHeaderDivider"; anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: themeState.border }
+    Rectangle { objectName: "panelHeaderDivider"; visible: root.dividerShown; anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: themeState.borderSubtle }
     Text {
         anchors.left: parent.left; anchors.leftMargin: Theme.space4; anchors.verticalCenter: parent.verticalCenter
         anchors.right: actionRow.left; anchors.rightMargin: Theme.space2

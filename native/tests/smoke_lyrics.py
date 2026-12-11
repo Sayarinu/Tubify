@@ -134,9 +134,9 @@ def main():
         # Other lines are dimmed and sit slightly smaller than the current one.
         assert item("lyricText-1").property("color").name().upper() == theme.textTertiary
         assert item("lyricLine-0").property("scale") == 1 and item("lyricLine-1").property("scale") < 1
-        # The pane is tinted from the artwork, with the surface as the fallback.
-        background = pane.findChild(QObject, "lyricsBackground")
-        assert background.property("color").name().upper() == theme.artTint == theme.surface
+        # The lyrics sit on the panel's own colour, like every other panel.
+        assert pane.findChild(QObject, "lyricsBackground") is None
+        assert pane.property("backing").name().upper() == theme.surfaceSunken
         assert follow.property("variant") == "secondary"
         # Lyrics fill the pane, with no source or timing details beneath them.
         assert lines.height() == pane.height()

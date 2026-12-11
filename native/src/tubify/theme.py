@@ -284,7 +284,7 @@ class ThemeState(QObject):
     def _text_role(self, start, minimum):
         """Ink blended toward the surface, held at a minimum contrast on every plane text sits on."""
         ink = self._ink()
-        planes = (self.background, self.surface, self.surfaceRaised)
+        planes = (self.background, self.surface, self.surfaceRaised, self.surfaceSunken)
         held = lambda color: min(self._contrast(color, plane) for plane in planes)
         for percent in range(start, 101):
             color = self._blend(self.surface, ink, percent / 100)
@@ -336,7 +336,7 @@ class ThemeState(QObject):
 
     @Property(str, notify=paletteChanged)
     def surfaceSunken(self):
-        # A step dimmer than the app background, for the sidebar: darker on dark themes, a faint grey on light ones.
+        # A step dimmer than the app background, for the sidebar and the side panel: darker on dark themes, a faint grey on light ones.
         light = self._is_light(self._colors)
         ink = self._ink()
         sunken = self._blend(self.background, ink if light else "#000000", 0.04 if light else 0.35)
@@ -344,13 +344,17 @@ class ThemeState(QObject):
 
     @Property(str, notify=artTintChanged)
     def artTint(self):
-        """The playing artwork's dominant colour, moved toward the surface until text on it reaches 4.5:1."""
+        """The playing artwork's dominant colour, moved toward the surface until text on it reaches 4.5:1.
+
+        Secondary text gives up at most a quarter of its contrast on the surface to get there: on themes
+        where it only just reaches 4.5:1, holding it there would leave no tint at all."""
         if not (self._art_tint_enabled and self._art_color):
             return self.surface
-        ink = self._ink()
+        ink, secondary = self._ink(), self.textSecondary
+        secondary_minimum = min(4.5, 0.75 * self._contrast(self.surface, secondary))
         for percent in range(0, 101):
             color = self._blend(self._art_color, self.surface, percent / 100)
-            if self._contrast(color, ink) >= 4.5:
+            if self._contrast(color, ink) >= 4.5 and self._contrast(color, secondary) >= secondary_minimum:
                 return color
         return self.surface
 
@@ -364,6 +368,19 @@ class ThemeState(QObject):
         for percent in range(45, 101):
             color = self._blend(tint, ink, percent / 100)
             if self._contrast(color, tint) >= 3:
+                return color
+        return ink
+
+    @Property(str, notify=artTintChanged)
+    def accentOnTint(self):
+        """The accent for text on artTint, moved toward the text colour until it reaches 4.5:1 on it."""
+        tint = self.artTint
+        if tint == self.surface:
+            return self.accent
+        ink = self._ink()
+        for percent in range(0, 101):
+            color = self._blend(self.accent, ink, percent / 100)
+            if self._contrast(color, tint) >= 4.5:
                 return color
         return ink
 

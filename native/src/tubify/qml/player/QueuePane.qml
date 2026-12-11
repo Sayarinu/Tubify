@@ -8,6 +8,9 @@ Item {
     id: root
     objectName: "queuePane"
     property real gutter: Theme.space4
+    // The colour the pane sits on, for what it draws over its rows.
+    property color backing: themeState.surface
+    property bool onTint: false
     property var draggedTrack: ({})
     property string draggingKey: ""
     property string dropKey: ""
@@ -156,6 +159,7 @@ Item {
             trailingInset: root.handleSlot
             visible: playerState.hasTrack
             queueRow: true
+            onTint: root.onTint
             media: root.currentEntry
             menuContext: root.currentEntry.key ? ({queueKey: root.currentEntry.key}) : ({})
             onActivated: if (root.currentEntry.key) playerState.selectKey(root.currentEntry.key)
@@ -321,6 +325,7 @@ Item {
                 actionsHeld: queueEntry.actionsShown
                 reorderable: queueEntry.songRow
                 queueRow: true
+                onTint: root.onTint
                 media: queueEntry.modelData
                 menuContext: ({queueKey: queueEntry.modelData.key})
                 onActivated: playerState.selectKey(queueEntry.modelData.key)
@@ -380,7 +385,7 @@ Item {
         }
     }
     // Lies over the top of the list during a drag, so the rows being reordered never shift under the pointer.
-    // It reads as a queue row: the panel's surface under the row highlight, with no outline.
+    // It reads as a queue row: the panel's colour under the row highlight, with no outline.
     Rectangle {
         id: dropBand
         objectName: "queueSidebarAddToQueueDrop"
@@ -388,7 +393,7 @@ Item {
         x: queueList.x; y: queueList.y
         width: queueList.width; height: 44
         radius: Theme.radiusControl
-        color: themeState.surface
+        color: root.backing
         border.width: 0
         RowHighlight {
             objectName: "queueDropHighlight"

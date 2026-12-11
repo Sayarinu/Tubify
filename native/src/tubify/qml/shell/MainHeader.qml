@@ -18,23 +18,14 @@ Item {
     function focusSettingsButton() { settingsButton.forceActiveFocus() }
     function showQuery(query) { search.text = query }
     property bool collapsed: false
-    // How far the divider runs past the header, to meet the side panel's divider.
-    property real dividerExtension: 0
     readonly property real fullHeight: 64
-    // How far the side panel has slid in; its gap replaces the header's right gutter.
-    property real panelRevealed: 0
     height: collapsed ? 0 : fullHeight
     visible: !collapsed
     // The controls line up with the page's content column: its gutters, and its centre past the maximum width.
-    // While the side panel slides in, its gap takes over from the right gutter, as it does on the page.
-    readonly property var closedMargins: Theme.pageMargins(width, false)
-    readonly property var openMargins: Theme.pageMargins(width, true)
-    readonly property real leftInset: closedMargins.left + (openMargins.left - closedMargins.left) * panelRevealed
-    readonly property real rightInset: closedMargins.right + (openMargins.right - closedMargins.right) * panelRevealed
-    readonly property real contentCentre: leftInset + (width - leftInset - rightInset) / 2
-    Rectangle { objectName: "mainHeaderDivider"; anchors.left: parent.left; anchors.right: parent.right; anchors.rightMargin: -header.dividerExtension; anchors.bottom: parent.bottom; height: 1; color: themeState.borderSubtle }
-    IconButton { id: navigationToggle; objectName: "navigationToggle"; visible: header.compactNavigation; x: header.leftInset; anchors.verticalCenter: parent.verticalCenter; iconName: "menu"; tip: "Open Navigation"; Keys.onShortcutOverride: function(event) { if (event.key === Qt.Key_Space || event.key === Qt.Key_Return) event.accepted = true }; Keys.onReturnPressed: header.navigationRequested(); onClicked: header.navigationRequested() }
-    IconButton { id: backButton; objectName: "backButton"; x: navigationToggle.visible ? navigationToggle.x + navigationToggle.width + Theme.space2 : header.leftInset; anchors.verticalCenter: parent.verticalCenter; iconName: "back"; tip: "Back"; enabled: browseState.canGoBack; onClicked: { appState.setExpanded(false); browseState.back() } }
+    readonly property real inset: Theme.pageMargin(width)
+    Rectangle { objectName: "mainHeaderDivider"; anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: themeState.borderSubtle }
+    IconButton { id: navigationToggle; objectName: "navigationToggle"; visible: header.compactNavigation; x: header.inset; anchors.verticalCenter: parent.verticalCenter; iconName: "menu"; tip: "Open Navigation"; Keys.onShortcutOverride: function(event) { if (event.key === Qt.Key_Space || event.key === Qt.Key_Return) event.accepted = true }; Keys.onReturnPressed: header.navigationRequested(); onClicked: header.navigationRequested() }
+    IconButton { id: backButton; objectName: "backButton"; x: navigationToggle.visible ? navigationToggle.x + navigationToggle.width + Theme.space2 : header.inset; anchors.verticalCenter: parent.verticalCenter; iconName: "back"; tip: "Back"; enabled: browseState.canGoBack; onClicked: { appState.setExpanded(false); browseState.back() } }
     // Returns to the page Back left; there is nothing to return to after opening a new page.
     // A narrow header keeps its room for search; Alt+Right still goes forward.
     IconButton { id: forwardButton; objectName: "forwardButton"; visible: header.width >= 560; x: backButton.x + backButton.width + Theme.space2; anchors.verticalCenter: parent.verticalCenter; iconName: "forward"; tip: "Forward"; enabled: browseState.canGoForward; onClicked: { appState.setExpanded(false); browseState.forward() } }
@@ -45,7 +36,7 @@ Item {
         readonly property real start: (forwardButton.visible ? forwardButton.x + forwardButton.width : backButton.x + backButton.width) + Theme.space3
         readonly property real end: (updateButton.visible ? updateButton.x : historyButton.visible ? historyButton.x : settingsButton.x) - Theme.space3
         width: Math.max(80, Math.min(480, end - start))
-        x: Math.max(start, Math.min(end - width, header.contentCentre - width / 2))
+        x: Math.max(start, Math.min(end - width, (header.width - width) / 2))
         anchors.verticalCenter: parent.verticalCenter
         height: Theme.buttonLarge
         leftPadding: header.width < 400 ? Theme.space2 + Theme.iconMedium + Theme.space1 : Theme.space4 + Theme.iconMedium + Theme.space4
@@ -91,7 +82,7 @@ Item {
         id: profileButton
         objectName: "profileButton"
         anchors.right: parent.right
-        anchors.rightMargin: header.rightInset
+        anchors.rightMargin: header.inset
         anchors.verticalCenter: parent.verticalCenter
         iconName: "profile"
         tip: accountState.profile.name || "Account"

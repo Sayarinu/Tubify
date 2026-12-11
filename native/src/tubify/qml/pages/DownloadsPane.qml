@@ -13,9 +13,7 @@ Item {
     property real bottomInset: 0
     objectName: "downloadsPane"
     // Gutters follow the content-width breakpoint and centre the content past its maximum width.
-    readonly property var margins: Theme.pageMargins(width, appState.panel !== "")
-    property real gutter: margins.left
-    readonly property real rightGutter: margins.right
+    property real gutter: Theme.pageMargin(width)
     readonly property bool songs: downloadsState.filter === "Songs"
     property var selectedEntry: ({})
     property bool blockingShortcuts: removal.opened
@@ -123,7 +121,7 @@ Item {
         reuseItems: true
         objectName: "downloadsGrid"
         WheelScroll { view: grid }
-        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
+        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.gutter
         visible: !root.songs; clip: true; bottomMargin: Theme.space6 + root.bottomInset
         // As many columns as fit, with the cards stretched to fill the row exactly.
         property int columns: Theme.columns(width, Theme.cardWidthFor(root.width), Theme.cardGap)
@@ -149,7 +147,7 @@ Item {
         reuseItems: true
         objectName: "downloadsSongs"
         WheelScroll { view: songList }
-        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.rightGutter
+        anchors.fill: parent; anchors.leftMargin: root.gutter; anchors.rightMargin: root.gutter
         visible: root.songs; clip: true; bottomMargin: Theme.space6 + root.bottomInset
         model: downloadsState.songsModel
         ScrollBar.vertical: ScrollBar { bottomPadding: padding + root.bottomInset }
