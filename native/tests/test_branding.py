@@ -65,3 +65,6 @@ def test_tubify_icon_renders_at_small_launcher_and_tray_sizes():
         renderer.render(painter)
         painter.end()
         assert sum(image.pixelColor(x, y).alpha() > 0 for x in range(size) for y in range(size)) > size
+        # A solid yellow circle on a transparent background, with no tile behind it.
+        assert image.pixelColor(size // 2, size // 2).name().upper() == "#FFC414"
+        assert image.pixelColor(size // 8, size // 8).alpha() == 0
