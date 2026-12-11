@@ -40,6 +40,9 @@ CLASSIC_LIGHT_COLORS = _palette("#FFFFFF", "#F9F9F9", "#F2F2F2", "#0F0F0F", "#60
                                 "#FF0033", "#D9002B", "#FFFFFF", "#F2F2F2", "#909090", "#C5221F")
 
 PRESETS = [
+    # Black with the yellow of the app icon, which carries black text.
+    {"id": "tubify", "name": "Tubify", "light": False,
+     "colors": _palette("#0A0A0A", "#1A1A1A", "#2A2A2A", "#FFFFFF", "#B3B3B3", "#333333", "#FFC414", "#FFD54F", "#000000", "#2E2710", "#717171", "#FF7A7A")},
     {"id": "classic-dark", "name": "Classic", "light": False,
      "colors": DEFAULT_COLORS},
     {"id": "classic-light", "name": "Classic Light", "light": True,
@@ -74,7 +77,7 @@ PRESETS = [
 for _preset in PRESETS:
     _preset["colors"] = {role: color.upper() for role, color in _preset["colors"].items()}
 
-DEFAULT_THEME_ID = "classic-dark"
+DEFAULT_THEME_ID = "tubify"
 THEME_FORMAT_VERSION = 1
 # Foreground overlay opacity for the runtime hover, pressed and selected roles.
 OVERLAY_OPACITY = {"hover": 0.08, "pressed": 0.12, "selected": 0.16}
