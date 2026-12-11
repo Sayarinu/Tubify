@@ -6,6 +6,9 @@ import "../components"
 Item {
     id: root
     objectName: "lyricsPane"
+    // The panel's colour, behind the button that floats over the lines.
+    property color backing: themeState.surfaceSunken
+    property bool onTint: false
     readonly property bool hasLyrics: !!lyricState.data.available
     readonly property bool timed: hasLyrics && !!lyricState.data.timed
     readonly property bool following: !resumeFollow.running
@@ -76,16 +79,6 @@ Item {
             if (lines.moving || scrollBar.pressed) restart()
             else root.followCurrent()
         }
-    }
-
-    // The dock header sits above the pane, so only the bottom corners follow the panel's card.
-    Rectangle {
-        objectName: "lyricsBackground"
-        anchors.fill: parent
-        color: themeState.artTint
-        bottomLeftRadius: Theme.radiusSurface
-        bottomRightRadius: Theme.radiusSurface
-        Behavior on color { enabled: !appState.reducedMotion; ColorAnimation { duration: Theme.motionSlow } }
     }
 
     Column {
@@ -233,7 +226,7 @@ Item {
                 }
                 textFormat: Text.StyledText
                 wrapMode: Text.Wrap
-                color: line.current || line.hovered && line.seekable ? themeState.foreground : themeState.textTertiaryOnTint
+                color: line.current || line.hovered && line.seekable ? themeState.foreground : root.onTint ? themeState.textTertiaryOnTint : themeState.textTertiary
                 Behavior on color { enabled: !appState.reducedMotion; ColorAnimation { duration: Theme.motionMedium } }
                 font.bold: true
                 font.pixelSize: root.lyricFontSize
@@ -254,7 +247,7 @@ Item {
         anchors.fill: follow
         visible: follow.visible
         radius: Theme.radiusControl
-        color: themeState.artTint
+        color: root.backing
     }
     AppButton {
         id: follow

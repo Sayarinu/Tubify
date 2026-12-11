@@ -7,6 +7,7 @@ import "../Theme.js" as Theme
 Item {
     id: root
     objectName: "recentlyPlayedPane"
+    property bool onTint: false
     ListView {
         id: list
         objectName: "recentlyPlayedList"
@@ -33,6 +34,7 @@ Item {
                 objectName: "recentlyPlayedSong-" + entry.index
                 anchors.fill: parent
                 queueRow: true
+                onTint: root.onTint
                 media: entry.modelData
                 onActivated: playerState.replay(entry.modelData)
             }

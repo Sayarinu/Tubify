@@ -5,7 +5,7 @@ import tempfile
 import traceback
 
 from PySide6.QtCore import QObject, QMetaObject, QPointF, QTimer, Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QColor, QGuiApplication, QImage
 from PySide6.QtTest import QTest
 
 from tubify import app
@@ -27,6 +27,7 @@ def main():
         engine = original(*args, **kwargs)
         window = engine.rootObjects()[0]
         shell, player, lyrics = args[0], args[2], args[10]
+        theme = engine.rootContext().contextProperty("themeState")
 
         def verify():
             try:
@@ -54,10 +55,12 @@ def main():
                         assert lyrics._active == (name == "Lyrics")
                         # The panel header no longer names the lyrics' source or offers Reload.
                         assert window.findChild(QObject, "lyricSource") is None and window.findChild(QObject, "lyricReload") is None
-                        # The card keeps its margin from the window edge; the bar spans the whole width.
-                        assert panel.x() + panel.width() == size[0] - 12 and bar.x() + bar.width() == size[0]
-                        # The card runs behind the bar to the window's margin; its panes stop at the bar.
-                        assert panel.y() + panel.height() + 12 == size[1]
+                        # Like the left sidebar, the panel is square and flush with the window; the bar spans the whole width.
+                        rail = window.findChild(QObject, "navigationRail")
+                        assert panel.property("radius") == 0 and panel.property("color") == rail.property("color")
+                        assert panel.x() + panel.width() == size[0] and bar.x() + bar.width() == size[0]
+                        # It runs behind the bar to the window's bottom; its panes stop at the bar.
+                        assert panel.y() == 0 and panel.height() == size[1]
                         body = window.findChild(QObject, "panelPages")
                         assert body.mapToScene(QPointF(0, body.height())).y() == bar.y()
                         page_line = window.findChild(QObject, "mainHeaderDivider")
@@ -67,10 +70,10 @@ def main():
                         assert panel.width() >= 280
                         # The panel never squeezes the page below 480 px unless it is already at its 280 px minimum.
                         assert content.width() >= 480 or panel.width() == 280, (size, content.width())
-                        assert content.x() + content.width() + 12 == panel.x()
-                        # The panel's gap replaces the page's right gutter.
+                        assert content.x() + content.width() == panel.x()
+                        # The page keeps its own gutter beside the panel, the same on both sides.
                         page = window.findChild(QObject, "browseSections")
-                        assert page.isVisible() and page.mapToScene(QPointF(page.width(), 0)).x() + 12 == panel.x()
+                        assert page.isVisible() and page.x() > 0 and page.x() + page.width() + page.x() == content.width()
                         assert bar.isVisible()
                         search = window.findChild(QObject, "searchField")
                         settings = window.findChild(QObject, "settingsButton")
@@ -82,6 +85,9 @@ def main():
                     assert shell.panel == "" and not panel.isVisible() and not lyrics._active
                     assert not any(window.findChild(QObject, other) for other in ("lyricsPane", "queuePane", "nowPlayingPane", "recentlyPlayedPane"))
                     assert window.activeFocusItem().isVisible()
+                image = QImage(8, 8, QImage.Format.Format_RGB32)
+                image.fill(QColor("#8E2D7A"))
+                theme.setArtwork(image)
                 # The bar's controls open each panel over the full player, whose stage moves aside.
                 for size in ((1600, 900), (920, 620)):
                     window.resize(*size)
@@ -102,7 +108,11 @@ def main():
                         assert stage.width() == size[0] and abs(artwork_center() - (size[0] - window.property("panelSpace")) / 2) <= 1
                         assert artwork.mapToScene(QPointF(artwork.width(), 0)).x() <= panel.x()
                         # Its header keeps its height though the page header has collapsed.
-                        assert panel_header_height() == 52
+                        assert panel_header_height() == 64
+                        # It takes the stage's colour, and one line down its left edge is all that separates them.
+                        background = window.findChild(QObject, "immersiveBackground")
+                        assert panel.property("color") == background.property("color") == QColor(theme.artTint) != QColor(theme.surface)
+                        assert window.findChild(QObject, "panelDivider").isVisible() and not window.findChild(QObject, "panelHeaderDivider").isVisible()
                         QMetaObject.invokeMethod(window.findChild(QObject, toggle), "clicked")
                         QTest.qWait(40)
                         assert shell.panel == "" and shell.expanded and not panel.isVisible()
@@ -165,9 +175,9 @@ def main():
                 shell.setQueueOpen(True)
                 # The slide starts synchronously from off the right edge, faded out.
                 assert panel.isVisible() and panel.isEnabled() and offset() > panel.width() - 1 and panel.property("opacity") < 0.1
-                assert content.x() + content.width() + 12 == panel.x()
+                assert content.x() + content.width() == panel.x()
                 wait(lambda: abs(offset()) < 0.5 and panel.property("opacity") == 1)
-                # Switching panels fades the old one out, then brings the new one in, while the card stays put.
+                # Switching panels fades the old one out, then brings the new one in, while the panel stays put.
                 body = window.findChild(QObject, "panelBody")
                 shell.setLyricsOpen(True)
                 assert shown("queuePane") and not shown("lyricsPane") and lyrics._active and abs(offset()) < 0.5 and panel.property("opacity") == 1

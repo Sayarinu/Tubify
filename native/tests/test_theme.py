@@ -232,7 +232,7 @@ def test_progress_fill_keeps_a_visible_accent_and_steps_toward_text_when_it_blen
 
 
 RUNTIME_ROLES = ("textSecondary", "textTertiary", "hoverOverlay", "pressedOverlay", "selectedOverlay",
-                 "borderSubtle", "surfaceRaised", "surfaceSunken", "artTint", "textTertiaryOnTint")
+                 "borderSubtle", "surfaceRaised", "surfaceSunken", "artTint", "textTertiaryOnTint", "accentOnTint")
 # Custom themes that push the palette to its limits: one colour everywhere, saturated clashes, near-black.
 EXTREME_PALETTES = [
     {"background": "#000000", "surface": "#000000", "foreground": "#000000"},
@@ -276,6 +276,7 @@ def _assert_role_minimums(theme, preset):
         assert QColor(theme.surfaceSunken).lightnessF() < QColor(theme.background).lightnessF()
         assert ThemeState._contrast(theme.foreground, theme.surfaceSunken) >= 4.5
         assert ThemeState._contrast(theme.textSecondary, theme.surfaceSunken) >= 4.5
+        assert ThemeState._contrast(theme.textTertiary, theme.surfaceSunken) >= 3
     assert ThemeState._contrast(ink, theme.surfaceSunken) >= min(4.5, ThemeState._contrast(ink, theme.background))
     assert theme.artTint == theme.surface and theme.textTertiaryOnTint == theme.textTertiary
 
@@ -366,6 +367,10 @@ def test_art_tint_reaches_text_contrast_and_falls_back_to_surface(theme_id, tmp_
     for color in ("#FF0033", "#FFFF00", "#000000", "#FFFFFF", "#1E5AA8", "#7F7F7F"):
         theme.setArtwork(_image(color))
         assert ThemeState._contrast(theme.artTint, theme.foreground) >= 4.5
+        # The side panel puts secondary text on the tint too.
+        assert ThemeState._contrast(theme.artTint, theme.textSecondary) >= 3.3
+        # On the plain surface the accent is the theme's own.
+        assert ThemeState._contrast(theme.artTint, theme.accentOnTint) >= 4.5 or theme.accentOnTint == theme.accent and theme.artTint == theme.surface
     theme.setArtwork(_image("#1E5AA8"))
     tinted = theme.artTint
     assert tinted != theme.surface and changes[-1] == tinted
