@@ -263,6 +263,31 @@ def main():
                 assert panel.isVisible() and abs(offset()) < 0.5
                 shell.setPanel("")
                 assert not panel.isVisible()
+                # The sidebar stays behind the sliding full player, even after a spell in the drawer.
+                rail = window.findChild(QObject, "navigationRail")
+                docked = rail.parentItem()
+                shell.setQueueOpen(True)
+                window.resize(920, 620)
+                shell.setUiScale(150)
+                wait(lambda: rail.parentItem() != docked)
+                shell.setUiScale(100)
+                shell.setPanel("")
+                window.resize(1280, 820)
+                wait(lambda: rail.parentItem() == docked and rail.isVisible())
+                shell.setReducedMotion(False)
+                covered = 0
+                for _ in range(8):
+                    QMetaObject.invokeMethod(window.findChild(QObject, "immersiveToggle"), "clicked")
+                    QTest.qWait(90)
+                    frame = window.grabWindow()
+                    top = window.findChild(QObject, "expandedPlayer").mapToScene(QPointF()).y()
+                    if rail.isVisible() and top < bar.y() - 40:
+                        covered += 1
+                        point = QPointF(4, bar.y() - 20) * window.devicePixelRatio()
+                        assert frame.pixelColor(point.toPoint()) == QColor(theme.artTint), "The sidebar is drawn over the full player"
+                assert covered
+                shell.setReducedMotion(True)
+                shell.setExpanded(False)
                 assert (player.position, player.playing, player.currentTrack, shell.page) == baseline
                 # A new artist's name shows at once, and a skeleton holds the place of the details until they arrive.
                 shell.setPanel("NowPlaying")
