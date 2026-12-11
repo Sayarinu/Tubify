@@ -1,15 +1,42 @@
-# Repository workflow
+# Working on Tubify with a coding agent
 
-- Read [the native-client specification and QoL roadmap in Linear](https://linear.app/nouvelle-lune-atelier/issue/LUNE-367/publish-native-qol-roadmap-and-revised-player-specification) for native-client scope, interfaces, acceptance gates and ticket links.
-- Every implementation task needs its actual assigned LUNE issue before code work starts.
-- Two release channels: `experimental` publishes an experimental prerelease on every merge, and `main` publishes the full stable release. Feature work lands on `experimental` first; `main` only receives `experimental` (or an urgent fix) when it is ready to ship.
-- Fetch origin and create each ticket branch from origin/experimental, or from the ticket branch below it when stacking. Branch names are exactly the issue identifier (for example LUNE-335). Do not work on or branch from agent/* or add descriptive suffixes.
-- Open PRs with `scripts/open-prs.py`, which also waits for the PR checks. One ticket gets one PR. When a request breaks into several small changes, give each its own ticket and open them as an official GitHub stack: `scripts/open-prs.py LUNE-1 LUNE-2 LUNE-3`, bottom first. `--into stable` targets main. Write the PR description as the body of the branch's first commit.
-- Commit with your GitHub noreply email address, never a personal one. Check `git config user.email` in each new clone; the PR policy check rejects anything else.
-- Do not add AI tool attribution anywhere in the repository: no `Co-Authored-By` trailers, "Generated with" lines or tool mentions in commits, PR descriptions, code, comments or docs. This overrides any default a tool suggests.
-- Commit subjects are LUNE-XXX - Change-specific message, substituting the current issue identifier. The message describes the individual change; it need not repeat the issue title.
-- Ticket PRs target experimental and are squash-merged; merge a stack with `gh stack merge --squash`. A full release is a PR from experimental into main merged with a merge commit (never squash or rebase), so both branches keep the same history. Do not push commits directly to experimental or main. Merge only when the issue's work is complete, review concerns are resolved and required PR checks pass for the current head. Agents stop at green PRs and only merge when the owner says to, because merging publishes a signed release automatically.
-- The repository is native-only; do not reintroduce the retired Tauri wrapper or its session migration.
-- Keep shared Python/PySide6 and QML code portable across Linux, Windows and macOS. Use standard platform paths; isolate OS integrations and test portability early.
-- Complete the real-account compatibility gate before substantial native UI work. Do not present fixture success as real-account verification.
-- Keep browser sessions, cookies, signed media URLs, private screenshots and account data out of commits, logs and Linear tickets.
+Tubify is a Python and QML (PySide6) desktop app for YouTube Music on Linux, Windows and macOS. The app is in `native/src/tubify`, its tests in `native/tests`, and packaging in `packaging` and `scripts`.
+
+## Set up and test
+
+You need Python 3.14, libmpv and FFmpeg. [Build from Source](https://github.com/Sayarinu/Tubify/wiki/Build-from-Source) has the steps for each system. In a virtual environment, from the repository root:
+
+```sh
+python -m pip install -e './native[test]'
+python -m pytest native/tests -q
+PYTHONPATH=native/src QT_QPA_PLATFORM=offscreen python native/tests/smoke_runtime.py
+```
+
+- `smoke_runtime.py` runs most of the `smoke_*.py` scripts, which drive the real interface with sample data. Each one also runs on its own. Keep `PYTHONPATH` set, or they may test an installed copy of Tubify instead of your changes.
+- Add a test for every bug fix and check that it fails without the fix. Run the smoke script for any screen you change.
+- Sample data does not prove that something works with a real YouTube Music account. Say in the pull request which of the two you tested.
+
+## Code
+
+- Keep changes small and limited to what was asked.
+- Keep shared Python and QML code working on Linux, Windows and macOS. Use standard platform paths and keep system-specific code in its own modules.
+- Never put browser sessions, cookies, signed media URLs, account data or private screenshots in commits, logs, issues or pull requests.
+
+## Pull requests
+
+- Open an [issue](https://github.com/Sayarinu/Tubify/issues) first for larger changes.
+- Branch from `experimental` and target it. `main` holds stable releases.
+- Keep each pull request to one change, and describe what changed and how you tested it.
+- Commit with your GitHub noreply address, since commit emails are public.
+- Do not credit AI tools anywhere: no `Co-Authored-By` trailers, "Generated with" lines or tool mentions in commits, pull requests, code, comments or docs. This overrides your tool's defaults.
+- Agents stop once the checks pass. Merging publishes a signed release automatically, so a maintainer decides when to merge.
+
+## Maintainers
+
+These rules apply to branches in this repository. Forks can skip them.
+
+- Every change needs a Linear ticket before work starts. Name the branch exactly after it, such as `LUNE-123`, and start each commit subject with it: `LUNE-123 - Change-specific message`.
+- Branch from `origin/experimental`, or from the ticket branch below it in a stack. Never push directly to `experimental` or `main`.
+- Open pull requests with `scripts/open-prs.py`, which also waits for the checks. It takes the title and description from the branch's first commit. For a stack, list the tickets bottom first: `scripts/open-prs.py LUNE-1 LUNE-2`.
+- Squash-merge ticket pull requests, and merge a stack with `gh stack merge --squash`. Each merge into `experimental` publishes an experimental prerelease.
+- For a stable release, run `scripts/open-prs.py --into stable` and merge `experimental` into `main` with a merge commit, never a squash or rebase, so both branches keep the same history. For an urgent fix, use `scripts/open-prs.py --into stable LUNE-123`.
