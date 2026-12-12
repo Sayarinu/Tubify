@@ -233,3 +233,39 @@ def test_section_loop_rejects_reverse_markers_and_resets_on_track_change(tmp_pat
     player.next()
     assert player.loopStart == player.loopEnd == -1
     player.close()
+
+
+def test_crossfade_only_opens_another_decoder_for_eligible_overlap(tmp_path):
+    from test_playback import FakeWorker, TRACKS
+
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker = FakeWorker()
+    player = Playback(tmp_path, worker, audio_factory=FakeAudio)
+    options = PlaybackOptions(tmp_path / "settings.ini", player)
+    source = {"kind": "remote", "videoId": TRACKS[1]["videoId"], "source": "https://fixture.invalid/media", "expires": 9999999999}
+    player.playTracks(TRACKS)
+    worker.succeeded.emit(1, {"kind": "local", "source": "/fixture/current.wav"})
+    worker.succeeded.emit(2, source)
+    first = player.audio
+    first.updated.emit({"time-pos": 118})
+    assert player.audio == first and not player._fade_timer
+    options.setCrossfade(4)
+    player.setRepeat("one")
+    player.seek(110)
+    first.updated.emit({"time-pos": 117})
+    assert player.audio == first and not player._fade_timer
+    player.setRepeat("off")
+    player.seek(110)
+    first.updated.emit({"time-pos": 117})
+    app.processEvents()
+    assert player.audio != first and player.audio.level == 0
+    assert player.currentTrack == TRACKS[1] and first.preloads[-1] is None
+    first.ended.emit(False)
+    player.setVolume(0)
+    assert first.level == player.audio.level == 0
+    player.pause()
+    assert player.audio.paused and not player._fade_timer.isActive()
+    assert player.currentTrack == TRACKS[1] and player._outgoing is None
+    assert PlaybackOptions(tmp_path / "settings.ini", player).crossfade == 4
+    options.close()
+    player.close()

@@ -108,3 +108,37 @@ def test_libmpv_repeats_and_clears_section(tmp_path, audio):
     audio.setLoop(-1, -1)
     audio.pump(5, lambda: (audio.player.time_pos or 0) > 3)
     assert audio.player.time_pos > 3
+
+
+def test_real_local_crossfade_overlaps_audio_then_releases_previous_decoder(tmp_path):
+    pytest.importorskip("mpv")
+    from test_playback import FakeWorker
+    from tubify.playback.audio import Audio
+    from tubify.playback.playback import Playback
+
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker = FakeWorker()
+    tracks = [{"videoId": "local:" + name, "duration": length} for name, length in (("a", 5), ("b", 10))]
+    sources = [{**tone(tmp_path / f"{i}.wav", track["duration"]), "kind": "local", "videoId": track["videoId"]}
+               for i, track in enumerate(tracks)]
+    player = Playback(tmp_path, worker, audio_factory=lambda parent: Audio(parent, output="null"))
+    try:
+        player.crossfade = 2
+        player.playTracks(tracks)
+        worker.succeeded.emit(1, sources[0])
+        previous = player.audio
+        overlapped = False
+        deadline = time.monotonic() + 12
+        while time.monotonic() < deadline:
+            app.processEvents()
+            if len(worker.requests) == 2 and not player.playing:
+                worker.succeeded.emit(2, sources[1])
+            if player._outgoing and (player.audio.player.time_pos or 0) > 0.2 and previous.player.time_pos:
+                overlapped |= 0 < previous.player.volume < 70 and 0 < player.audio.player.volume < 70
+            if player.audio is not previous and player._outgoing is None:
+                break
+            time.sleep(0.01)
+        assert overlapped and player.playing and player.currentTrack == tracks[1]
+        assert player.audio.player.volume == 70 and not player._fade_timer.isActive()
+    finally:
+        player.close()

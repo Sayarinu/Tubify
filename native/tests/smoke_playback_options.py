@@ -68,6 +68,9 @@ def main():
                 normalize.forceActiveFocus()
                 QTest.keyClick(window, Qt.Key.Key_Space)
                 assert options.sound.normalized
+                assert not options.crossfade
+                options.setCrossfade(4)
+                assert window.findChild(QObject, "crossfadeDuration").property("currentIndex") == 4
                 options.sound.selectPreset(2)
                 assert window.findChild(QObject, "equalizerPreset").property("currentIndex") == 2
                 fill = window.findChild(QObject, "speakerFillOption")
