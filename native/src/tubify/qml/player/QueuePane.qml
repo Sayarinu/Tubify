@@ -122,7 +122,7 @@ Item {
         Text {
             objectName: "queueSummary"
             anchors.left: parent.left
-            anchors.right: autoplaySwitch.left; anchors.rightMargin: Theme.space2
+            anchors.right: savedQueuesButton.left; anchors.rightMargin: Theme.space1
             anchors.verticalCenter: parent.verticalCenter
             text: root.queueModel.summary
             textFormat: Text.PlainText
@@ -130,6 +130,17 @@ Item {
             color: themeState.textSecondary
             font.pixelSize: Theme.small
         }
+        IconButton {
+            id: savedQueuesButton
+            objectName: "openSavedQueues"
+            anchors.right: autoplaySwitch.left; anchors.rightMargin: Theme.space1
+            anchors.verticalCenter: parent.verticalCenter
+            iconName: "folder"
+            size: "md"
+            tip: "Saved Queues"
+            onClicked: savedQueues.open()
+        }
+        SavedQueues { id: savedQueues }
         ThemedSwitch {
             id: autoplaySwitch
             objectName: "queueAutoplay"
