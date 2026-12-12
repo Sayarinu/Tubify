@@ -29,7 +29,7 @@ class Sound(QObject):
         self._profiles = settings.value("sound/profiles", False, type=bool)
         self._pause = settings.value("sound/pauseOnDisconnect", False, type=bool)
         self._status = ""
-        self._watching = False
+        self._watching = None
         self._shell = None
         self.devicesChanged.connect(self._devices)
         self._read()
@@ -57,7 +57,7 @@ class Sound(QObject):
             self.settings.setValue(self._key("volume"), self._shell.volume)
 
     def attach(self, audio):
-        if self._profiles or self._pause or self.output != "auto":
+        if self._watching or self._profiles or self._pause or self.output != "auto":
             self._watch(audio)
         self._apply(audio)
 
@@ -68,8 +68,8 @@ class Sound(QObject):
             self._watch(self.player.audio)
 
     def _watch(self, audio):
-        if not self._watching:
-            self._watching = True
+        if self._watching is not audio:
+            self._watching = audio
             audio.player.observe_property("audio-device-list", lambda _, rows: self.devicesChanged.emit(rows or []))
 
     @Slot(list)

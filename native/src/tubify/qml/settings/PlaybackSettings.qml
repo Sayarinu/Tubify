@@ -49,6 +49,15 @@ SettingsPage {
         }
         SettingsHeading { text: "Sound" }
         ThemedComboBox {
+            objectName: "crossfadeDuration"
+            Layout.fillWidth: true
+            Accessible.name: "Crossfade between songs"
+            model: ["Off", "1 second", "2 seconds", "3 seconds", "4 seconds", "5 seconds", "6 seconds", "7 seconds", "8 seconds"]
+            currentIndex: playbackOptions.crossfade
+            displayText: "Crossfade · " + currentText
+            onActivated: index => playbackOptions.setCrossfade(index)
+        }
+        ThemedComboBox {
             objectName: "soundOutput"
             Layout.fillWidth: true
             Accessible.name: "Audio output"

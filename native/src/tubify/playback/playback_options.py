@@ -32,6 +32,20 @@ class PlaybackOptions(QObject):
         player.setNonlinearVolume(self._nonlinear)
         player.setSkipDisliked(self._skip)
         player.setSpeakerFill(self._fill)
+        player.crossfade = max(0, min(8, self.settings.value("crossfade", 0, type=int)))
+
+    @Property(int, notify=changed)
+    def crossfade(self):
+        return self.player.crossfade
+
+    @Slot(int)
+    def setCrossfade(self, seconds):
+        if 0 <= seconds <= 8:
+            self.player.crossfade = seconds
+            self.settings.setValue("crossfade", seconds)
+            if not seconds:
+                self.player.finishFade()
+            self.changed.emit()
 
     @Property(QObject, constant=True)
     def sound(self):
