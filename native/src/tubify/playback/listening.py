@@ -30,6 +30,7 @@ class Listening(QObject):
         self._counted, self._error = False, ""
         self._last_position, self._elapsed = player.position, 0.
         player.trackStarted.connect(self._started)
+        player.seekStarted.connect(self._seek_started)
         player.positionChanged.connect(self._progress)
         account.sessionChanged.connect(self._clear)
         if self.worker:
@@ -96,7 +97,10 @@ class Listening(QObject):
         except sqlite3.Error:
             self._error = "Could not open local listening statistics."
             return
-        if songs:
+        if not songs:
+            if force:
+                self.smartRequested.emit([], self._budget * 1024**2)
+        else:
             count = self._budget // 8
             daily_offset = day.toordinal() % len(songs) if len(songs) > count else 0
             self.smartRequested.emit((songs[daily_offset:] + songs[:daily_offset])[:count], self._budget * 1024**2)
@@ -121,6 +125,8 @@ class Listening(QObject):
     @Slot(str, result=bool)
     def playMix(self, name):
         titles = {"favorites": "On repeat", "discoveries": "Discoveries", "forgotten": "Rediscover"}
+        if name not in titles:
+            return False
         try:
             tracks = self.recaps.mix(name)
             if tracks:
@@ -149,12 +155,22 @@ class Listening(QObject):
         self._recorded = self._counted = self.privateMode
         self._last_position, self._elapsed = self.player.position, 0.
 
-    def _count(self, threshold):
+    def _seek_started(self, position):
+        self._last_position = position
+
+    def _progress(self):
+        if self.privateMode or self._recorded and (not self._collect or self._counted):
+            return
         progress = self.player.position - self._last_position
         self._last_position = self.player.position
-        if self.player.playing and 0 < progress <= 2:
+        if not self.player.playing:
+            return
+        if 0 < progress <= 5:
             self._elapsed += progress
-        if self._elapsed >= threshold:
+        threshold = min(5, self.player.duration / 2) if self.player.duration > 0 else 5
+        if self._elapsed < threshold:
+            return
+        if self._collect and not self._counted:
             self._counted = True
             try:
                 self.recaps.record(self.player.currentTrack, self.player.duration)
@@ -164,14 +180,8 @@ class Listening(QObject):
                 self._error = "Could not save local listening statistics."
             self.changed.emit()
 
-    def _progress(self):
-        if self.privateMode or self._recorded and (not self._collect or self._counted):
-            return
-        threshold = min(5, self.player.duration / 2) if self.player.duration > 0 else 5
-        if self._collect and not self._counted:
-            self._count(threshold)
         video = self.player.currentTrack.get("videoId", "")
-        if self._recorded or not self.worker or not self.account.connected or self.account.busy or not self.player.playing or self.player.position < threshold or not re.fullmatch(r"[A-Za-z0-9_-]{11}", video):
+        if self._recorded or not self.worker or not self.account.connected or self.account.busy or not re.fullmatch(r"[A-Za-z0-9_-]{11}", video):
             return
         self._recorded = True
         self._pending.add(self.worker.request("account_history", {"videoId": video, "cache_path": self.cache_path}))

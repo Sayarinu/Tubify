@@ -62,6 +62,7 @@ class Playback(QObject):
     trackStarted = Signal("QVariantMap")
     recentChanged = Signal()
     stateSaveFailed = Signal()
+    seekStarted = Signal(float)
     seeked = Signal(float)
     # The session expired while resolving a song; the account renews it and resetSession resumes.
     reconnectNeeded = Signal(str)
@@ -763,7 +764,8 @@ class Playback(QObject):
             self._last_progress = time.monotonic()
             self.audio.load(source, self._start_position, self._want_paused)
             self._loaded, self._playing = True, not self._want_paused
-            self.trackStarted.emit(self.currentTrack)
+            if not self._request_force:
+                self.trackStarted.emit(self.currentTrack)
             # Advances come from prefetches; without this the click worker idles out
             # during passive listening and the next click pays a cold start.
             self.keepWarm()
@@ -1285,6 +1287,7 @@ class Playback(QObject):
         self.finishFade()
         self._transport_revision += 1
         self._position = min(self._duration, max(0., float(position)))
+        self.seekStarted.emit(self._position)
         if self.audio and self._loaded:
             try:
                 self.audio.seek(self._position)
