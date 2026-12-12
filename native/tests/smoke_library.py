@@ -50,6 +50,19 @@ def main():
                 browse.open({"kind": "playlist", "id": "PLfixture", "title": "Fixture playlist"})
                 QTest.qWait(50)
                 assert window.findChild(QObject, "collectionPane") and view.data["editable"]
+                assert QMetaObject.invokeMethod(window.findChild(QObject, "collectionOptions"), "clicked")
+                QTest.qWait(50)
+                check = window.findChild(QObject, "mediaMenu").findChild(QObject, "findDuplicates")
+                items = view.data["items"]
+                items.append({**items[0], "position": len(items)})
+                assert check.property("visible") and QMetaObject.invokeMethod(check, "triggered")
+                QMetaObject.invokeMethod(window.findChild(QObject, "mediaMenu"), "close")
+                QTest.qWait(50)
+                dialog = window.findChild(QObject, "playlistDuplicates")
+                assert dialog.property("visible")
+                assert dialog.findChild(QObject, "playlistDuplicateList").property("count") > 0
+                items.pop()
+                QMetaObject.invokeMethod(dialog, "close")
                 # Column headers are the only sort control: every sort key has one, and # flips the direction.
                 assert not window.findChild(QObject, "collectionSort") and not window.findChild(QObject, "collectionSortDirection")
                 headers = {name: window.findChild(QObject, name) for name in ("sortDefault", "sortTitle", "sortArtist", "sortAlbum", "sortDuration")}

@@ -396,3 +396,18 @@ def test_a_mood_filters_home_in_place_and_all_restores_the_feed(tmp_path):
     assert view.filter["error"] == "offline" and not view.busy and not view.error
     view.load("library_songs", {})
     assert not view.filter
+
+
+def test_duplicate_check_is_local_and_reports_original_playlist_rows_after_sorting(tmp_path):
+    worker, account, view = memory_view(tmp_path)
+    view.load("playlist", {"id": "PL1"})
+    items = songs("a", "", "b", "a", "", "a")
+    items[2]["title"] = "a"
+    worker.succeeded.emit(1, {"items": items, "cursor": None})
+    view.setSort("number", True)
+    before = list(view.data["items"])
+    results = []
+    view.duplicatesFound.connect(results.append)
+    view.findDuplicates()
+    assert results == [[{"title": "a", "artist": "", "positions": [1, 4, 6]}]]
+    assert view.data["items"] == before and len(worker.requests) == 1
