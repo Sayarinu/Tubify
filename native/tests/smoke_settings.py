@@ -80,6 +80,15 @@ def main():
                             assert not listening.privateMode
                             click(find("collectStatistics"))
                             assert listening.collecting
+                            if scale == 100 and size[0] == 1600:
+                                click(find("smartDownloads"))
+                                assert listening.smart
+                                click(find("segmentedToggleOption-128"))
+                                assert listening.budget == 128
+                                QTest.qWait(300)
+                                shot("smart-downloads")
+                                click(find("smartDownloads"))
+                                assert not listening.smart
                             listening.recaps.record({"videoId": "abcdefghijk", "title": "Morning", "artist": "Low"}, 180)
                             click(find("recapPrevious"))
                             assert "No plays" in find("recapTotal").property("text")

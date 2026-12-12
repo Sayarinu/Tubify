@@ -154,3 +154,47 @@ def test_empty_playlist_preserves_queue_and_playable_mix_replaces_it(tmp_path):
     assert len(queues[0][0]) == 50 and queues[0][1] == "Discoveries"
     assert queues[0][0][0]["videoId"] == "00000000000"
     state.recaps.close()
+
+
+def test_smart_downloads_require_collection_rotate_once_daily_and_skip_private_plays(tmp_path):
+    from datetime import date
+    app = QCoreApplication.instance() or QCoreApplication([])
+    account, player = Account(), Player()
+    account.worker = None
+    player.changed = SimpleNamespace(emit=lambda: None)
+    state = Listening(account, player, tmp_path / "cache", settings_path=tmp_path / "settings.ini")
+    day = date(2026, 1, 1)
+    state.recaps.today = lambda: day
+    requests = []
+    state.smartRequested.connect(lambda tracks, budget: requests.append(([t["videoId"] for t in tracks], budget)))
+    state.setSmart(True)
+    assert not state.smart and not requests
+    state.setCollecting(True)
+    state.recaps.record({"videoId": "local:" + "a" * 20}, 180)
+    for i in range(12):
+        state.recaps.record({"videoId": f"{i:011}"}, 180)
+    state.setSmart(True)
+    assert len(requests) == 1 and requests[0][1] == 64 * 1024**2
+    assert len(requests[0][0]) == 8 and all(len(key) == 11 for key in requests[0][0])
+
+    def play():
+        player.currentTrack = {"videoId": "00000000000"}
+        player.trackStarted.emit(player.currentTrack)
+        for _ in range(6):
+            player.position += 1
+            player.positionChanged.emit()
+
+    play()
+    assert len(requests) == 1
+    day = date(2026, 1, 2)
+    state.setPrivate(True)
+    play()
+    assert len(requests) == 1
+    state.setPrivate(False)
+    play()
+    assert len(requests) == 2 and len(set(requests[0][0]) & set(requests[1][0])) == 7
+    state.setBudget(128)
+    assert len(requests[-1][0]) == 12 and requests[-1][1] == 128 * 1024**2
+    state.setCollecting(False)
+    assert requests[-1] == ([], 0) and not state.smart
+    state.recaps.close()

@@ -571,3 +571,62 @@ def test_retry_failed_requeues_every_failed_song_and_save_but_not_cancelled_down
     assert [service.store.state(key) for key in failed] == ["complete", "complete"]
     assert service.store.state(cancelled) == "cancelled" and IDS[2] not in factory.calls
     assert service.store.status()["retryable"] == 0
+
+
+def test_smart_rotation_reuses_audio_and_keeps_manual_collections(service):
+    from tubify.worker import DOWNLOAD_OPERATIONS
+    service, factory = service
+    store = service.store
+
+    def rotate(ids):
+        payload = {"tracks": [song(key) for key in ids], "budget": 100_000}
+        DOWNLOAD_OPERATIONS["downloads_smart"](service, payload, None)
+        service.run_queue()
+
+    manual = store.schedule(body("manual", IDS[:1]))
+    rotate(IDS)
+    assert store.state(manual) == "complete"
+    assert [track["videoId"] for track in store.collection(downloads.SMART_KEY)["items"]] == IDS[1:]
+    rotate(IDS[2:])
+    assert factory.calls == IDS and not store.media.ready(IDS[1])
+    store.schedule(body("keep", IDS[2:]))
+    rotate([])
+    assert store.media.ready(IDS[0]) and store.media.ready(IDS[2])
+    assert downloads.SMART_KEY not in store.status()["collectionStates"]
+
+
+@pytest.mark.parametrize("reports_size", [True, False])
+def test_smart_rotation_caps_actual_audio_bytes_and_respects_lower_budget(service, reports_size, monkeypatch):
+    service, factory = service
+    store = service.store
+    if not reports_size:
+        original = Extractor.extract_info
+
+        def silent(extractor, url, download):
+            extractor.options["progress_hooks"] = []
+            return original(extractor, url, download)
+
+        monkeypatch.setattr(Extractor, "extract_info", silent)
+    tracks = [song(key) for key in IDS]
+    store.rotate_smart(tracks, 50_000)
+    status = service.run_queue()
+    assert 0 < status["bytes"] <= 50_000 and not status["next"]
+    assert factory.calls == IDS[:2] and not list((store.root / "staging").iterdir())
+    assert store.state(downloads.SMART_KEY) == "complete"
+    store.rotate_smart(tracks, 100_000)
+    assert service.run_queue()["bytes"] > 50_000
+    store.rotate_smart(tracks, 50_000)
+    assert store.status()["bytes"] <= 50_000
+    store.rotate_smart(tracks, 100)
+    assert store.status()["bytes"] == 0
+
+
+def test_oversize_automatic_download_does_not_cancel_a_manual_song(service):
+    service, factory = service
+    store = service.store
+    store.rotate_smart([song(key) for key in IDS], 100)
+    manual = store.schedule(body("save", IDS[2:]))
+    status = service.run_queue()
+    assert status["collectionStates"] == {manual: "complete"}
+    assert factory.calls == [IDS[0], IDS[2]] and store.media.ready(IDS[2])
+    assert not status["next"] and not list((store.root / "staging").iterdir())
