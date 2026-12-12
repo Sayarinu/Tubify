@@ -86,6 +86,7 @@ class CatalogView(QObject):
     refreshingChanged = Signal()
     scrollToTopRequested = Signal()
     queryChanged = Signal()
+    duplicatesFound = Signal("QVariantList")
 
     def __init__(self, worker, cache_path, account, parent=None):
         super().__init__(parent)
@@ -134,6 +135,21 @@ class CatalogView(QObject):
     @Property("QVariantMap", notify=changed)
     def data(self):
         return self._data
+
+    @Slot()
+    def findDuplicates(self):
+        if self._route != "playlist":
+            return
+        groups = {}
+        for item in self._data.get("items") or []:
+            video_id = item.get("videoId") or item.get("id")
+            if video_id:
+                groups.setdefault(video_id, []).append(item)
+        self.duplicatesFound.emit([
+            {"title": group[0].get("title") or "Unknown song", "artist": group[0].get("artist") or "",
+             "positions": sorted(item["position"] + 1 for item in group)}
+            for group in groups.values() if len(group) > 1
+        ])
 
     @Property(QObject, constant=True)
     def itemsModel(self):

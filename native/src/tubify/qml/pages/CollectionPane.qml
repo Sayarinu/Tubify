@@ -80,7 +80,7 @@ Item {
                 DownloadButton { anchors.verticalCenter: parent.verticalCenter; visible: !root.local; media: ({kind: root.playlist ? "playlist" : "album", id: catalogState.parameters.id || "", title: root.album.title || "", thumbnail: root.album.thumbnail || ""}) }
                 IconButton { anchors.verticalCenter: parent.verticalCenter; visible: !root.local && (!root.playlist || !root.album.editable); iconName: "library"; tip: root.album.saved ? "Remove from Library" : "Add to Library"; iconColor: root.album.saved ? themeState.accent : themeState.secondary; enabled: !actionsState.busy && (accountState.connected || appState.fixtureMode) && (root.playlist || !!root.album.audioPlaylistId); onClicked: actionsState.set(root.playlist ? "playlist_library" : "album_library", root.playlist ? catalogState.parameters.id : root.album.audioPlaylistId, !root.album.saved, catalogState.parameters.id) }
                 IconButton { anchors.verticalCenter: parent.verticalCenter; visible: root.playlist && !!root.album.editable; iconName: "edit"; tip: "Rename Playlist"; enabled: !actionsState.busy && (accountState.connected || appState.fixtureMode); onClicked: libraryState.edit("playlist_rename", {id: catalogState.parameters.id, title: root.album.title}) }
-                IconButton { anchors.verticalCenter: parent.verticalCenter; visible: !root.local; iconName: "more"; tip: root.playlist ? "Playlist Options" : "Album Options"; onClicked: appState.showMenu({kind: root.playlist ? "playlist" : "album", id: catalogState.parameters.id, title: root.album.title, owned: root.playlist && !!root.album.editable}, {}) }
+                IconButton { anchors.verticalCenter: parent.verticalCenter; objectName: "collectionOptions"; visible: !root.local; iconName: "more"; tip: root.playlist ? "Playlist Options" : "Album Options"; onClicked: appState.showMenu({kind: root.playlist ? "playlist" : "album", id: catalogState.parameters.id, title: root.album.title, owned: root.playlist && !!root.album.editable}, {collection: true}) }
             }
             Text { x: root.margin; width: parent.width - root.margin - root.margin; text: root.notice; visible: !!text; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: themeState.secondary; font.pixelSize: Theme.body; bottomPadding: Theme.space3 }
             Item {
@@ -128,5 +128,54 @@ Item {
         Qt.callLater(function() { if (catalogState.hasScrollPosition) songs.contentY = catalogState.scrollPosition; else songs.contentY = songs.originY - songs.topMargin })
     }
     Component.onCompleted: restoreScroll()
-    Connections { target: catalogState; function onChanged() { root.restoreScroll() } }
+    ThemedDialog {
+        id: duplicates
+        objectName: "playlistDuplicates"
+        title: "Duplicate Songs"
+        parent: Overlay.overlay
+        width: Math.min(460, parent.width - 36)
+        onClosed: matches.model = []
+        contentItem: ColumnLayout {
+            spacing: Theme.space3
+            Label {
+                Layout.fillWidth: true
+                color: themeState.secondary
+                wrapMode: Text.Wrap
+                text: (matches.count ? "Row numbers follow the original playlist order." : "No duplicate songs found.")
+                      + (root.album.cursor != null ? " Only loaded songs were checked. Scroll to load more, then check again." : "")
+            }
+            ListView {
+                id: matches
+                objectName: "playlistDuplicateList"
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(contentHeight, 280, Math.max(80, duplicates.parent.height - 240))
+                clip: true
+                spacing: Theme.space3
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Column {
+                    required property var modelData
+                    width: ListView.view.width - Theme.space4
+                    Text {
+                        width: parent.width
+                        text: modelData.title + (modelData.artist ? " · " + modelData.artist : "")
+                        color: themeState.foreground
+                        font.pixelSize: Theme.body
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        width: parent.width
+                        text: "Rows " + modelData.positions.join(", ")
+                        color: themeState.secondary
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+        }
+    }
+    Connections {
+        target: catalogState
+        function onChanged() { root.restoreScroll() }
+        function onDuplicatesFound(rows) { matches.model = rows; duplicates.open() }
+    }
 }
