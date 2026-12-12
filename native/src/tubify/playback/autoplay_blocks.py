@@ -5,24 +5,18 @@ import json
 from ..util import atomic_write
 
 
-def artist_key(artist):
-    identifier = artist.get("id")
-    name = str(artist.get("name") or artist.get("title") or "").strip()
-    return "artist:" + str(identifier) if identifier else "name:" + name.casefold() if name else ""
-
-
-def artist_keys(media):
+def artist_keys(media, blocks):
     if media.get("kind") == "artist":
-        return [artist_key(media)]
-    artists = [artist_key(row) for row in media.get("artists") or [] if isinstance(row, dict)]
-    return [key for key in artists if key] or [artist_key({"name": media.get("artist")})]
-
-
-def block_key(media, artist):
-    if artist:
-        return artist_keys(media)[0]
-    video_id = media.get("videoId") or media.get("id")
-    return "song:" + str(video_id) if video_id else ""
+        artists = [media]
+    else:
+        artists = [row for row in media.get("artists") or [] if isinstance(row, dict)]
+    for artist in artists or [{"name": media.get("artist")}]:
+        identifier = artist.get("id")
+        name = str(artist.get("name") or artist.get("title") or "").strip().casefold()
+        if identifier and f"name:{name}" not in blocks:
+            yield f"artist:{identifier}"
+        elif name:
+            yield f"name:{name}"
 
 
 class AutoplayBlocks:
@@ -36,8 +30,14 @@ class AutoplayBlocks:
         except (OSError, ValueError):
             pass
 
+    def key(self, media, artist):
+        if artist:
+            return next(artist_keys(media, self.keys), "")
+        video_id = media.get("videoId") or media.get("id")
+        return "song:" + str(video_id) if video_id else ""
+
     def excludes(self, track):
-        return bool(self.keys) and (block_key(track, False) in self.keys or not self.keys.isdisjoint(artist_keys(track)))
+        return bool(self.keys) and (self.key(track, False) in self.keys or not self.keys.isdisjoint(artist_keys(track, self.keys)))
 
     def toggle(self, key):
         keys = self.keys ^ {key}

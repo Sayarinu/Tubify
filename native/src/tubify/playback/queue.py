@@ -185,8 +185,8 @@ class Queue:
         if moving in self.manual:
             self.manual.remove(moving)
         elif moving in self.remaining:
-            self.source.remove(moving)
-            self._original = [entry_key for entry_key in self._original if entry_key != key]
+            self.remove(self.entries.index(moving))
+            moving.pop("autoplay", None)
         else:
             return False
         index = self.manual.index(target) + int(bool(after)) if target else 0

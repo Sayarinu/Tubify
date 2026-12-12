@@ -47,3 +47,38 @@ def test_block_removes_prefetched_autoplay_but_preserves_manual_additions(tmp_pa
         assert player.currentTrack == TRACKS[0]
     finally:
         player.close()
+
+
+def test_previous_does_not_put_blocked_radio_song_back_in_autoplay(tmp_path):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    radio = FakeWorker()
+    player = Playback(tmp_path, None, radio, fixture={})
+    try:
+        player.play(TRACKS[0])
+        player.next()
+        radio.succeeded.emit(1, {"items": [TRACKS[1], {"videoId": "allowed"}]})
+        player.toggleAutoplayBlock(TRACKS[1], False)
+        player.previous()
+        assert player.currentTrack == TRACKS[0]
+        player._advance(automatic=True)
+        assert player.currentTrack["videoId"] == "allowed"
+    finally:
+        player.close()
+
+
+def test_artist_block_from_local_statistics_matches_full_radio_metadata(tmp_path):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    radio = FakeWorker()
+    player = Playback(tmp_path, None, radio, fixture={})
+    try:
+        player.toggleAutoplayBlock({"artist": "The Band"}, True)
+        player.play(TRACKS[0])
+        player.next()
+        song = {**TRACKS[1], "artists": [{"id": "UCband", "name": "THE BAND"}]}
+        radio.succeeded.emit(1, {"items": [song, {"videoId": "allowed"}]})
+        assert player.currentTrack["videoId"] == "allowed"
+        assert player.autoplayBlocked(song, True)
+        player.toggleAutoplayBlock(song, True)
+        assert not player.autoplayBlocked({"artist": "The Band"}, True)
+    finally:
+        player.close()
