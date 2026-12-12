@@ -402,3 +402,29 @@ def test_art_tint_reaches_text_contrast_and_falls_back_to_surface(theme_id, tmp_
     assert theme.artTint == theme.surface == changes[-1]
     theme.setArtwork(QImage())
     assert theme.artTint == theme.surface
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda preset: preset["id"])
+def test_optional_artwork_accent_preserves_palette_and_contrast(preset, tmp_path):
+    _app()
+    path = tmp_path / "theme.ini"
+    theme = ThemeState(path)
+    theme.selectTheme(preset["id"])
+    original = theme.palette
+    accent = theme.accent
+    theme.setArtwork(_image("#188D72"))
+    assert not theme.followArtwork and theme.accent == accent
+    theme.setFollowArtwork(True)
+    assert theme.accent != accent and theme.palette == original
+    restored = ThemeState(path)
+    assert restored.followArtwork and restored.accent == accent
+    for color in ("#000000", "#FFFFFF", "#2344BB", "#E5B811"):
+        theme.setArtwork(_image(color))
+        for fill in (theme.accent, theme.accentHover):
+            for plane in (theme.onAccent, theme.background, theme.surface):
+                assert theme._contrast(fill, plane) >= 4.5
+    theme.clearArtwork()
+    assert theme.accent == accent
+    theme.setArtwork(_image("#188D72"))
+    theme.setFollowArtwork(False)
+    assert theme.accent == accent and theme.palette == original

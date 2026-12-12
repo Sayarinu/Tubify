@@ -83,6 +83,7 @@ SettingsPage {
                                 AppButton { objectName: "themeDeleteButton"; text: "Delete"; enabled: themeState.activeThemeIsCustom; disabledReason: "Built-in themes cannot be deleted. Create a custom theme first."; onClicked: deleteThemeDialog.open() }
                                 AppButton { objectName: "themeExportButton"; text: "Export Current Theme"; enabled: themeState.activeThemeIsCustom; disabledReason: "Only custom themes can be exported. Create a custom theme first."; onClicked: themeExportDialog.open() }
                             }
+                            SettingsCheckBox { objectName: "followArtwork"; text: "Match Accent to Playing Artwork"; checked: themeState.followArtwork; onToggled: themeState.setFollowArtwork(checked) }
                             SettingsHeading { text: "Display & Accessibility"; Layout.topMargin: Theme.space4 }
                             RowLayout {
                                 Layout.fillWidth: true
