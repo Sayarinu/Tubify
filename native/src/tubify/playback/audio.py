@@ -202,6 +202,10 @@ class Audio(QObject):
     def pause(self, value):
         self.player.pause = bool(value)
 
+    def setLoop(self, start, end):
+        self.player.ab_loop_a = start if start >= 0 else "no"
+        self.player.ab_loop_b = end if end >= 0 else "no"
+
     def seek(self, position):
         self.player.seek(max(0, float(position)), reference="absolute", precision="exact")
 

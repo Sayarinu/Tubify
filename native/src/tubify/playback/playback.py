@@ -57,6 +57,7 @@ class Playback(QObject):
     entriesChanged = Signal()
     audioOptionsChanged = Signal()
     positionChanged = Signal()
+    loopChanged = Signal()
     manualQueueCleared = Signal()
     trackStarted = Signal("QVariantMap")
     recentChanged = Signal()
@@ -79,6 +80,7 @@ class Playback(QObject):
         self.queue = Queue()
         self.audio_factory, self.audio = audio_factory, None
         self._fixture = fixture is not None
+        self._loop_start = self._loop_end = -1.
         self._position, self._duration, self._volume = 0., 0., 70
         self._playing, self._loaded, self._busy = False, False, False
         self._message, self._source_kind = "", ""
@@ -563,6 +565,7 @@ class Playback(QObject):
             self._queue_changed()
 
     def _start(self, position=0, paused=False, force=False, damaged=False):
+        self.clearLoop()
         # Choosing or restarting a song replaces any wait for a renewed session.
         self._resume_after_session = False
         self._stopped, self._device_wait = False, False
@@ -873,6 +876,7 @@ class Playback(QObject):
     def _ended(self, failed):
         if self._closed or not self._loaded:
             return
+        self.clearLoop()
         self._loaded = False
         if failed:
             if not self._retried_source:
@@ -990,6 +994,7 @@ class Playback(QObject):
         self.save()
 
     def _halt(self):
+        self.clearLoop()
         if self.radio_worker and self._radio_request is not None:
             self.radio_worker.cancelQueued(self._radio_request)
         self._request, self._prepare_request, self._radio_request = None, None, None
@@ -1178,6 +1183,39 @@ class Playback(QObject):
             self.seek(0)
         elif self.queue.previous():
             self._start()
+
+    @Property(float, notify=loopChanged)
+    def loopStart(self):
+        return self._loop_start
+
+    @Property(float, notify=loopChanged)
+    def loopEnd(self):
+        return self._loop_end
+
+    @Slot()
+    def markLoopStart(self):
+        if self.hasTrack and (self._loaded or self._fixture):
+            self.clearLoop()
+            self._loop_start = self._position
+            self.loopChanged.emit()
+
+    @Slot()
+    def markLoopEnd(self):
+        if self._loop_start < 0 or self._position < self._loop_start + 0.5:
+            return
+        if self.audio:
+            self.audio.setLoop(self._loop_start, self._position)
+        self._loop_end = self._position
+        self.loopChanged.emit()
+        self.seek(self._loop_start)
+
+    @Slot()
+    def clearLoop(self):
+        if self._loop_start >= 0:
+            if self.audio and self._loop_end >= 0:
+                self.audio.setLoop(-1, -1)
+            self._loop_start = self._loop_end = -1.
+            self.loopChanged.emit()
 
     @Slot(float)
     def seek(self, position):

@@ -208,7 +208,38 @@ Rectangle {
             IconButton { size: root.controlSize; iconName: "previous"; tip: "Previous"; enabled: playerState.hasTrack; onClicked: playerState.previous() }
             PlayButton { objectName: "playerPlayPause"; anchors.verticalCenter: parent.verticalCenter; size: root.dense ? "card" : "bar"; playing: playerState.playing; enabled: playerState.hasTrack; onClicked: playerState.togglePlayback() }
             IconButton { size: root.controlSize; iconName: "next"; tip: "Next"; enabled: playerState.hasTrack; onClicked: playerState.next() }
-            IconButton { size: root.controlSize; iconName: playerState.repeat === "one" ? "repeatOne" : "repeat"; iconColor: playerState.repeat !== "off" ? themeState.accent : themeState.secondary; tip: "Repeat: " + playerState.repeat; enabled: playerState.hasTrack; onClicked: appState.requestAction("repeat") }
+            IconButton {
+                id: repeatButton
+                objectName: "repeatButton"
+                size: root.controlSize
+                iconName: playerState.repeat === "one" ? "repeatOne" : "repeat"
+                iconColor: playerState.repeat !== "off" || playerState.loopStart >= 0 ? themeState.accent : themeState.secondary
+                tip: (playerState.loopStart >= 0 ? "A " + Theme.timeLabel(playerState.loopStart)
+                     + (playerState.loopEnd >= 0 ? " – B " + Theme.timeLabel(playerState.loopEnd) : "") : "Repeat: " + playerState.repeat)
+                     + " · Right-click for A–B loop"
+                enabled: playerState.hasTrack
+                onClicked: if (playerState.loopStart >= 0) playerState.clearLoop(); else appState.requestAction("repeat")
+                function showLoop() { loopMenu.popup(repeatButton, (width - loopMenu.width) / 2, -loopMenu.height - Theme.space2) }
+                TapHandler { acceptedButtons: Qt.RightButton; onTapped: repeatButton.showLoop() }
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_Menu || event.key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier) {
+                        event.accepted = true
+                        showLoop()
+                    }
+                }
+                ThemedMenu {
+                    id: loopMenu
+                    objectName: "loopMenu"
+                    ContextMenuItem { objectName: "markLoopStart"; text: "Set A at " + Theme.timeLabel(loopMenu.opened ? playerState.position : 0); onTriggered: playerState.markLoopStart() }
+                    ContextMenuItem {
+                        objectName: "markLoopEnd"
+                        text: "Loop to B at " + Theme.timeLabel(loopMenu.opened ? playerState.position : 0)
+                        enabled: loopMenu.opened && playerState.loopStart >= 0 && playerState.position >= playerState.loopStart + 0.5
+                        onTriggered: playerState.markLoopEnd()
+                    }
+                    ContextMenuItem { text: "Clear A–B Loop"; enabled: playerState.loopStart >= 0; onTriggered: playerState.clearLoop() }
+                }
+            }
         }
         BusyIndicator { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; visible: playerState.busy; running: visible }
     }

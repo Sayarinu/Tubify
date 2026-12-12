@@ -217,3 +217,19 @@ def test_sound_profiles_restore_volume_eq_and_pause_on_output_loss(tmp_path):
     restored.close()
     options.close()
     player.close()
+
+
+def test_section_loop_rejects_reverse_markers_and_resets_on_track_change(tmp_path):
+    player = player_at(tmp_path)
+    player.playTracks([track("first"), track("second")])
+    player.seek(12)
+    player.markLoopStart()
+    player.seek(10)
+    player.markLoopEnd()
+    assert player.loopStart == 12 and player.loopEnd == -1
+    player.seek(15)
+    player.markLoopEnd()
+    assert player.loopEnd == 15 and player.position == 12
+    player.next()
+    assert player.loopStart == player.loopEnd == -1
+    player.close()
