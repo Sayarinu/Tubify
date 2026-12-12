@@ -30,7 +30,7 @@ class Listening(QObject):
         self._counted, self._error = False, ""
         self._last_position, self._elapsed = player.position, 0.
         player.trackStarted.connect(self._started)
-        player.seeked.connect(self._seeked)
+        player.seekStarted.connect(self._seek_started)
         player.positionChanged.connect(self._progress)
         account.sessionChanged.connect(self._clear)
         if self.worker:
@@ -155,7 +155,7 @@ class Listening(QObject):
         self._recorded = self._counted = self.privateMode
         self._last_position, self._elapsed = self.player.position, 0.
 
-    def _seeked(self, position):
+    def _seek_started(self, position):
         self._last_position = position
 
     def _progress(self):

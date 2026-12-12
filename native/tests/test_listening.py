@@ -8,7 +8,7 @@ from tubify.playback.listening import Listening
 class Player(QObject):
     trackStarted = Signal(dict)
     positionChanged = Signal()
-    seeked = Signal(float)
+    seekStarted = Signal(float)
     currentTrack = {"videoId": "abcdefghijk"}
     playing, duration, position = True, 180, 0
 
