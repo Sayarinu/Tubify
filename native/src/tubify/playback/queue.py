@@ -42,8 +42,11 @@ class Queue:
         if self.shuffled:
             self._shuffle_remaining()
 
-    def append_context(self, tracks):
+    def append_context(self, tracks, autoplay=False):
         entries = new_entries(tracks)
+        if autoplay:
+            for entry in entries:
+                entry["autoplay"] = True
         self.source.extend(entries)
         self._original.extend(entry["key"] for entry in entries)
         if self.shuffled:
