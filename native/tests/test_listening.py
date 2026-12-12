@@ -63,3 +63,59 @@ def test_history_can_go_through_another_worker(tmp_path):
     player.position = 5
     player.positionChanged.emit()
     assert [operation for operation, _ in history.requests] == ["account_history"] and not account.worker.requests
+
+
+def test_recaps_use_local_calendar_and_compact_metadata(tmp_path):
+    from datetime import date
+    from tubify.playback.recaps import Recaps
+    day = date(2025, 12, 31)
+    path = tmp_path / "plays.sqlite3"
+    recaps = Recaps(path, lambda: day)
+    assert recaps.report(False, False)["plays"] == 0 and not path.exists()
+    song = {"videoId": "abcdefghijk", "title": "Morning", "artist": "Low", "source": "discard-me"}
+    recaps.record(song, 111)
+    day = date(2026, 1, 1)
+    for _ in range(2):
+        recaps.record(song, 111)
+    recaps.record({**song, "videoId": "local:" + "a" * 20, "title": "Blue"}, 123)
+    assert recaps.report(False, True)["plays"] == recaps.report(True, True)["plays"] == 1
+    day = date(2026, 2, 1)
+    assert recaps.report(False, False)["plays"] == 0
+    year = recaps.report(True, False)
+    assert year["plays"] == 3 and year["tracks"] == 2
+    assert year["songs"][0] == {"title": "Morning", "artist": "Low", "count": 2}
+    assert year["artists"] == [{"name": "Low", "count": 3}]
+    recaps.close()
+    assert b"discard-me" not in path.read_bytes()
+    assert recaps.report(False, True)["plays"] == 3
+    recaps.clear()
+    assert recaps.report(True, False)["plays"] == 0
+    recaps.close()
+
+
+def test_statistics_opt_in_and_private_mode_suspends_local_and_remote_updates(tmp_path):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    account, player = Account(), Player()
+    account.worker = Worker()
+    player.changed = SimpleNamespace(emit=lambda: None)
+    state = Listening(account, player, tmp_path / "cache", settings_path=tmp_path / "settings.ini")
+    assert not state.collecting and not state.privateMode and not state.recaps.path.exists()
+    state.setCollecting(True)
+    player.position = 90
+    player.positionChanged.emit()
+    assert not state.recaps.path.exists()
+    for i in range(10):
+        player.position += 1
+        player.positionChanged.emit()
+    assert state.recap(False, False)["plays"] == 1
+    state.setPrivate(True)
+    assert account.worker.cancelled == [1]
+    player.trackStarted.emit(player.currentTrack)
+    for i in range(10):
+        player.position += 1
+        player.positionChanged.emit()
+    assert len(account.worker.requests) == 1
+    assert state.recap(False, False)["plays"] == 1
+    state.clearStats()
+    assert state.recap(False, False)["plays"] == 0
+    state.recaps.close()

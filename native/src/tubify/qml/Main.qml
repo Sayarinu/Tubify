@@ -227,6 +227,7 @@ ApplicationWindow {
     }
 
     PlaybackSettings { id: playbackSettings; host: settingsDialog }
+    ListeningSettings { id: listeningSettings; host: settingsDialog }
     DownloadsSettings { id: downloadsSettings; host: settingsDialog }
     UpdateSettings { id: updateSettings; host: settingsDialog }
     TroubleshootingSettings { id: troubleshootingSettings; host: settingsDialog }
@@ -241,7 +242,7 @@ ApplicationWindow {
         id: settingsDialog
         currentPage: appearanceSettings
         sections: [
-            { title: "General", pages: [appearanceSettings, playbackSettings, downloadsSettings, lyricsSettings] },
+            { title: "General", pages: [appearanceSettings, playbackSettings, listeningSettings, downloadsSettings, lyricsSettings] },
             { title: "Application", pages: [desktopSettings] },
             { title: "Connections", pages: [discordSettings, lastFmSettings] },
             { title: "Experimental Features", pages: [castSettings] },

@@ -64,6 +64,7 @@ class Playback(QObject):
 
     def __init__(self, data_dir, worker, radio_worker=None, cache_path=None, fixture=None, audio_factory=Audio, parent=None, prefetch_worker=None):
         super().__init__(parent)
+        self.privateListening = False
         self._recent = []
         self.trackStarted.connect(self._remember_recent)
         self.data_dir = Path(data_dir)
@@ -184,6 +185,8 @@ class Playback(QObject):
         return "Next From " + self.queue.source_label if self.queue.source_label else "Next Up"
 
     def _remember_recent(self, track):
+        if self.privateListening:
+            return
         identifier = track.get("videoId") or track.get("id")
         others = [item for item in self._recent if (item.get("videoId") or item.get("id")) != identifier]
         self._recent = [dict(track)] + others[:RECENT_LIMIT]
@@ -1313,7 +1316,7 @@ class Playback(QObject):
 
     def save(self):
         self.queue_save.stop()
-        if not self._fixture and not self._closed:
+        if not self._fixture and not self._closed and not (self.privateListening and self.hasTrack):
             future = self._saver.submit(atomic_write, self.path, json.dumps({**self.queue.snapshot(self._position), "context": self._context}, separators=(",", ":")))
             future.add_done_callback(lambda completed: self.stateSaveFailed.emit() if completed.exception() else None)
 

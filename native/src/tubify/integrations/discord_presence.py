@@ -365,12 +365,12 @@ class DiscordPresence(QObject):
 
     def _active(self):
         # Listen Along keeps Discord connected while idle so a friend's Join can still arrive.
-        return self._enabled and self._configured() and (self._playing() or self._listen)
+        return not getattr(self.player, "privateListening", False) and self._enabled and self._configured() and (self._playing() or self._listen)
 
     def _sync_host(self):
         if not self.host:
             return
-        if self._enabled and self._listen and self._configured() and not self.fixture and not self._closed:
+        if self._active() and self._listen and not self.fixture and not self._closed:
             self.host.start()
         else:
             self.host.stop()
@@ -393,7 +393,8 @@ class DiscordPresence(QObject):
         if not self._active():
             self._disconnect()
             self._attempts = 0
-            self._set_status("Disabled" if not self._enabled else
+            self._set_status("Paused for private listening" if getattr(self.player, "privateListening", False) else
+                             "Disabled" if not self._enabled else
                              "Setup Required — save your Discord Application ID." if not self._configured() else
                              "Ready — presence appears while music plays.")
         elif self.fixture:
