@@ -95,6 +95,15 @@ def main():
                 assert QMetaObject.invokeMethod(item, "triggered")
                 assert len(player.entries) == count + 1
                 QMetaObject.invokeMethod(menu, "close")
+                for expected in ("Block", "Allow"):
+                    shell.showMenu(track, {})
+                    QTest.qWait(50)
+                    block = menu.findChild(QObject, "blockAutoplaySong")
+                    assert block.property("visible") and block.property("text") == expected + " Song in Autoplay"
+                    assert QMetaObject.invokeMethod(block, "triggered")
+                    assert player.autoplayBlocked(track, False) == (expected == "Block")
+                    QMetaObject.invokeMethod(menu, "close")
+                    QTest.qWait(50)
                 # Right-clicking the player bar or its song opens the playing song's menu.
                 player.playTracks([track])
                 QTest.qWait(50)

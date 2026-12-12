@@ -11,6 +11,7 @@ import time
 from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
 
 from .audio import Audio
+from .autoplay_blocks import AutoplayBlocks, block_key
 from .queue import Queue
 from .queue_model import QueueModel
 from ..util import atomic_write, needs_reconnect, parse_duration
@@ -91,6 +92,7 @@ class Playback(QObject):
         self._entries, self._entries_signature, self._entries_revision = [], None, 0
         self._start_position, self._want_paused = 0., False
         self._autoplay = True
+        self._blocks = AutoplayBlocks(self.data_dir)
         self._nonlinear_volume, self._skip_disliked = False, False
         self._speaker_fill = False
         self._audio_options = {}
@@ -1028,6 +1030,30 @@ class Playback(QObject):
         self._message = "No eligible songs remain. Skip disliked songs is enabled."
         self._queue_changed()
 
+    @Slot("QVariantMap", bool, result=bool)
+    def autoplayBlocked(self, media, artist):
+        return block_key(media, artist) in self._blocks.keys
+
+    @Slot("QVariantMap", bool)
+    def toggleAutoplayBlock(self, media, artist):
+        key = block_key(media, artist)
+        if not key or is_local(media):
+            return
+        try:
+            self._blocks.toggle(key)
+        except OSError:
+            self._message = "Could not save autoplay preferences."
+            self.changed.emit()
+            return
+        if key in self._blocks.keys:
+            offset = int(self.hasTrack) + len(self.queue.manual)
+            remaining = self.queue.remaining
+            for index in reversed(range(len(remaining))):
+                entry = remaining[index]
+                if entry.get("autoplay") and self._blocks.excludes(entry["track"]):
+                    self.queue.remove(offset + index)
+            self._queue_changed()
+
     def _continues_with_radio(self):
         # A radio needs a YouTube Music song to start from; local files have none.
         return (self._autoplay and self.repeat == "off" and self.radio_worker is not None and self.hasTrack
@@ -1057,13 +1083,13 @@ class Playback(QObject):
         tracks, seen = [], set()
         for track in result.get("items", []):
             video_id = track.get("videoId")
-            if (video_id in heard or video_id in seen or not track.get("available", True)
+            if (video_id in heard or video_id in seen or not track.get("available", True) or self._blocks.excludes(track)
                     or self._skip_disliked and track.get("rating") == "DISLIKE"):
                 continue
             seen.add(video_id)
             tracks.append(track)
         if tracks:
-            self.queue.append_context(tracks)
+            self.queue.append_context(tracks, autoplay=True)
             self.queue.source_label = "Autoplay"
             self._context = {"kind": "radio"}
             if prefetch:
@@ -1075,7 +1101,7 @@ class Playback(QObject):
             return
         else:
             self._playing, self._stopped = False, True
-            if self._skip_disliked and result.get("items"):
+            if (self._skip_disliked or self._blocks.keys) and result.get("items"):
                 self._message = "No eligible autoplay songs remain."
             self.changed.emit()
 
@@ -1350,6 +1376,10 @@ class Playback(QObject):
         """Signing out leaves nothing of this account's listening on disk; playback.json is rewritten empty."""
         self.stop()
         self.queue.replace([])
+        try:
+            self._blocks.clear()
+        except OSError:
+            self._message = "Could not remove autoplay preferences."
         self._context, self._duration = {}, 0.
         self.changed.emit()
         self.save_timer.stop()
