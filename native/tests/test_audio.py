@@ -79,3 +79,18 @@ def test_a_preloaded_repeat_of_the_same_stream_still_starts_over(tmp_path, audio
     audio.load(song)
     audio.pump(5, lambda: len(audio.starts) == 2 and audio.player.time_pos is not None)
     assert len(audio.starts) == 2 and audio.player.time_pos < 1
+
+
+def test_sound_filters_process_audio_and_leave_other_filters_intact(tmp_path, audio):
+    from tubify.playback.sound import filter_graph
+
+    audio.player.command("af", "add", "@other:lavfi=[volume=0.5]")
+    audio.configureSound("auto", filter_graph([2, 0, -1, 0, 4], True))
+    audio.load(tone(tmp_path / "equalized.wav", 5))
+    audio.pump(4, lambda: (audio.player.time_pos or 0) > 0.2)
+    assert (audio.player.time_pos or 0) > 0.2
+    filters = {row["label"]: row["params"]["graph"] for row in audio.player.af}
+    assert "dynaudnorm" in filters["tubify-sound"]
+    assert filters["tubify-sound"].count("equalizer=") == 3
+    audio.configureSound("auto", "")
+    assert [row["label"] for row in audio.player.af] == ["other"]

@@ -9,6 +9,8 @@ SettingsPage {
     property alias scrollView: optionsScroll
     objectName: "playbackSettings"
     title: "Playback"
+    readonly property var sound: playbackOptions.sound
+    onOpenedChanged: if (opened) sound.showOutputs()
     contentItem: ScrollView {
         id: optionsScroll
         contentWidth: availableWidth
@@ -45,6 +47,70 @@ SettingsPage {
             checked: playbackOptions.skipDisliked
             onToggled: playbackOptions.setSkipDisliked(checked)
         }
+        SettingsHeading { text: "Sound" }
+        ThemedComboBox {
+            objectName: "soundOutput"
+            Layout.fillWidth: true
+            Accessible.name: "Audio output"
+            model: root.sound.devices
+            currentIndex: root.sound.device
+            onActivated: index => root.sound.selectOutput(index)
+        }
+        SettingsCheckBox {
+            objectName: "soundProfiles"
+            text: "Remember Volume and Sound per Output"
+            checked: root.sound.profiles
+            onToggled: root.sound.setProfiles(checked)
+        }
+        SettingsCheckBox {
+            objectName: "pauseOnDisconnect"
+            text: "Pause When Headphones or Selected Output Disconnect"
+            checked: root.sound.pauseOnDisconnect
+            onToggled: root.sound.setPauseOnDisconnect(checked)
+        }
+        SettingsCheckBox {
+            objectName: "normalizeVolume"
+            text: "Normalize Volume"
+            checked: root.sound.normalized
+            onToggled: root.sound.normalize(checked)
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            ThemedComboBox {
+                objectName: "equalizerPreset"
+                Layout.fillWidth: true
+                Accessible.name: "Equalizer"
+                model: root.sound.presets
+                currentIndex: root.sound.preset
+                displayText: "Equalizer · " + (currentIndex < 0 ? "Custom" : currentText)
+                onActivated: index => root.sound.selectPreset(index)
+            }
+            AppButton { id: tune; text: checked ? "Hide Bands" : "Adjust"; checkable: true }
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: tune.checked
+            Repeater {
+                model: ["80 Hz", "250 Hz", "1 kHz", "4 kHz", "12 kHz"]
+                RowLayout {
+                    required property int index
+                    required property string modelData
+                    Layout.fillWidth: true
+                    Text { text: parent.modelData; Layout.preferredWidth: 60; color: themeState.foreground }
+                    AccentSlider {
+                        id: gain
+                        Layout.fillWidth: true
+                        Accessible.name: parent.modelData
+                        from: -9; to: 9; stepSize: 1; snapMode: Slider.SnapAlways
+                        value: root.sound.gains[parent.index]
+                        onPressedChanged: if (!pressed) root.sound.setGain(parent.index, Math.round(value))
+                        onMoved: if (!pressed) root.sound.setGain(parent.index, Math.round(value))
+                    }
+                    Text { text: Math.round(gain.value) + " dB"; Layout.preferredWidth: 48; color: themeState.foreground }
+                }
+            }
+        }
+        SettingsNote { text: root.sound.status }
     }
     }
 }

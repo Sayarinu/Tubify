@@ -180,3 +180,40 @@ def test_speaker_fill_defaults_off_persists_and_reaches_existing_or_later_audio(
     options.close()
     restored.close()
     player.close()
+
+
+def test_sound_profiles_restore_volume_eq_and_pause_on_output_loss(tmp_path):
+    from tubify.shell import ShellController
+
+    player = player_at(tmp_path)
+    shell = ShellController(tmp_path / "settings.ini")
+    options = PlaybackOptions(tmp_path / "settings.ini", player)
+    sound = options.sound
+    sound.bindVolume(shell)
+    assert not sound.profiles and not sound.pauseOnDisconnect and not sound.normalized
+    assert sound.gains == [0] * 5
+    default = {"name": "auto", "description": "Default"}
+    headphones = {"name": "fixture", "description": "USB headphones"}
+    sound.devicesChanged.emit([default, headphones])
+    sound.setProfiles(True)
+    shell.setVolume(31)
+    sound.selectOutput(1)
+    shell.setVolume(22)
+    sound.selectPreset(1)
+    sound.setGain(2, -1)
+    sound.setGain(4, 90)
+    sound.normalize(True)
+    sound.setPauseOnDisconnect(True)
+    sound.devicesChanged.emit([default])
+    assert not player.playing and sound.device == 0 and shell.volume == 31
+    assert sound.gains == [0] * 5 and not sound.normalized
+    sound.devicesChanged.emit([default, headphones])
+    sound.selectOutput(1)
+    assert not player.playing and shell.volume == 22
+    assert sound.gains == [5, 3, -1, 0, 0] and sound.normalized and sound.preset == -1
+    restored = PlaybackOptions(tmp_path / "settings.ini", player)
+    assert restored.sound.profiles and restored.sound.normalized
+    assert restored.sound.gains == sound.gains and restored.sound.pauseOnDisconnect
+    restored.close()
+    options.close()
+    player.close()
