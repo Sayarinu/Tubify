@@ -146,7 +146,7 @@ class LastFm(QObject):
 
     @Slot()
     def retry(self):
-        if not self._enabled or not self.connected or self._requests:
+        if getattr(self.player, "privateListening", False) or not self._enabled or not self.connected or self._requests:
             return
         if self._unsaved:
             self._request("listen", next(iter(self._unsaved.values())))
@@ -215,6 +215,8 @@ class LastFm(QObject):
         self.changed.emit()
 
     def _started(self, track):
+        if getattr(self.player, "privateListening", False):
+            return
         identity = str(track.get("videoId") or track.get("id") or "")
         if self._listen and self._listen["identity"] == identity and self.player.position > 1:
             # Source refresh/device recovery resumes the same listen.
@@ -231,6 +233,12 @@ class LastFm(QObject):
     def _state_changed(self):
         if self._closed:
             return
+        if getattr(self.player, "privateListening", False):
+            self._listen = None
+            self._was_playing = False
+            self.timer.stop()
+            self.retry_timer.stop()
+            return
         self._tick()
         active = self._enabled and self.connected and self.player.playing and not self.player.busy
         if active and not self.timer.isActive():
@@ -239,6 +247,8 @@ class LastFm(QObject):
             self.timer.stop()
 
     def _tick(self):
+        if getattr(self.player, "privateListening", False):
+            return
         now, position = self._clock(), float(self.player.position)
         active = self._enabled and self.connected and self.player.playing and not self.player.busy
         delta, progress = now - self._last_time, position - self._last_position

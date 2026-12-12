@@ -374,3 +374,18 @@ def test_listen_along_stays_connected_while_idle_and_forwards_joins(tmp_path):
     restored = DiscordPresence(player, tmp_path / "settings.ini", pipe_factory=Pipe)
     assert not restored.listenAlong
     restored.close()
+
+
+def test_private_mode_clears_presence_but_keeps_enabled(tmp_path):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    player = Player()
+    presence = DiscordPresence(player, tmp_path / "settings.ini", pipe_factory=Pipe)
+    presence.setEnabled(True)
+    pipe = presence.pipe
+    player.privateListening = True
+    player.changed.emit()
+    assert pipe.cleared and presence.enabled and presence.pipe is None
+    player.privateListening = False
+    player.changed.emit()
+    assert presence.pipe is not None
+    presence.close()

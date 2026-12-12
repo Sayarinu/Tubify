@@ -85,6 +85,8 @@ def load_window(controller, account, player, catalog=None, artwork_path=None, br
         engine.rootContext().setContextProperty("playbackOptions", controller.playbackOptions)
     if hasattr(controller, "linkState"):
         engine.rootContext().setContextProperty("linkState", controller.linkState)
+    if hasattr(controller, "listeningState"):
+        engine.rootContext().setContextProperty("listeningState", controller.listeningState)
     if hasattr(controller, "lastFm"):
         engine.rootContext().setContextProperty("lastFmState", controller.lastFm)
     if hasattr(controller, "handoffState"):
@@ -235,6 +237,10 @@ def main(argv=None):
     prefetch_worker = None if args.fixture else Worker(controller, idle_ms=5 * 60 * 1000, warmup=warmup)
     player = Playback(media_data, source_worker, account.worker, cache / "metadata.sqlite3", fixture=fixture, parent=controller, prefetch_worker=prefetch_worker)
     player.reconnectNeeded.connect(account.requireReconnect)
+    controller.listeningState = Listening(account, player, cache / "metadata.sqlite3", parent=controller,
+                                         history_worker=prefetch_worker, settings_path=data / "settings.ini", data_dir=media_data)
+    account.signedOut.connect(controller.listeningState.clearStats)
+    on_quit(controller.listeningState.recaps.close)
     if source_worker and not (args.smoke_test or args.screenshot):
         start_resolvers(app, player, source_worker, prefetch_worker)
     # Listen Along: the host broadcasts on its own Lounge screen; the follower joins a friend's from Discord.
@@ -286,7 +292,6 @@ def main(argv=None):
     actions.applied.connect(browse.applyAction)
     library = Library(controller, account, catalog, player, browse, actions, cache / "metadata.sqlite3", fixture=fixture, parent=controller)
     controller.lastFm = LastFm(player, data / "settings.ini", media_data, parent=controller, fixture=args.fixture)
-    Listening(account, player, cache / "metadata.sqlite3", parent=controller, history_worker=prefetch_worker)  # kept alive by its Qt parent
     lyrics = LyricView(account, player, media_data, fixture=args.fixture, parent=controller, settings_path=data / "settings.ini")
     lyrics.openRequested.connect(lambda: controller.setLyricsOpen(True))
     player.trackStarted.connect(lyrics.playbackStarted)

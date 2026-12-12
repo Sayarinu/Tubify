@@ -384,3 +384,19 @@ def test_missing_artist_never_enqueues_or_breaks_playback(tmp_path):
     progress(view, player, now, 180)
     assert not actions(workers, "listen") and player.playing and not view._unsaved
     view.close()
+
+
+def test_private_listening_suspends_activity_without_changing_preference(tmp_path):
+    view, player, workers, now = frontend(tmp_path)
+    enable(view)
+    player.privateListening = True
+    player.changed.emit()
+    player.trackStarted.emit(player.currentTrack)
+    progress(view, player, now, 110)
+    assert view.enabled and not view.timer.isActive()
+    assert not actions(workers, "now_playing") and not actions(workers, "listen")
+    player.privateListening = False
+    player.changed.emit()
+    progress(view, player, now, 5)
+    assert actions(workers, "now_playing") and not actions(workers, "listen")
+    view.close()
