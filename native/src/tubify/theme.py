@@ -128,6 +128,9 @@ class ThemeState(QObject):
         # Artwork tint inputs live only in memory: they are never written to settings or themes.
         self._art_color = ""
         self._art_tint_enabled = True
+        self._follow_art = self._settings.value("theme/followArtwork", False, type=bool)
+        self._art_accents = {}
+        self.paletteChanged.connect(self._update_art_accents)
         self.paletteChanged.connect(self.artTintChanged)
 
         # Older installs stored the selected colors under colors/<role>. Read them
@@ -243,11 +246,11 @@ class ThemeState(QObject):
     @Property(str, notify=paletteChanged)
     def border(self): return self._colors["border"]
     @Property(str, notify=paletteChanged)
-    def accent(self): return self._colors["accent"]
+    def accent(self): return self._art_accents.get("accent", self._colors["accent"])
     @Property(str, notify=paletteChanged)
-    def accentHover(self): return self._colors["accentHover"]
+    def accentHover(self): return self._art_accents.get("accentHover", self._colors["accentHover"])
     @Property(str, notify=paletteChanged)
-    def onAccent(self): return self._colors["onAccent"]
+    def onAccent(self): return self._art_accents.get("onAccent", self._colors["onAccent"])
     @Property(str, notify=paletteChanged)
     def selected(self): return self._colors["selected"]
     @Property(str, notify=paletteChanged)
@@ -397,19 +400,43 @@ class ThemeState(QObject):
             self._art_tint_enabled = bool(enabled)
             self.artTintChanged.emit()
 
+    @Property(bool, notify=paletteChanged)
+    def followArtwork(self):
+        return self._follow_art
+
+    @Slot(bool)
+    def setFollowArtwork(self, enabled):
+        if enabled != self._follow_art:
+            self._follow_art = enabled
+            self._settings.setValue("theme/followArtwork", enabled)
+            self._settings.sync()
+            self.paletteChanged.emit()
+
+    def _update_art_accents(self):
+        self._art_accents = {}
+        if not self._follow_art or not self._art_color:
+            return
+        ink, label = ("#000000", "#FFFFFF") if self._is_light(self._colors) else ("#FFFFFF", "#000000")
+        for percent in range(0, 101, 5):
+            accent = self._blend(self._art_color, ink, percent / 100)
+            if all(self._contrast(accent, plane) >= 4.5 for plane in (self.surface, self.background, label)):
+                self._art_accents = {"accent": accent, "accentHover": self._blend(accent, ink, 0.15), "onAccent": label}
+                break
+
     @Slot("QVariant")
     def setArtwork(self, image):
         """Take the dominant colour from artwork QML already decoded, grabbed at a few pixels."""
         color = dominant_color(image)
         if color != self._art_color:
             self._art_color = color
-            self.artTintChanged.emit()
+            if self._follow_art:
+                self.paletteChanged.emit()
+            else:
+                self.artTintChanged.emit()
 
     @Slot()
     def clearArtwork(self):
-        if self._art_color:
-            self._art_color = ""
-            self.artTintChanged.emit()
+        self.setArtwork(None)
 
     @Property("QVariantList", notify=paletteChanged)
     def themes(self):
