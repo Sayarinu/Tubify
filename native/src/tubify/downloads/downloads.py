@@ -145,6 +145,7 @@ TABLES = """
     CREATE TABLE IF NOT EXISTS internalize (video_id TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS video_skipped (video_id TEXT PRIMARY KEY);
 """
+SMART_KEY = "playlist:local:smart"
 CANCELLED = "Download cancelled. Completed songs were kept."
 STOPPED = "Download stopped. Retry to continue; completed songs were kept."
 
@@ -219,6 +220,59 @@ class DownloadStore:
             finally:
                 lock.unlock()
 
+    def rotate_smart(self, tracks, budget):
+        """Keep the automatic playlist separate from everything selected by hand."""
+        items, remaining = [], budget
+        for source in tracks:
+            track = clean_track(source)
+            key = track["videoId"]
+            if not track["available"] or self.db.execute(
+                    "SELECT 1 FROM media_refs WHERE video_id=? AND collection_id<>?", (key, SMART_KEY)).fetchone():
+                continue
+            ready = self.db.execute("SELECT bytes FROM audio WHERE video_id=? AND state='ready'", (key,)).fetchone()
+            if ready:
+                if ready[0] > remaining:
+                    continue
+                remaining -= ready[0]
+            track["withVideo"] = False
+            items.append(track)
+        if not items or budget <= 0:
+            self.remove(SMART_KEY)
+            return
+        self.schedule({"kind": "playlist", "id": "local:smart", "title": "Smart downloads",
+                       "items": items, "thumbnail": "", "smartBytes": budget})
+
+    def smart_room(self, video_id):
+        row = self.db.execute("""SELECT body FROM collections WHERE id=? AND
+                (SELECT count(*) FROM media_refs WHERE video_id=?)=1 AND
+                EXISTS (SELECT 1 FROM media_refs WHERE collection_id=? AND video_id=?)""",
+                (SMART_KEY, video_id, SMART_KEY, video_id)).fetchone()
+        if not row:
+            return None
+        used = self.db.execute("""SELECT coalesce(sum(bytes), 0) FROM audio JOIN media_refs USING(video_id)
+                WHERE collection_id=? AND state='ready'""", (SMART_KEY,)).fetchone()[0]
+        return json.loads(row[0])["smartBytes"] - used
+
+    def limit_smart(self, video_id, size):
+        """Stop the rotation at the byte cap, leaving shared jobs and completed music intact."""
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            room = self.smart_room(video_id)
+            if room is None or size <= room:
+                return
+            body = self.collection(SMART_KEY)
+            ready = {row[0] for row in self.db.execute("""SELECT video_id FROM audio JOIN media_refs USING(video_id)
+                    WHERE collection_id=? AND state='ready'""", (SMART_KEY,))}
+            body["items"] = [track for track in body["items"] if track["videoId"] in ready]
+            if body["items"]:
+                self.db.execute("UPDATE collections SET body=? WHERE id=?", (json.dumps(body), SMART_KEY))
+                self._release_old(SMART_KEY, body)
+            else:
+                self.db.execute("DELETE FROM collections WHERE id=?", (SMART_KEY,))
+                self._prune()
+        self._collect_garbage()
+        raise DownloadCancelled(CANCELLED)
+
     def schedule(self, body, files="", move=False, videos=False):
         identifier = body["kind"] + ":" + body["id"]
         for track in body["items"]:
@@ -243,6 +297,10 @@ class DownloadStore:
             # Retain the previous snapshot's files until its replacement completes.
             self.db.executemany("INSERT OR IGNORE INTO media_refs VALUES (?, ?)", [(identifier, track["videoId"]) for track in body["items"] if VIDEO_ID.fullmatch(track["videoId"])])
             self._queue(body, ready, now)
+            if identifier == SMART_KEY and previous:
+                self._release_old(identifier, body)
+        if identifier == SMART_KEY and previous:
+            self._collect_garbage()
         if files:
             self.request_files(identifier, files, move)
         return identifier
@@ -270,7 +328,7 @@ class DownloadStore:
         with self.db:
             if style == "files":
                 self.db.execute("DELETE FROM internalize")
-                for (identifier,) in self.db.execute("SELECT id FROM collections").fetchall():
+                for (identifier,) in self.db.execute("SELECT id FROM collections WHERE id<>?", (SMART_KEY,)).fetchall():
                     self.db.execute("""INSERT INTO exports VALUES (?, ?, 'pending', 0, '', 1) ON CONFLICT(collection_id)
                         DO UPDATE SET folder=excluded.folder, state='pending', saved=0, error='', move=1""", (identifier, str(folder)))
             else:
@@ -485,13 +543,16 @@ class DownloadStore:
             self.db.execute("UPDATE song_jobs SET state='failed', fraction=0, error=? WHERE state='downloading'", (message,))
             self.db.execute("UPDATE exports SET state='failed', error=? WHERE state='saving'", (message,))
 
+    def _release_old(self, identifier, body):
+        videos = {track["videoId"] for track in body["items"]}
+        old = self.db.execute("SELECT video_id FROM media_refs WHERE collection_id=?", (identifier,)).fetchall()
+        self.db.executemany("DELETE FROM media_refs WHERE collection_id=? AND video_id=?", [(identifier, row[0]) for row in old if row[0] not in videos])
+        self._prune()
+
     def complete(self, identifier):
-        videos = {track["videoId"] for track in self.collection(identifier)["items"] if VIDEO_ID.fullmatch(track["videoId"])}
         with self.db:
-            old = self.db.execute("SELECT video_id FROM media_refs WHERE collection_id=?", (identifier,)).fetchall()
-            self.db.executemany("DELETE FROM media_refs WHERE collection_id=? AND video_id=?", [(identifier, row[0]) for row in old if row[0] not in videos])
+            self._release_old(identifier, self.collection(identifier))
             self.db.execute("UPDATE collection_jobs SET finished=1 WHERE collection_id=?", (identifier,))
-            self._prune()
         self._collect_garbage()
 
     def remove(self, identifier, files=False):
@@ -885,6 +946,7 @@ class Downloads:
             raise DownloadCancelled(CANCELLED)
         staging, audio = self.store.root / "staging", self.store.root / "audio"
         last_progress = [0.]
+        room = self.store.smart_room(video_id)
 
         def report(fraction=0., byte_count=0):
             self.store.song_progress(video_id, fraction)
@@ -893,6 +955,10 @@ class Downloads:
         def hook(value):
             if self.store.song_state(video_id) != "downloading":
                 raise DownloadCancelled(CANCELLED)
+            if room is not None:
+                size = max(value.get("total_bytes") or 0, value.get("downloaded_bytes") or 0)
+                if size > room:
+                    self.store.limit_smart(video_id, size)
             now = time.monotonic()
             if now - last_progress[0] >= 0.5:
                 downloaded = value.get("downloaded_bytes") or 0
@@ -909,6 +975,8 @@ class Downloads:
                     raise DownloadError("No supported audio-only format was downloaded for this song.")
                 temporary = staging / (video_id + "." + info["ext"])
                 try:
+                    if room is not None:
+                        self.store.limit_smart(video_id, temporary.stat().st_size)
                     self.store.media.publish(video_id, temporary, audio / temporary.name)
                 except (ProbeError, subprocess.CalledProcessError, ValueError):
                     temporary.unlink(missing_ok=True)
@@ -1039,6 +1107,10 @@ class Downloads:
     def _finish(self, identifier):
         """Save the cover and any missing song covers once every song of a collection is here."""
         from ..artwork.artwork_sources import download_cover
+        if identifier == SMART_KEY:
+            self.store.complete(identifier)
+            self.notify({"collection": identifier, "done": True})
+            return
         body, folder = self.store.collection(identifier), self.store.root / "artwork"
         for track in body["items"]:
             if not self.store._artwork_uri(track.get("localThumbnail", "")) and self.store.media.ready(track["videoId"]):

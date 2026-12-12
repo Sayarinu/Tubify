@@ -259,6 +259,7 @@ def main(argv=None):
         pass
     controller.lifecycleState = Lifecycle(data / "settings.ini", player, controller.trayState, parent=controller, startup=startup)
     downloads = DownloadView(media_data, fixture=args.fixture, parent=controller, settings_path=data / "settings.ini")
+    controller.listeningState.smartRequested.connect(downloads.updateSmart)
     downloads.tracksRequested.connect(lambda tracks, index: player.playTracks(tracks, index, "Downloads"))
     player.trackStarted.connect(downloads.playbackStarted)
     account.connectedChanged.connect(lambda: downloads.setAccountAvailable(account.connected))

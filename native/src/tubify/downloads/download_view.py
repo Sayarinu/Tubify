@@ -533,6 +533,9 @@ class DownloadView(QObject):
             self._resume(send=False)
         self._pump()
 
+    def updateSmart(self, tracks, budget):
+        self._send("smart", {"tracks": tracks, "budget": budget}, authoritative=True)
+
     def _send(self, operation, payload=None, authoritative=False):
         if not self.control or self._closed:
             return None
@@ -740,7 +743,7 @@ class DownloadView(QObject):
         self._pump()
 
     def _pump(self):
-        mutations = {"remove", "cancel", "retry", "initialize", "fail", "save_files", "convert", "delete_files", "delete_all_files", "retry_failed"}
+        mutations = {"smart", "remove", "cancel", "retry", "initialize", "fail", "save_files", "convert", "delete_files", "delete_all_files", "retry_failed"}
         # Saving and copying files back need no connection, so they run offline too.
         offline_ok = self._next in {"save", "internalize"}
         if self._closed or self._resetting or self._stopped or self._paused or not (self._allow_network or offline_ok) or self._active or not self._next or any(op in mutations for op in self._pending.values()):

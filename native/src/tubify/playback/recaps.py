@@ -59,6 +59,7 @@ class Recaps:
             return []
         cutoff = (self.today() - timedelta(days=30)).isoformat()
         query = {
+            "smart": "HAVING LENGTH(video) = 11 AND MAX(last_day) > :cutoff ORDER BY SUM(count) DESC, MAX(last_day) DESC",
             "favorites": "HAVING SUM(count) >= 2 ORDER BY SUM(count) DESC, MAX(last_day) DESC",
             "discoveries": "HAVING MIN(first_day) > :cutoff ORDER BY MIN(first_day) DESC",
             "forgotten": "HAVING MAX(last_day) <= :cutoff ORDER BY SUM(count) DESC, MAX(last_day)",

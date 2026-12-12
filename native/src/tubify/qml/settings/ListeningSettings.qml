@@ -41,6 +41,23 @@ SettingsPage {
                 onToggled: listeningState.setCollecting(checked)
             }
             SettingsNote { text: "Counts a play after five seconds or half of a shorter song. Keeps this year and last year until you sign out." }
+            SettingsCheckBox {
+                objectName: "smartDownloads"
+                text: "Smart downloads"
+                enabled: listeningState.smart || (listeningState.collecting && !listeningState.privateMode)
+                checked: listeningState.smart
+                onToggled: listeningState.setSmart(checked)
+            }
+            SettingsNote {
+                text: "Uses local play counts to download recent favorites from YouTube once a day. Turning off downloads or play counts clears only the automatic copies."
+            }
+            SegmentedToggle {
+                visible: listeningState.smart
+                enabled: !listeningState.privateMode
+                current: String(listeningState.budget)
+                options: [{value: "64", label: "64 MiB"}, {value: "128", label: "128 MiB"}, {value: "256", label: "256 MiB"}]
+                onChosen: value => listeningState.setBudget(Number(value))
+            }
             SettingsHeading { text: "Smart playlists" }
             Flow {
                 Layout.fillWidth: true

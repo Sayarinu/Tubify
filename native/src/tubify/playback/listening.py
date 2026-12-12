@@ -13,6 +13,7 @@ from ..util import needs_reconnect
 
 class Listening(QObject):
     changed = Signal()
+    smartRequested = Signal(list, int)
 
     def __init__(self, account, player, cache_path, parent=None, history_worker=None, settings_path=None, data_dir=None):
         super().__init__(parent)
@@ -23,6 +24,9 @@ class Listening(QObject):
         self.recaps = Recaps(Path(data_dir or Path(cache_path).parent) / "listening.sqlite3")
         self._collect = bool(self.settings and self.settings.value("listening/collect", False, type=bool))
         self.player.privateListening = bool(self.settings and self.settings.value("listening/private", False, type=bool))
+        self._smart = self._collect and self.settings.value("listening/smart", False, type=bool)
+        budget = self.settings.value("listening/budget", "64") if self.settings else "64"
+        self._budget = int(budget) if budget in ("64", "128", "256") else 64
         self._counted, self._error = False, ""
         self._last_position, self._elapsed = player.position, 0.
         player.trackStarted.connect(self._started)
@@ -49,7 +53,54 @@ class Listening(QObject):
         self._collect = enabled
         self._last_position, self._elapsed = self.player.position, 0.
         self.settings.setValue("listening/collect", enabled)
+        if not enabled and self._smart:
+            self.setSmart(False)
         self.changed.emit()
+
+    @Property(bool, notify=changed)
+    def smart(self):
+        return self._smart
+
+    @Property(int, notify=changed)
+    def budget(self):
+        return self._budget
+
+    @Slot(bool)
+    def setSmart(self, enabled):
+        if enabled and (not self.collecting or self.privateMode):
+            return
+        self._smart = enabled
+        self.settings.setValue("listening/smart", enabled)
+        if enabled:
+            self._rotate(force=True)
+        else:
+            self.smartRequested.emit([], 0)
+        self.changed.emit()
+
+    @Slot(int)
+    def setBudget(self, value):
+        if value in (64, 128, 256) and not self.privateMode:
+            self._budget = value
+            self.settings.setValue("listening/budget", str(value))
+            self._rotate(force=True)
+            self.changed.emit()
+
+    def _rotate(self, force=False):
+        if not self._smart or self.privateMode:
+            return
+        day = self.recaps.today()
+        if not force and self.settings.value("listening/rotation") == day.isoformat():
+            return
+        try:
+            songs = self.recaps.mix("smart")
+        except sqlite3.Error:
+            self._error = "Could not open local listening statistics."
+            return
+        if songs:
+            count = self._budget // 8
+            daily_offset = day.toordinal() % len(songs) if len(songs) > count else 0
+            self.smartRequested.emit((songs[daily_offset:] + songs[:daily_offset])[:count], self._budget * 1024**2)
+            self.settings.setValue("listening/rotation", day.isoformat())
 
     @Slot(bool)
     def setPrivate(self, enabled):
@@ -86,6 +137,8 @@ class Listening(QObject):
     @Slot()
     def clearStats(self):
         try:
+            if self._smart:
+                self.setSmart(False)
             self.recaps.clear()
             self._error = ""
         except sqlite3.Error:
@@ -106,6 +159,7 @@ class Listening(QObject):
             try:
                 self.recaps.record(self.player.currentTrack, self.player.duration)
                 self._error = ""
+                self._rotate()
             except sqlite3.Error:
                 self._error = "Could not save local listening statistics."
             self.changed.emit()
