@@ -1,6 +1,6 @@
 """Local monthly play counts, opened on demand."""
 
-from datetime import date
+from datetime import date, timedelta
 import re
 import sqlite3
 
@@ -53,6 +53,23 @@ class Recaps:
             result["artists"] = [{"name": artist, "count": n} for artist, n in db.execute(
                 "SELECT artist, SUM(count) FROM plays WHERE month LIKE ? AND artist != '' GROUP BY artist ORDER BY 2 DESC, artist LIMIT 3", where)]
         return result
+
+    def mix(self, name):
+        if not self.path.exists():
+            return []
+        cutoff = (self.today() - timedelta(days=30)).isoformat()
+        query = {
+            "favorites": "HAVING SUM(count) >= 2 ORDER BY SUM(count) DESC, MAX(last_day) DESC",
+            "discoveries": "HAVING MIN(first_day) > :cutoff ORDER BY MIN(first_day) DESC",
+            "forgotten": "HAVING MAX(last_day) <= :cutoff ORDER BY SUM(count) DESC, MAX(last_day)",
+        }.get(name)
+        if not query:
+            return []
+        rows = self._open().execute(
+            "SELECT video, title, artist, duration FROM plays GROUP BY video " + query + ", video LIMIT 50",
+            {"cutoff": cutoff})
+        return [{"videoId": key, "id": key, "kind": "song", "title": title, "artist": artist,
+                 "duration": duration, "local": key.startswith("local:")} for key, title, artist, duration in rows]
 
     def clear(self):
         if self.path.exists():

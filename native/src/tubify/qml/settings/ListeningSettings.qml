@@ -41,6 +41,22 @@ SettingsPage {
                 onToggled: listeningState.setCollecting(checked)
             }
             SettingsNote { text: "Counts a play after five seconds or half of a shorter song. Keeps this year and last year until you sign out." }
+            SettingsHeading { text: "Smart playlists" }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.space2
+                Repeater {
+                    model: [{key: "favorites", title: "On repeat"}, {key: "discoveries", title: "Discoveries"}, {key: "forgotten", title: "Rediscover"}]
+                    AppButton {
+                        required property var modelData
+                        objectName: "playMix-" + modelData.key
+                        iconName: "play"
+                        text: modelData.title
+                        onClicked: if (listeningState.playMix(modelData.key)) root.close()
+                    }
+                }
+            }
+            SettingsNote { text: "Play repeat favorites, songs first heard in the last 30 days or songs you haven’t heard for at least 30 days." }
             SettingsNote { text: listeningState.error || root.report.error || "" }
             SettingsHeading { text: "Listening recap  ·  " + (root.report.period || "") }
             RowLayout {

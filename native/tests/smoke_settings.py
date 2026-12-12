@@ -225,6 +225,12 @@ def main():
                         ancestor = ancestor.parentItem()
                     assert ancestor == panel, "Focus escaped Settings"
                 QMetaObject.invokeMethod(dialog, "close")
+                listening = shell.listeningState
+                listening.recaps.record({"videoId": "abcdefghijk", "title": "Evening", "artist": "Low"}, 180)
+                QMetaObject.invokeMethod(find("listeningSettings"), "open")
+                QTest.qWait(50)
+                click(find("playMix-discoveries"))
+                assert player.currentTrack["title"] == "Evening" and not dialog.property("opened")
                 assert not engine.property("qmlWarnings"), engine.property("qmlWarnings")
                 passed.append(True)
             except Exception:

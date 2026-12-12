@@ -67,6 +67,22 @@ class Listening(QObject):
         except sqlite3.Error:
             return {"error": "Could not open local listening statistics."}
 
+    @Slot(str, result=bool)
+    def playMix(self, name):
+        titles = {"favorites": "On repeat", "discoveries": "Discoveries", "forgotten": "Rediscover"}
+        try:
+            tracks = self.recaps.mix(name)
+            if tracks:
+                self._error = ""
+                self.player.playTracks(tracks, source_label=titles[name])
+                self.changed.emit()
+                return True
+            self._error = "No matching songs in your local listening statistics yet."
+        except sqlite3.Error:
+            self._error = "Could not open local listening statistics."
+        self.changed.emit()
+        return False
+
     @Slot()
     def clearStats(self):
         try:
