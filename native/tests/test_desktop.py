@@ -26,6 +26,7 @@ class Bus(QObject):
 
     def seeked(self, value):
         self.seeks.append(value)
+        self.position_at_seek = self.values[-1]["Position"]
 
     def close(self):
         pass
@@ -45,6 +46,7 @@ def test_desktop_commands_metadata_and_paused_next_are_consistent(tmp_path):
     assert player.position == 0
     desktop.command("SetPosition", [first, 30000000])
     assert player.position == 30 and desktop.bus.seeks[-1] == 30
+    assert desktop.bus.position_at_seek == 30000000
     desktop.command("Pause", [])
     desktop.command("Next", [])
     assert not player.wantsPlayback

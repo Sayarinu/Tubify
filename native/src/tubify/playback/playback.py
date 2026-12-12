@@ -62,6 +62,7 @@ class Playback(QObject):
     trackStarted = Signal("QVariantMap")
     recentChanged = Signal()
     stateSaveFailed = Signal()
+    seekStarted = Signal(float)
     seeked = Signal(float)
     # The session expired while resolving a song; the account renews it and resetSession resumes.
     reconnectNeeded = Signal(str)
@@ -1295,7 +1296,7 @@ class Playback(QObject):
         self._position = min(self._duration, max(0., float(position)))
         if self._loop_end >= 0 and not self._loop_start <= self._position <= self._loop_end:
             self.clearLoop()
-        self.seeked.emit(self._position)
+        self.seekStarted.emit(self._position)
         if self.audio and self._loaded:
             try:
                 self.audio.seek(self._position)
@@ -1303,6 +1304,7 @@ class Playback(QObject):
                 self._message = "This song could not seek yet. Try again after playback starts."
                 self.changed.emit()
         self.positionChanged.emit()
+        self.seeked.emit(self._position)
         self.save()
 
     @Slot(float)
