@@ -18,6 +18,7 @@ from PySide6.QtGui import QGuiApplication
 
 from . import updates
 from ..jobs import Worker
+from ..system.memory import peak_memory_mib
 from ..util import atomic_write
 
 REPOSITORY = "https://github.com/Sayarinu/Tubify"
@@ -109,6 +110,9 @@ def public_diagnostics(snapshot):
         value = snapshot.get(key)
         if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and 0 <= value <= 20000:
             result[key] = round(value)
+    peak = snapshot.get("peakMemoryMiB")
+    if type(peak) is int and 0 < peak <= 1024 * 1024:
+        result["peakMemoryMiB"] = peak
     value = snapshot.get("devicePixelRatio")
     if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and 0 < value <= 16:
         result["devicePixelRatio"] = round(value, 2)
@@ -170,6 +174,8 @@ def perform(payload, opener=urlopen, progress=None):
 
 class Maintenance(QObject):
     changed = Signal()
+    memoryChanged = Signal()
+    rapidGrowth = Signal()
 
     def __init__(self, cache_path, shell, parent=None, worker_factory=Worker, fixture=False, software=False):
         super().__init__(parent)
@@ -193,6 +199,47 @@ class Maintenance(QObject):
         self.timer = QTimer(self)
         self.timer.setInterval(CHECK_INTERVAL_MS)
         self.timer.timeout.connect(self._check_due)
+        self.memory_timer = QTimer(self)
+        self.memory_timer.setInterval(5000)
+        self.memory_timer.timeout.connect(self._sample_memory)
+        self._peak = 0
+        self._warned = False
+        if self.settings.value("diagnostics/monitorMemory", False, type=bool):
+            self.memory_timer.start()
+            self._sample_memory()
+
+    @Property(bool, notify=memoryChanged)
+    def monitorMemory(self):
+        return self.memory_timer.isActive()
+
+    @Property(int, notify=memoryChanged)
+    def peakMemoryMiB(self):
+        return self._peak
+
+    @Slot(bool)
+    def setMonitorMemory(self, enabled):
+        if self.monitorMemory == enabled:
+            return
+        self.settings.setValue("diagnostics/monitorMemory", enabled)
+        self.settings.sync()
+        self._warned = False
+        if enabled:
+            self.memory_timer.start()
+            self._sample_memory()
+        else:
+            self.memory_timer.stop()
+            self._peak = 0
+        self.memoryChanged.emit()
+
+    def _sample_memory(self):
+        peak = peak_memory_mib()
+        if peak <= self._peak:
+            return
+        previous, self._peak = self._peak, peak
+        self.memoryChanged.emit()
+        if previous and not self._warned and peak >= 1024 and peak - previous >= 512:
+            self._warned = True
+            self.rapidGrowth.emit()
 
     @Property(QUrl, constant=True)
     def noticesUrl(self):
@@ -403,6 +450,8 @@ class Maintenance(QObject):
 
     def snapshot(self):
         result = {"windowSystem": QGuiApplication.platformName(), "fixture": self.fixture, "softwareRequested": self.software, "uiScale": getattr(self.shell, "uiScale", 100), "reducedMotion": getattr(self.shell, "reducedMotion", False)}
+        if self._peak:
+            result["peakMemoryMiB"] = self._peak
         if self.window:
             result.update(width=self.window.width(), height=self.window.height(), devicePixelRatio=self.window.devicePixelRatio(), renderer=self.window.rendererInterface().graphicsApi().name)
         return result
@@ -477,6 +526,7 @@ class Maintenance(QObject):
         self._result(identifier, {"error": "This operation could not finish. Retry when ready."})
 
     def close(self):
+        self.memory_timer.stop()
         self._confirming = False
         self.timer.stop()
         if self._worker:
