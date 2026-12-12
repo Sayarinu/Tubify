@@ -58,3 +58,19 @@ def test_saved_queue_limits_and_corruption_do_not_replace_active_queue(tmp_path)
         assert player.savedQueues() == []
     finally:
         player.close()
+
+
+def test_manual_move_after_repeat_all_still_restores(tmp_path):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    player = Playback(tmp_path, None, fixture={})
+    try:
+        player.playTracks(TRACKS)
+        player.setRepeat("all")
+        player.next()
+        player.next()
+        player.moveToManual(player.queue.remaining[0]["key"])
+        assert not player.saveQueue("cycle")
+        assert not player.restoreQueue("cycle")
+        assert player.manualCount == 1 and player.upcomingTrack == TRACKS[1]
+    finally:
+        player.close()

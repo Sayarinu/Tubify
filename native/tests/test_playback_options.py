@@ -269,3 +269,57 @@ def test_crossfade_only_opens_another_decoder_for_eligible_overlap(tmp_path):
     assert PlaybackOptions(tmp_path / "settings.ini", player).crossfade == 4
     options.close()
     player.close()
+
+
+def test_next_at_queue_end_stops_both_decoders_during_overlap(tmp_path):
+    from test_playback import FakeWorker, TRACKS
+
+    class Audio(FakeAudio):
+        closed = False
+
+        def close(self):
+            self.closed = True
+
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker = FakeWorker()
+    player = Playback(tmp_path, worker, audio_factory=Audio)
+    try:
+        player.crossfade = 4
+        player.setAutoplay(False)
+        player.playTracks(TRACKS)
+        worker.succeeded.emit(1, {"kind": "local", "source": "/fixture/current.wav"})
+        worker.succeeded.emit(2, {"kind": "remote", "videoId": TRACKS[1]["videoId"],
+                                  "source": "https://fixture.invalid/media", "expires": 9999999999})
+        first = player.audio
+        first.updated.emit({"time-pos": 117})
+        app.processEvents()
+        assert player.audio is not first
+        player.next()
+        assert first.closed and player.audio.paused and not player.playing
+    finally:
+        player.close()
+
+
+def test_loop_progress_stays_within_markers_during_decoder_preroll(tmp_path):
+    from test_playback import FakeWorker, TRACKS
+
+    class Audio(FakeAudio):
+        def setLoop(self, start, end):
+            pass
+
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker = FakeWorker()
+    player = Playback(tmp_path, worker, audio_factory=Audio)
+    try:
+        player.playTracks(TRACKS)
+        worker.succeeded.emit(1, {"kind": "local", "source": "/fixture/current.wav"})
+        player.seek(1.5)
+        player.markLoopStart()
+        player.seek(2.5)
+        player.markLoopEnd()
+        player.audio.updated.emit({"time-pos": 1.1})
+        assert player.position == 1.5
+        player.seek(5)
+        assert player.loopEnd == -1 and player.position == 5
+    finally:
+        player.close()

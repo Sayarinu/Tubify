@@ -12,7 +12,7 @@ import time
 from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
 
 from .audio import Audio
-from .autoplay_blocks import AutoplayBlocks, block_key
+from .autoplay_blocks import AutoplayBlocks
 from .queue import Queue
 from .saved_queues import SavedQueues
 from .queue_model import QueueModel
@@ -514,7 +514,7 @@ class Playback(QObject):
             if entry:
                 self._start(paused=paused)
             elif skipped:
-                self._stop_disliked()
+                self._stop_ineligible()
         else:
             self._queue_changed()
 
@@ -861,7 +861,7 @@ class Playback(QObject):
             return
         track = entry["track"]
         key = track.get("videoId", "")
-        if (track.get("available") is False or self._skip_disliked and track.get("rating") == "DISLIKE"
+        if (track.get("available") is False or self._skip_entry(entry)
                 or self._video_surface and self._video_preferred and has_video(track)
                 or not (is_local(track) or key in self._local_ids or self._fresh(self._prepared.get(key), key))):
             return
@@ -909,6 +909,8 @@ class Playback(QObject):
             return
         if self._loaded and isinstance(values.get("time-pos"), (int, float)):
             position = max(0., float(values["time-pos"]))
+            if self._loop_end >= 0:
+                position = max(self._loop_start, min(position, self._loop_end))
             if position != self._position:
                 self._last_progress = time.monotonic()
                 if position > self._start_position + 2:
@@ -988,7 +990,7 @@ class Playback(QObject):
             self._failures.add(self.queue.current["key"])
         upcoming, skipped = self._advance_entry()
         if skipped and upcoming is None:
-            self._stop_disliked()
+            self._stop_ineligible()
             return
         if upcoming is None or upcoming["key"] in self._failures:
             self._playing, self._busy = False, False
@@ -1103,6 +1105,7 @@ class Playback(QObject):
 
     @Slot()
     def next(self):
+        self.finishFade()
         self._transport_revision += 1
         self._failures, self._consecutive_failures = set(), 0
         self._advance()
@@ -1110,9 +1113,13 @@ class Playback(QObject):
     def _advance_entry(self, automatic=False):
         return self._eligible_entry(self.queue.advance(automatic))
 
+    def _skip_entry(self, entry):
+        return (self._skip_disliked and entry["track"].get("rating") == "DISLIKE"
+                or entry.get("autoplay") and self._blocks.excludes(entry["track"]))
+
     def _eligible_entry(self, entry):
         visited = set()
-        while entry and self._skip_disliked and entry["track"].get("rating") == "DISLIKE":
+        while entry and self._skip_entry(entry):
             if entry["key"] in visited:
                 return None, True
             visited.add(entry["key"])
@@ -1125,7 +1132,7 @@ class Playback(QObject):
         if entry:
             self._start(paused=paused)
         elif skipped:
-            self._stop_disliked()
+            self._stop_ineligible()
         elif self._continues_with_radio():
             self._busy, self._playing = True, False
             # A radio prefetched before the last song ended is still on its way; wait for it.
@@ -1140,19 +1147,19 @@ class Playback(QObject):
             self.changed.emit()
             self.save()
 
-    def _stop_disliked(self):
+    def _stop_ineligible(self):
         self._halt()
         self._stopped, self._want_paused = True, True
-        self._message = "No eligible songs remain. Skip disliked songs is enabled."
+        self._message = "No eligible songs remain."
         self._queue_changed()
 
     @Slot("QVariantMap", bool, result=bool)
     def autoplayBlocked(self, media, artist):
-        return block_key(media, artist) in self._blocks.keys
+        return self._blocks.key(media, artist) in self._blocks.keys
 
     @Slot("QVariantMap", bool)
     def toggleAutoplayBlock(self, media, artist):
-        key = block_key(media, artist)
+        key = self._blocks.key(media, artist)
         if not key or is_local(media):
             return
         try:
@@ -1287,6 +1294,8 @@ class Playback(QObject):
         self.finishFade()
         self._transport_revision += 1
         self._position = min(self._duration, max(0., float(position)))
+        if self._loop_end >= 0 and not self._loop_start <= self._position <= self._loop_end:
+            self.clearLoop()
         self.seekStarted.emit(self._position)
         if self.audio and self._loaded:
             try:
@@ -1345,7 +1354,7 @@ class Playback(QObject):
             if entry or not skipped:
                 self._start(paused=paused)
             else:
-                self._stop_disliked()
+                self._stop_ineligible()
         else:
             self._queue_changed()
 
@@ -1424,8 +1433,8 @@ class Playback(QObject):
         track = entry["track"] if entry else {}
         video_id = track.get("videoId", "")
         source = self._prepared.get(video_id)
-        eligible = (self._fresh(source, video_id) and track.get("available", True) is not False
-                    and not (self._skip_disliked and track.get("rating") == "DISLIKE"))
+        eligible = (entry is not None and self._fresh(source, video_id) and track.get("available", True) is not False
+                    and not self._skip_entry(entry))
         self.audio.preload(source if eligible else None)
 
     def _warm_aside(self, wanted):
@@ -1449,7 +1458,7 @@ class Playback(QObject):
         if self._loaded:
             for entry in self.queue.upcoming(PREFETCH_AHEAD):
                 track = entry["track"]
-                if track.get("available", True) and not (self._skip_disliked and track.get("rating") == "DISLIKE"):
+                if track.get("available", True) and not self._skip_entry(entry):
                     candidates.append(track.get("videoId", ""))
         current = self.currentTrack.get("videoId", "") if self.hasTrack else ""
         wanted = []
