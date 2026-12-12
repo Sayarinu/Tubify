@@ -129,3 +129,26 @@ def test_worker_account_actions_keep_their_existing_dispatch(tmp_path):
             "cache_path": str(tmp_path / "metadata.sqlite3")}})
     assert calls == [("abcdefghijk", "LIKE")]
     assert result["value"] == "LIKE"
+
+
+def test_memory_monitor_is_opt_in_and_warns_once_per_session(tmp_path, monkeypatch):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    samples = iter((350, 600, 1200, 1900, 2000))
+    monkeypatch.setattr("tubify.updates.maintenance.peak_memory_mib", lambda: next(samples))
+    cache = tmp_path / "cache" / "release.json"
+    service = Maintenance(cache, QObject())
+    assert not service.monitorMemory and not service.peakMemoryMiB
+    alerts = []
+    service.rapidGrowth.connect(lambda: alerts.append(service.peakMemoryMiB))
+    service.setMonitorMemory(True)
+    assert service.monitorMemory and service.peakMemoryMiB == 350
+    for _ in range(3):
+        service.memory_timer.timeout.emit()
+    assert alerts == [1200] and service.peakMemoryMiB == 1900
+    service.close()
+    assert not service.memory_timer.isActive()
+    reopened = Maintenance(cache, QObject())
+    assert reopened.monitorMemory and reopened.peakMemoryMiB == 2000
+    reopened.setMonitorMemory(False)
+    assert not reopened.monitorMemory and not reopened.peakMemoryMiB
+    reopened.close()

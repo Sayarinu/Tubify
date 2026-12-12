@@ -41,3 +41,24 @@ class MemoryTrim(QObject):
     def trim(self):
         if self._trim:
             self._trim(0)
+
+
+def peak_memory_mib():
+    """Peak resident memory of the player process, excluding its workers."""
+    if sys.platform == "win32":
+        from ctypes import wintypes
+
+        class Counters(ctypes.Structure):
+            _fields_ = [("size", wintypes.DWORD), ("faults", wintypes.DWORD),
+                        ("peak", ctypes.c_size_t), ("remaining", ctypes.c_size_t * 7)]
+
+        counters = Counters(ctypes.sizeof(Counters))
+        # The pseudo-handle -1 refers to this process.
+        if not ctypes.windll.psapi.GetProcessMemoryInfo(wintypes.HANDLE(-1), ctypes.byref(counters), counters.size):
+            return 0
+        return counters.peak // (1024 * 1024)
+
+    import resource
+
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return peak // (1024 * 1024 if sys.platform == "darwin" else 1024)

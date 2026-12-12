@@ -495,6 +495,10 @@ ApplicationWindow {
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
     }
 
+    Connections {
+        target: maintenanceState
+        function onRapidGrowth() { toast.post("memory", "Tubify’s memory use is rising quickly. Restart Tubify if it keeps growing.") }
+    }
     Toast {
         id: toast
         anchors.horizontalCenter: parent.horizontalCenter

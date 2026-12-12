@@ -51,12 +51,19 @@ def main():
                     while not (dialog.property("visible") and dialog.property("height") * shell.uiScaleFactor < window.height()) and time.monotonic() < deadline:
                         QTest.qWait(20)
                     assert dialog.property("visible") and dialog.property("height") * shell.uiScaleFactor < window.height()
+                    assert not service.monitorMemory
+                    window.findChild(QObject, "monitorMemory").click()
+                    assert service.monitorMemory and service.peakMemoryMiB > 0
+                    assert "MiB" in window.findChild(QObject, "memoryPeak").property("text")
                     service.exportDiagnostics(QUrl.fromLocalFile(str(report)))
                     deadline = time.monotonic() + 10
                     while service.busy and time.monotonic() < deadline:
                         QTest.qWait(20)
                     assert report.exists() and service.exportStatus == "Diagnostics saved locally.", service.exportStatus
                     result = json.loads(report.read_text())
+                    assert result["peakMemoryMiB"] > 0
+                    window.findChild(QObject, "monitorMemory").click()
+                    assert not service.monitorMemory and "peakMemoryMiB" not in service.snapshot()
                     assert result["width"] == 920 and result["softwareRequested"] and result["fixture"]
                     assert result["renderer"] == "Software" and result["uiScale"] == 150
                     assert not any(key in result for key in ("account", "track", "paths", "settings", "logs"))
