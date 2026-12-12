@@ -299,6 +299,20 @@ def main():
                 wait(lambda: not skeleton.isVisible())
                 assert not window.findChild(QObject, "queueArtistImageSkeleton").isVisible()
                 assert any(item.property("text") == "1.2M monthly audience" and item.isVisible() for item in window.findChild(QObject, "queueArtistPreview").findChildren(QObject))
+                shell.setPanel("Queue")
+                wait(lambda: shown("queuePane"))
+                def click(name):
+                    assert QMetaObject.invokeMethod(window.findChild(QObject, name), "clicked")
+                    QTest.qWait(30)
+                click("openSavedQueues")
+                saved = window.findChild(QObject, "savedQueues")
+                wait(lambda: saved.property("opened"))
+                window.findChild(QObject, "queueName").setProperty("text", "Morning")
+                click("saveQueue")
+                assert window.findChild(QObject, "savedQueueList").property("currentText") == "Morning"
+                player.play({"videoId": "different", "title": "Another song"})
+                click("restoreQueue")
+                assert player.currentTrack["videoId"] == "dockskel001" and not player.playing
                 assert not engine.property("qmlWarnings"), engine.property("qmlWarnings")
                 passed.append(True)
             except Exception:

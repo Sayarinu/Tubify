@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import time
 
 from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
@@ -13,6 +14,7 @@ from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
 from .audio import Audio
 from .autoplay_blocks import AutoplayBlocks, block_key
 from .queue import Queue
+from .saved_queues import SavedQueues
 from .queue_model import QueueModel
 from ..util import atomic_write, needs_reconnect, parse_duration
 from .video import has_video
@@ -70,6 +72,7 @@ class Playback(QObject):
         self.trackStarted.connect(self._remember_recent)
         self.data_dir = Path(data_dir)
         self.path = self.data_dir / "playback.json"
+        self._saved_queues = SavedQueues(self.data_dir)
         self.worker, self.radio_worker, self.cache_path = worker, radio_worker, str(cache_path or self.data_dir / "metadata.sqlite3")
         # Prefetches use their own worker when given one, so a click never waits behind them.
         self.prefetch_worker = prefetch_worker or worker
@@ -424,6 +427,46 @@ class Playback(QObject):
         if bool(enabled) != self._autoplay:
             self._autoplay = bool(enabled)
             self.changed.emit()
+
+    @Slot(result="QStringList")
+    def savedQueues(self):
+        try:
+            return self._saved_queues.names()
+        except sqlite3.Error:
+            self._message = "Could not read saved queues."
+            self.changed.emit()
+            return []
+
+    @Slot(str, result=str)
+    def saveQueue(self, name):
+        try:
+            return self._saved_queues.save(name.strip(), self.queue, self._position, self._context)
+        except (OSError, sqlite3.Error):
+            return "Could not save this queue."
+
+    @Slot(str, result=str)
+    def restoreQueue(self, name):
+        try:
+            queue, position, context = self._saved_queues.load(name)
+        except (sqlite3.Error, ValueError):
+            return "Could not restore this queue."
+        self._transport_revision += 1
+        self._halt()
+        self.queue = queue
+        self._entries_revision += 1
+        self.setContext(context)
+        self._failures, self._consecutive_failures = set(), 0
+        self._remove_blocked_autoplay()
+        self._start(min(position, track_duration(self.currentTrack) or position), paused=True)
+        return ""
+
+    @Slot(str, result=str)
+    def removeSavedQueue(self, name):
+        try:
+            self._saved_queues.remove(name)
+        except sqlite3.Error:
+            return "Could not remove this queue."
+        return ""
 
     @Slot("QVariantList", int)
     def playTracks(self, tracks, index=0, source_label="", position=0.):
@@ -1049,13 +1092,16 @@ class Playback(QObject):
             self.changed.emit()
             return
         if key in self._blocks.keys:
-            offset = int(self.hasTrack) + len(self.queue.manual)
-            remaining = self.queue.remaining
-            for index in reversed(range(len(remaining))):
-                entry = remaining[index]
-                if entry.get("autoplay") and self._blocks.excludes(entry["track"]):
-                    self.queue.remove(offset + index)
+            self._remove_blocked_autoplay()
             self._queue_changed()
+
+    def _remove_blocked_autoplay(self):
+        offset = int(self.hasTrack) + len(self.queue.manual)
+        remaining = self.queue.remaining
+        for index in reversed(range(len(remaining))):
+            entry = remaining[index]
+            if entry.get("autoplay") and self._blocks.excludes(entry["track"]):
+                self.queue.remove(offset + index)
 
     def _continues_with_radio(self):
         # A radio needs a YouTube Music song to start from; local files have none.
@@ -1379,6 +1425,10 @@ class Playback(QObject):
         """Signing out leaves nothing of this account's listening on disk; playback.json is rewritten empty."""
         self.stop()
         self.queue.replace([])
+        try:
+            self._saved_queues.path.unlink(missing_ok=True)
+        except OSError:
+            self._message = "Could not remove saved queues."
         try:
             self._blocks.clear()
         except OSError:
