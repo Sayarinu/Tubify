@@ -315,6 +315,13 @@ def main():
                 cover.setProperty("source", artwork.as_uri())
                 settle(lambda: theme.artTint != theme.surface)
                 assert theme._contrast(theme.artTint, theme.foreground) >= 4.5
+                original_accent = theme.accent
+                find("followArtwork").click()
+                assert theme.followArtwork and theme.accent != original_accent
+                QTest.qWait(50)
+                shot("dynamic-accent")
+                find("followArtwork").click()
+                assert theme.accent == original_accent
                 tinted = QColor(theme.artTint)
                 assert tinted.green() > tinted.red() and tinted.green() > tinted.blue()
                 shell.setArtworkTint(False)

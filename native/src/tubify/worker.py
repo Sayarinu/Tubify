@@ -104,6 +104,7 @@ def _then_status(change):
 DOWNLOAD_OPERATIONS = {
     "downloads_status": _then_status(lambda store, payload: None),
     "downloads_initialize": _then_status(lambda store, payload: store.recover()),
+    "downloads_smart": _then_status(lambda store, payload: store.rotate_smart(payload["tracks"], payload["budget"])),
     "downloads_schedule": _schedule,
     "downloads_schedule_all": _schedule_all,
     "downloads_run": _run_downloads,

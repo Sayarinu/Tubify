@@ -6,12 +6,15 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import time
 
 from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
 
 from .audio import Audio
+from .autoplay_blocks import AutoplayBlocks
 from .queue import Queue
+from .saved_queues import SavedQueues
 from .queue_model import QueueModel
 from ..util import atomic_write, needs_reconnect, parse_duration
 from .video import has_video
@@ -54,26 +57,31 @@ class Playback(QObject):
     entriesChanged = Signal()
     audioOptionsChanged = Signal()
     positionChanged = Signal()
+    loopChanged = Signal()
     manualQueueCleared = Signal()
     trackStarted = Signal("QVariantMap")
     recentChanged = Signal()
     stateSaveFailed = Signal()
+    seekStarted = Signal(float)
     seeked = Signal(float)
     # The session expired while resolving a song; the account renews it and resetSession resumes.
     reconnectNeeded = Signal(str)
 
     def __init__(self, data_dir, worker, radio_worker=None, cache_path=None, fixture=None, audio_factory=Audio, parent=None, prefetch_worker=None):
         super().__init__(parent)
+        self.privateListening = False
         self._recent = []
         self.trackStarted.connect(self._remember_recent)
         self.data_dir = Path(data_dir)
         self.path = self.data_dir / "playback.json"
+        self._saved_queues = SavedQueues(self.data_dir)
         self.worker, self.radio_worker, self.cache_path = worker, radio_worker, str(cache_path or self.data_dir / "metadata.sqlite3")
         # Prefetches use their own worker when given one, so a click never waits behind them.
         self.prefetch_worker = prefetch_worker or worker
         self.queue = Queue()
         self.audio_factory, self.audio = audio_factory, None
         self._fixture = fixture is not None
+        self._loop_start = self._loop_end = -1.
         self._position, self._duration, self._volume = 0., 0., 70
         self._playing, self._loaded, self._busy = False, False, False
         self._message, self._source_kind = "", ""
@@ -90,7 +98,11 @@ class Playback(QObject):
         self._entries, self._entries_signature, self._entries_revision = [], None, 0
         self._start_position, self._want_paused = 0., False
         self._autoplay = True
+        self._blocks = AutoplayBlocks(self.data_dir)
         self._nonlinear_volume, self._skip_disliked = False, False
+        self.sound = None
+        self.crossfade = 0
+        self._outgoing = self._fade_timer = None
         self._speaker_fill = False
         self._audio_options = {}
         self._saver = ThreadPoolExecutor(max_workers=1, thread_name_prefix="playback-state")
@@ -184,6 +196,8 @@ class Playback(QObject):
         return "Next From " + self.queue.source_label if self.queue.source_label else "Next Up"
 
     def _remember_recent(self, track):
+        if self.privateListening:
+            return
         identifier = track.get("videoId") or track.get("id")
         others = [item for item in self._recent if (item.get("videoId") or item.get("id")) != identifier]
         self._recent = [dict(track)] + others[:RECENT_LIMIT]
@@ -419,6 +433,46 @@ class Playback(QObject):
             self._autoplay = bool(enabled)
             self.changed.emit()
 
+    @Slot(result="QStringList")
+    def savedQueues(self):
+        try:
+            return self._saved_queues.names()
+        except sqlite3.Error:
+            self._message = "Could not read saved queues."
+            self.changed.emit()
+            return []
+
+    @Slot(str, result=str)
+    def saveQueue(self, name):
+        try:
+            return self._saved_queues.save(name.strip(), self.queue, self._position, self._context)
+        except (OSError, sqlite3.Error):
+            return "Could not save this queue."
+
+    @Slot(str, result=str)
+    def restoreQueue(self, name):
+        try:
+            queue, position, context = self._saved_queues.load(name)
+        except (sqlite3.Error, ValueError):
+            return "Could not restore this queue."
+        self._transport_revision += 1
+        self._halt()
+        self.queue = queue
+        self._entries_revision += 1
+        self.setContext(context)
+        self._failures, self._consecutive_failures = set(), 0
+        self._remove_blocked_autoplay()
+        self._start(min(position, track_duration(self.currentTrack) or position), paused=True)
+        return ""
+
+    @Slot(str, result=str)
+    def removeSavedQueue(self, name):
+        try:
+            self._saved_queues.remove(name)
+        except sqlite3.Error:
+            return "Could not remove this queue."
+        return ""
+
     @Slot("QVariantList", int)
     def playTracks(self, tracks, index=0, source_label="", position=0.):
         self._transport_revision += 1
@@ -460,7 +514,7 @@ class Playback(QObject):
             if entry:
                 self._start(paused=paused)
             elif skipped:
-                self._stop_disliked()
+                self._stop_ineligible()
         else:
             self._queue_changed()
 
@@ -514,6 +568,8 @@ class Playback(QObject):
             self._queue_changed()
 
     def _start(self, position=0, paused=False, force=False, damaged=False):
+        self.finishFade()
+        self.clearLoop()
         # Choosing or restarting a song replaces any wait for a renewed session.
         self._resume_after_session = False
         self._stopped, self._device_wait = False, False
@@ -651,6 +707,8 @@ class Playback(QObject):
             audio.setSpeakerFill(self._speaker_fill)
             audio.volume(self.outputVolume)
             self.audio = audio
+            if self.sound and hasattr(audio, "configureSound"):
+                self.sound.attach(audio)
 
     @Slot(int, dict)
     def _resolved(self, identifier, source, worker=None):
@@ -706,7 +764,8 @@ class Playback(QObject):
             self._last_progress = time.monotonic()
             self.audio.load(source, self._start_position, self._want_paused)
             self._loaded, self._playing = True, not self._want_paused
-            self.trackStarted.emit(self.currentTrack)
+            if not self._request_force:
+                self.trackStarted.emit(self.currentTrack)
             # Advances come from prefetches; without this the click worker idles out
             # during passive listening and the next click pays a cold start.
             self.keepWarm()
@@ -792,19 +851,76 @@ class Playback(QObject):
                 self._warm_target = ""
         self._prepare_next()
 
+    def _try_crossfade(self):
+        remaining = self._duration - self._position
+        if (self._outgoing or not self.audio or not self._playing or self._busy or self.loopStart >= 0
+                or self._source_video or self._position < self.crossfade or not 0.25 < remaining <= self.crossfade):
+            return
+        entry = self.queue.peek(automatic=True)
+        if not entry or entry is self.queue.current:
+            return
+        track = entry["track"]
+        key = track.get("videoId", "")
+        if (track.get("available") is False or self._skip_entry(entry)
+                or self._video_surface and self._video_preferred and has_video(track)
+                or not (is_local(track) or key in self._local_ids or self._fresh(self._prepared.get(key), key))):
+            return
+        previous = self.audio
+        self.audio = None
+        try:
+            previous.preload(None)
+            self._ensure_audio()
+        except Exception:
+            self.audio = previous
+            return
+        previous.disconnect(self)
+        self.audio.volume(0)
+        self._advance(automatic=True)
+        self._outgoing = previous
+        self._fade_started, self._fade_duration = time.monotonic(), remaining
+        if self._fade_timer is None:
+            self._fade_timer = QTimer(self)
+            self._fade_timer.setInterval(40)
+            self._fade_timer.timeout.connect(self._update_volume)
+        self._fade_timer.start()
+
+    def _update_volume(self):
+        if self._outgoing:
+            fraction = (time.monotonic() - self._fade_started) / self._fade_duration
+            if fraction >= 1:
+                self.finishFade()
+                return
+            self._outgoing.volume(self.outputVolume * (1 - fraction) ** 0.5)
+            self.audio.volume(self.outputVolume * fraction ** 0.5)
+        elif self.audio:
+            self.audio.volume(self.outputVolume)
+
+    def finishFade(self):
+        if self._outgoing:
+            self._fade_timer.stop()
+            outgoing, self._outgoing = self._outgoing, None
+            self.audio.volume(self.outputVolume)
+            outgoing.close()
+            outgoing.deleteLater()
+
     @Slot(dict)
     def _audio_update(self, values):
-        if self._closed:
+        if self._closed or self._outgoing and self.sender() is self._outgoing:
             return
         if self._loaded and isinstance(values.get("time-pos"), (int, float)):
             position = max(0., float(values["time-pos"]))
+            if self._loop_end >= 0:
+                position = max(self._loop_start, min(position, self._loop_end))
             if position != self._position:
                 self._last_progress = time.monotonic()
                 if position > self._start_position + 2:
                     # The song really plays, so earlier failures were not systemic.
                     self._consecutive_failures, self._retried_source = 0, False
+            overlap = self.crossfade and self._position < self._duration - self.crossfade <= position
             self._position = position
             self.positionChanged.emit()
+            if overlap:
+                self._try_crossfade()
         if self._loaded and isinstance(values.get("duration"), (int, float)) and values["duration"] > 0:
             self._duration = float(values["duration"])
             if self.hasTrack and not track_duration(self.currentTrack):
@@ -820,8 +936,10 @@ class Playback(QObject):
 
     @Slot(bool)
     def _ended(self, failed):
-        if self._closed or not self._loaded:
+        if self._closed or not self._loaded or self._outgoing and self.sender() is self._outgoing:
             return
+        self.finishFade()
+        self.clearLoop()
         self._loaded = False
         if failed:
             if not self._retried_source:
@@ -872,7 +990,7 @@ class Playback(QObject):
             self._failures.add(self.queue.current["key"])
         upcoming, skipped = self._advance_entry()
         if skipped and upcoming is None:
-            self._stop_disliked()
+            self._stop_ineligible()
             return
         if upcoming is None or upcoming["key"] in self._failures:
             self._playing, self._busy = False, False
@@ -885,6 +1003,7 @@ class Playback(QObject):
 
     @Slot()
     def togglePlayback(self):
+        self.finishFade()
         self._transport_revision += 1
         if not self.hasTrack:
             return
@@ -910,6 +1029,7 @@ class Playback(QObject):
 
     @Slot()
     def pause(self):
+        self.finishFade()
         self._transport_revision += 1
         self._device_wait = False
         self._want_paused, self._playing = True, False
@@ -939,6 +1059,8 @@ class Playback(QObject):
         self.save()
 
     def _halt(self):
+        self.finishFade()
+        self.clearLoop()
         if self.radio_worker and self._radio_request is not None:
             self.radio_worker.cancelQueued(self._radio_request)
         self._request, self._prepare_request, self._radio_request = None, None, None
@@ -969,6 +1091,7 @@ class Playback(QObject):
 
     @Slot()
     def _output_failed(self):
+        self.finishFade()
         self._device_wait = self.wantsPlayback
         self._loaded, self._playing, self._busy = False, False, False
         self._message = "The audio output is unavailable. Reconnect it and press Play to retry."
@@ -982,6 +1105,7 @@ class Playback(QObject):
 
     @Slot()
     def next(self):
+        self.finishFade()
         self._transport_revision += 1
         self._failures, self._consecutive_failures = set(), 0
         self._advance()
@@ -989,9 +1113,13 @@ class Playback(QObject):
     def _advance_entry(self, automatic=False):
         return self._eligible_entry(self.queue.advance(automatic))
 
+    def _skip_entry(self, entry):
+        return (self._skip_disliked and entry["track"].get("rating") == "DISLIKE"
+                or entry.get("autoplay") and self._blocks.excludes(entry["track"]))
+
     def _eligible_entry(self, entry):
         visited = set()
-        while entry and self._skip_disliked and entry["track"].get("rating") == "DISLIKE":
+        while entry and self._skip_entry(entry):
             if entry["key"] in visited:
                 return None, True
             visited.add(entry["key"])
@@ -1004,7 +1132,7 @@ class Playback(QObject):
         if entry:
             self._start(paused=paused)
         elif skipped:
-            self._stop_disliked()
+            self._stop_ineligible()
         elif self._continues_with_radio():
             self._busy, self._playing = True, False
             # A radio prefetched before the last song ended is still on its way; wait for it.
@@ -1019,11 +1147,38 @@ class Playback(QObject):
             self.changed.emit()
             self.save()
 
-    def _stop_disliked(self):
+    def _stop_ineligible(self):
         self._halt()
         self._stopped, self._want_paused = True, True
-        self._message = "No eligible songs remain. Skip disliked songs is enabled."
+        self._message = "No eligible songs remain."
         self._queue_changed()
+
+    @Slot("QVariantMap", bool, result=bool)
+    def autoplayBlocked(self, media, artist):
+        return self._blocks.key(media, artist) in self._blocks.keys
+
+    @Slot("QVariantMap", bool)
+    def toggleAutoplayBlock(self, media, artist):
+        key = self._blocks.key(media, artist)
+        if not key or is_local(media):
+            return
+        try:
+            self._blocks.toggle(key)
+        except OSError:
+            self._message = "Could not save autoplay preferences."
+            self.changed.emit()
+            return
+        if key in self._blocks.keys:
+            self._remove_blocked_autoplay()
+            self._queue_changed()
+
+    def _remove_blocked_autoplay(self):
+        offset = int(self.hasTrack) + len(self.queue.manual)
+        remaining = self.queue.remaining
+        for index in reversed(range(len(remaining))):
+            entry = remaining[index]
+            if entry.get("autoplay") and self._blocks.excludes(entry["track"]):
+                self.queue.remove(offset + index)
 
     def _continues_with_radio(self):
         # A radio needs a YouTube Music song to start from; local files have none.
@@ -1054,13 +1209,13 @@ class Playback(QObject):
         tracks, seen = [], set()
         for track in result.get("items", []):
             video_id = track.get("videoId")
-            if (video_id in heard or video_id in seen or not track.get("available", True)
+            if (video_id in heard or video_id in seen or not track.get("available", True) or self._blocks.excludes(track)
                     or self._skip_disliked and track.get("rating") == "DISLIKE"):
                 continue
             seen.add(video_id)
             tracks.append(track)
         if tracks:
-            self.queue.append_context(tracks)
+            self.queue.append_context(tracks, autoplay=True)
             self.queue.source_label = "Autoplay"
             self._context = {"kind": "radio"}
             if prefetch:
@@ -1072,7 +1227,7 @@ class Playback(QObject):
             return
         else:
             self._playing, self._stopped = False, True
-            if self._skip_disliked and result.get("items"):
+            if (self._skip_disliked or self._blocks.keys) and result.get("items"):
                 self._message = "No eligible autoplay songs remain."
             self.changed.emit()
 
@@ -1101,10 +1256,47 @@ class Playback(QObject):
         elif self.queue.previous():
             self._start()
 
+    @Property(float, notify=loopChanged)
+    def loopStart(self):
+        return self._loop_start
+
+    @Property(float, notify=loopChanged)
+    def loopEnd(self):
+        return self._loop_end
+
+    @Slot()
+    def markLoopStart(self):
+        if self.hasTrack and (self._loaded or self._fixture):
+            self.clearLoop()
+            self._loop_start = self._position
+            self.loopChanged.emit()
+
+    @Slot()
+    def markLoopEnd(self):
+        if self._loop_start < 0 or self._position < self._loop_start + 0.5:
+            return
+        if self.audio:
+            self.audio.setLoop(self._loop_start, self._position)
+        self._loop_end = self._position
+        self.loopChanged.emit()
+        self.seek(self._loop_start)
+
+    @Slot()
+    def clearLoop(self):
+        if self._loop_start >= 0:
+            if self.audio and self._loop_end >= 0:
+                self.audio.setLoop(-1, -1)
+            self._loop_start = self._loop_end = -1.
+            self.loopChanged.emit()
+
     @Slot(float)
     def seek(self, position):
+        self.finishFade()
         self._transport_revision += 1
         self._position = min(self._duration, max(0., float(position)))
+        if self._loop_end >= 0 and not self._loop_start <= self._position <= self._loop_end:
+            self.clearLoop()
+        self.seekStarted.emit(self._position)
         if self.audio and self._loaded:
             try:
                 self.audio.seek(self._position)
@@ -1125,8 +1317,7 @@ class Playback(QObject):
 
     def setNonlinearVolume(self, enabled):
         self._nonlinear_volume = bool(enabled)
-        if self.audio:
-            self.audio.volume(self.outputVolume)
+        self._update_volume()
 
     @Property("QVariantMap", notify=audioOptionsChanged)
     def audioOptions(self):
@@ -1153,8 +1344,7 @@ class Playback(QObject):
     @Slot(int)
     def setVolume(self, value):
         self._volume = max(0, min(100, value))
-        if self.audio:
-            self.audio.volume(self.outputVolume)
+        self._update_volume()
 
     @Slot(int)
     def remove(self, index):
@@ -1164,7 +1354,7 @@ class Playback(QObject):
             if entry or not skipped:
                 self._start(paused=paused)
             else:
-                self._stop_disliked()
+                self._stop_ineligible()
         else:
             self._queue_changed()
 
@@ -1243,8 +1433,8 @@ class Playback(QObject):
         track = entry["track"] if entry else {}
         video_id = track.get("videoId", "")
         source = self._prepared.get(video_id)
-        eligible = (self._fresh(source, video_id) and track.get("available", True) is not False
-                    and not (self._skip_disliked and track.get("rating") == "DISLIKE"))
+        eligible = (entry is not None and self._fresh(source, video_id) and track.get("available", True) is not False
+                    and not self._skip_entry(entry))
         self.audio.preload(source if eligible else None)
 
     def _warm_aside(self, wanted):
@@ -1268,7 +1458,7 @@ class Playback(QObject):
         if self._loaded:
             for entry in self.queue.upcoming(PREFETCH_AHEAD):
                 track = entry["track"]
-                if track.get("available", True) and not (self._skip_disliked and track.get("rating") == "DISLIKE"):
+                if track.get("available", True) and not self._skip_entry(entry):
                     candidates.append(track.get("videoId", ""))
         current = self.currentTrack.get("videoId", "") if self.hasTrack else ""
         wanted = []
@@ -1313,11 +1503,12 @@ class Playback(QObject):
 
     def save(self):
         self.queue_save.stop()
-        if not self._fixture and not self._closed:
+        if not self._fixture and not self._closed and not (self.privateListening and self.hasTrack):
             future = self._saver.submit(atomic_write, self.path, json.dumps({**self.queue.snapshot(self._position), "context": self._context}, separators=(",", ":")))
             future.add_done_callback(lambda completed: self.stateSaveFailed.emit() if completed.exception() else None)
 
     def resetSession(self):
+        self.finishFade()
         self._request, self._prepare_request, self._radio_request = None, None, None
         self._request_worker, self._preparing_video, self._busy = None, None, False
         self._side_request, self._side_video, self._preparing_warm = None, None, False
@@ -1347,12 +1538,21 @@ class Playback(QObject):
         """Signing out leaves nothing of this account's listening on disk; playback.json is rewritten empty."""
         self.stop()
         self.queue.replace([])
+        try:
+            self._saved_queues.path.unlink(missing_ok=True)
+        except OSError:
+            self._message = "Could not remove saved queues."
+        try:
+            self._blocks.clear()
+        except OSError:
+            self._message = "Could not remove autoplay preferences."
         self._context, self._duration = {}, 0.
         self.changed.emit()
         self.save_timer.stop()
         self.save()
 
     def close(self):
+        self.finishFade()
         self.save_timer.stop()
         self.watchdog.stop()
         self.save()

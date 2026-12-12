@@ -13,7 +13,7 @@ from smoke_visual import visual_items
 
 
 PAGES = {
-    "appearanceSettingsDialog": "Appearance", "playbackSettings": "Playback", "downloadsSettings": "Downloads",
+    "appearanceSettingsDialog": "Appearance", "playbackSettings": "Playback", "listeningSettings": "Listening", "downloadsSettings": "Downloads",
     "lyricsSettingsDialog": "Lyrics", "desktopSettings": "Desktop",
     "discordSettingsDialog": "Discord Presence",
     "lastFmSettingsDialog": "Last.fm", "castSettingsDialog": "Mobile Sync",
@@ -72,6 +72,32 @@ def main():
                         if name in PLAIN_PAGES:
                             notes = [item.property("text") for item in page_items if item.metaObject().className().startswith("SettingsNote") and item.isVisible() and item.objectName() not in STATUS_NOTES]
                             assert not notes, (name, notes)
+                        if name == "listeningSettings":
+                            listening = shell.listeningState
+                            click(find("privateListening"))
+                            assert listening.privateMode and player.privateListening
+                            click(find("privateListening"))
+                            assert not listening.privateMode
+                            click(find("collectStatistics"))
+                            assert listening.collecting
+                            if scale == 100 and size[0] == 1600:
+                                click(find("smartDownloads"))
+                                assert listening.smart
+                                click(find("segmentedToggleOption-128"))
+                                assert listening.budget == 128
+                                QTest.qWait(300)
+                                shot("smart-downloads")
+                                click(find("smartDownloads"))
+                                assert not listening.smart
+                            listening.recaps.record({"videoId": "abcdefghijk", "title": "Morning", "artist": "Low"}, 180)
+                            click(find("recapPrevious"))
+                            assert "No plays" in find("recapTotal").property("text")
+                            click(find("recapPrevious"))
+                            assert "1 play  " in find("recapTotal").property("text")
+                            click(find("collectStatistics"))
+                            assert not listening.collecting
+                            shot("listening-recap")
+                            listening.clearStats()
                         if name == "updateSettings":
                             assert not any(item.objectName() == "licensesButton" for item in page_items)
                         if name == "aboutSettings":
@@ -208,6 +234,12 @@ def main():
                         ancestor = ancestor.parentItem()
                     assert ancestor == panel, "Focus escaped Settings"
                 QMetaObject.invokeMethod(dialog, "close")
+                listening = shell.listeningState
+                listening.recaps.record({"videoId": "abcdefghijk", "title": "Evening", "artist": "Low"}, 180)
+                QMetaObject.invokeMethod(find("listeningSettings"), "open")
+                QTest.qWait(50)
+                click(find("playMix-discoveries"))
+                assert player.currentTrack["title"] == "Evening" and not dialog.property("opened")
                 assert not engine.property("qmlWarnings"), engine.property("qmlWarnings")
                 passed.append(True)
             except Exception:

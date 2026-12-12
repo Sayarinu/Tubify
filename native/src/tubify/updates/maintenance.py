@@ -2,10 +2,10 @@
 
 from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, version
+import gzip
 import json
 import math
 import os
-import time
 from pathlib import Path
 import platform
 import re
@@ -18,12 +18,14 @@ from PySide6.QtGui import QGuiApplication
 
 from . import updates
 from ..jobs import Worker
+from ..system.memory import peak_memory_mib
 from ..util import atomic_write
 
 REPOSITORY = "https://github.com/Sayarinu/Tubify"
 RELEASE_API = "https://api.github.com/repos/Sayarinu/Tubify/releases"
 CHANNELS = ("stable", "experimental")
-CHECK_INTERVAL = 6 * 60 * 60
+CHECK_INTERVAL_MS = 10 * 60 * 1000
+RELEASES_PER_PAGE = 30
 NOTES_LIMIT = 1500
 
 
@@ -67,26 +69,27 @@ def cache_fits(cached, channel):
 
 
 def lookup_release(opener=urlopen, channel="stable"):
-    """Bound listing size and reject partial scans instead of claiming up-to-date."""
-    candidates = []
+    """The newest release on ``channel``, from the first page of the listing that has one.
+
+    GitHub lists releases roughly newest first, so the highest version on that page is the newest.
+    Running out of pages is an error instead of a claim to be up to date."""
     for page in range(1, 6):
-        request = Request(f"{RELEASE_API}?per_page=100&page={page}", headers={"Accept": "application/vnd.github+json", "User-Agent": "Tubify-release-check", "X-GitHub-Api-Version": "2022-11-28"})
+        request = Request(f"{RELEASE_API}?per_page={RELEASES_PER_PAGE}&page={page}", headers={"Accept-Encoding": "gzip", "Accept": "application/vnd.github+json", "User-Agent": "Tubify-release-check", "X-GitHub-Api-Version": "2022-11-28"})
         with opener(request, timeout=8) as response:
-            raw = response.read(2 * 1024 * 1024 + 1)
+            compressed = getattr(response, "headers", {}).get("Content-Encoding") == "gzip"
+            raw = (gzip.GzipFile(fileobj=response) if compressed else response).read(2 * 1024 * 1024 + 1)
         if len(raw) > 2 * 1024 * 1024:
             raise ValueError("Release response is too large")
         rows = json.loads(raw)
         if not isinstance(rows, list):
             raise ValueError("Invalid release list")
-        for row in rows:
-            if isinstance(row, dict) and channel_accepts(row, channel):
-                tag = row["tag_name"]
-                candidates.append((release_version(tag), tag, release_notes(row.get("body"))))
-        if len(rows) < 100:
-            if not candidates:
-                raise ValueError("No Tubify release found")
+        candidates = [(release_version(row["tag_name"]), row["tag_name"], release_notes(row.get("body")))
+                      for row in rows if isinstance(row, dict) and channel_accepts(row, channel)]
+        if candidates:
             _, tag, notes = max(candidates)
             return {"tag": tag, "notes": notes, "channel": channel, "checkedAt": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        if len(rows) < RELEASES_PER_PAGE:
+            raise ValueError("No Tubify release found")
     raise ValueError("Release listing exceeded its limit")
 
 
@@ -107,6 +110,9 @@ def public_diagnostics(snapshot):
         value = snapshot.get(key)
         if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and 0 <= value <= 20000:
             result[key] = round(value)
+    peak = snapshot.get("peakMemoryMiB")
+    if type(peak) is int and 0 < peak <= 1024 * 1024:
+        result["peakMemoryMiB"] = peak
     value = snapshot.get("devicePixelRatio")
     if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and 0 < value <= 16:
         result["devicePixelRatio"] = round(value, 2)
@@ -168,6 +174,8 @@ def perform(payload, opener=urlopen, progress=None):
 
 class Maintenance(QObject):
     changed = Signal()
+    memoryChanged = Signal()
+    rapidGrowth = Signal()
 
     def __init__(self, cache_path, shell, parent=None, worker_factory=Worker, fixture=False, software=False):
         super().__init__(parent)
@@ -178,6 +186,7 @@ class Maintenance(QObject):
         self.prepare_restart = lambda: None
         self._tag, self._available, self._progress = "", False, 0
         self._notes, self._downgrade, self._switching, self._confirming = "", False, False, False
+        self._offer_status = ""
         self._mac = None
         self.settings = getattr(shell, "settings", None)
         if self.settings is None:
@@ -188,8 +197,49 @@ class Maintenance(QObject):
         channel = str(self.settings.value("updates/channel", "") or "")
         self._channel = channel if channel in CHANNELS else "experimental" if updates.is_experimental(installed_version()) else "stable"
         self.timer = QTimer(self)
-        self.timer.setInterval(3600000)
+        self.timer.setInterval(CHECK_INTERVAL_MS)
         self.timer.timeout.connect(self._check_due)
+        self.memory_timer = QTimer(self)
+        self.memory_timer.setInterval(5000)
+        self.memory_timer.timeout.connect(self._sample_memory)
+        self._peak = 0
+        self._warned = False
+        if self.settings.value("diagnostics/monitorMemory", False, type=bool):
+            self.memory_timer.start()
+            self._sample_memory()
+
+    @Property(bool, notify=memoryChanged)
+    def monitorMemory(self):
+        return self.memory_timer.isActive()
+
+    @Property(int, notify=memoryChanged)
+    def peakMemoryMiB(self):
+        return self._peak
+
+    @Slot(bool)
+    def setMonitorMemory(self, enabled):
+        if self.monitorMemory == enabled:
+            return
+        self.settings.setValue("diagnostics/monitorMemory", enabled)
+        self.settings.sync()
+        self._warned = False
+        if enabled:
+            self.memory_timer.start()
+            self._sample_memory()
+        else:
+            self.memory_timer.stop()
+            self._peak = 0
+        self.memoryChanged.emit()
+
+    def _sample_memory(self):
+        peak = peak_memory_mib()
+        if peak <= self._peak:
+            return
+        previous, self._peak = self._peak, peak
+        self.memoryChanged.emit()
+        if previous and not self._warned and peak >= 1024 and peak - previous >= 512:
+            self._warned = True
+            self.rapidGrowth.emit()
 
     @Property(QUrl, constant=True)
     def noticesUrl(self):
@@ -309,7 +359,7 @@ class Maintenance(QObject):
             # Re-confirm a known update or a chosen switch right away so the offer returns
             # after a restart; cached data alone never advertises an install.
             due = self._known_newer() or self._channel_differs()
-            QTimer.singleShot(3000 if due else 5000, self.checkRelease if due else self._check_due)
+            QTimer.singleShot(3000, self.checkRelease if due else self._check_due)
         for partial in (Path(self._cache).parent / "updates").glob("*.part"):
             partial.unlink(missing_ok=True)
         receipt = Path(self._cache).parent / "updates/result.json"
@@ -323,10 +373,14 @@ class Maintenance(QObject):
             self.changed.emit()
 
     def _check_due(self):
-        if self._automatic and self.installSupported and not self.busy:
-            last = self.settings.value("updates/lastAttempt", 0, type=float)
-            if not 0 <= time.time() - last < CHECK_INTERVAL:
-                self.checkRelease()
+        if not self._automatic or not self.installSupported or self.busy:
+            return
+        if self._available:
+            # The offer stays up while this looks for something newer, and if the lookup fails.
+            self._offer_status = self._status
+            self._request("release", {"cache_path": self._cache, "channel": self._channel})
+        else:
+            self.checkRelease()
 
     @Slot()
     def installUpdate(self):
@@ -391,12 +445,13 @@ class Maintenance(QObject):
         if self.busy:
             return
         self._available, self._downgrade, self._switching = False, False, False
-        self.settings.setValue("updates/lastAttempt", time.time())
         self._status = "Checking for " + self._channel + " releases…"
         self._request("release", {"cache_path": self._cache, "channel": self._channel})
 
     def snapshot(self):
         result = {"windowSystem": QGuiApplication.platformName(), "fixture": self.fixture, "softwareRequested": self.software, "uiScale": getattr(self.shell, "uiScale", 100), "reducedMotion": getattr(self.shell, "reducedMotion", False)}
+        if self._peak:
+            result["peakMemoryMiB"] = self._peak
         if self.window:
             result.update(width=self.window.width(), height=self.window.height(), devicePixelRatio=self.window.devicePixelRatio(), renderer=self.window.rendererInterface().graphicsApi().name)
         return result
@@ -414,6 +469,7 @@ class Maintenance(QObject):
         if action is None:
             return
         confirming, self._confirming = self._confirming, False
+        offer_status, self._offer_status = self._offer_status, ""
         if action == "download":
             if result.get("error"):
                 self._status = result["error"]
@@ -429,7 +485,9 @@ class Maintenance(QObject):
                 self._status = result.get("error", "Installer could not start. Retry or use Release Details.")
             self.changed.emit()
             return
-        if action == "export":
+        if offer_status and (result.get("error") or result.get("stale")):
+            self._status = offer_status
+        elif action == "export":
             self._export_status = result.get("error") or "Diagnostics saved locally."
         elif result.get("error"):
             self._status = result["error"]
@@ -468,6 +526,7 @@ class Maintenance(QObject):
         self._result(identifier, {"error": "This operation could not finish. Retry when ready."})
 
     def close(self):
+        self.memory_timer.stop()
         self._confirming = False
         self.timer.stop()
         if self._worker:

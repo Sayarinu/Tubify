@@ -5,6 +5,8 @@ import time
 
 from PySide6.QtCore import QObject, Property, QSettings, QTimer, Signal, Slot
 
+from .sound import Sound
+
 
 class PlaybackOptions(QObject):
     changed = Signal()
@@ -15,6 +17,7 @@ class PlaybackOptions(QObject):
         super().__init__(parent)
         self.settings = QSettings(str(path), QSettings.Format.IniFormat)
         self.player, self.clock = player, clock
+        self._sound = player.sound = Sound(self.settings, player, self)
         self._nonlinear = self.settings.value("nonlinearVolume", False, type=bool)
         self._fill = self.settings.value("speakerFill", False, type=bool)
         self._skip = self.settings.value("skipDisliked", False, type=bool)
@@ -29,6 +32,24 @@ class PlaybackOptions(QObject):
         player.setNonlinearVolume(self._nonlinear)
         player.setSkipDisliked(self._skip)
         player.setSpeakerFill(self._fill)
+        player.crossfade = max(0, min(8, self.settings.value("crossfade", 0, type=int)))
+
+    @Property(int, notify=changed)
+    def crossfade(self):
+        return self.player.crossfade
+
+    @Slot(int)
+    def setCrossfade(self, seconds):
+        if 0 <= seconds <= 8:
+            self.player.crossfade = seconds
+            self.settings.setValue("crossfade", seconds)
+            if not seconds:
+                self.player.finishFade()
+            self.changed.emit()
+
+    @Property(QObject, constant=True)
+    def sound(self):
+        return self._sound
 
     def _store_autoplay(self, value):
         self.settings.setValue("autoplay", bool(value))

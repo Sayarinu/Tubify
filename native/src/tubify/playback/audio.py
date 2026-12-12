@@ -44,6 +44,7 @@ class Audio(QObject):
         # playback keeps the plain null video output.
         self.frames, self.videoCapable = None, hasattr(mpv, "MpvRenderContext")
         self._video_token = 0
+        self._device, self._filter = "auto", ""
         self._speaker_fill = SpeakerFill(self.player)
         self._fill_requested, self._ready = False, False
         self._next, self._next_id, self._headers, self._streaming = "", None, [], False
@@ -83,6 +84,17 @@ class Audio(QObject):
     @Slot()
     def _refresh_options(self):
         self.optionsChanged.emit(self._speaker_fill.refresh(self._fill_requested, self._ready))
+
+    def configureSound(self, device, graph):
+        if device != self._device:
+            self.player.audio_device = device
+            self._device = device
+        if graph != self._filter:
+            if graph:
+                self.player.command("af", "add", "@tubify-sound:lavfi=[" + graph + "]")
+            else:
+                self.player.command("af", "remove", "@tubify-sound")
+            self._filter = graph
 
     def setSpeakerFill(self, enabled):
         self._fill_requested = bool(enabled)
@@ -189,6 +201,10 @@ class Audio(QObject):
 
     def pause(self, value):
         self.player.pause = bool(value)
+
+    def setLoop(self, start, end):
+        self.player.ab_loop_a = start if start >= 0 else "no"
+        self.player.ab_loop_b = end if end >= 0 else "no"
 
     def seek(self, position):
         self.player.seek(max(0, float(position)), reference="absolute", precision="exact")

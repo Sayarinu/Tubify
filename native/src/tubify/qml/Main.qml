@@ -59,9 +59,8 @@ ApplicationWindow {
     // this window; it is never drawn, but stays visible so the cover asks for its large artwork.
     Cover {
         objectName: "stageArtworkPreload"
-        // The full-screen player's artwork box, so this loads the size it will show.
-        width: Math.min(Math.max(80, Math.min(1280, uiRoot.width - window.panelSpace - 48)), Math.max(80, Math.min(720, uiRoot.height - window.playerInset - 200)) * artworkAspect)
-        height: width / artworkAspect
+        width: Math.max(80, Math.min(720, uiRoot.width - window.panelSpace - 48, uiRoot.height - window.playerInset - 200))
+        height: width
         opacity: 0
         enabled: false
         Accessible.ignored: true
@@ -228,6 +227,7 @@ ApplicationWindow {
     }
 
     PlaybackSettings { id: playbackSettings; host: settingsDialog }
+    ListeningSettings { id: listeningSettings; host: settingsDialog }
     DownloadsSettings { id: downloadsSettings; host: settingsDialog }
     UpdateSettings { id: updateSettings; host: settingsDialog }
     TroubleshootingSettings { id: troubleshootingSettings; host: settingsDialog }
@@ -242,7 +242,7 @@ ApplicationWindow {
         id: settingsDialog
         currentPage: appearanceSettings
         sections: [
-            { title: "General", pages: [appearanceSettings, playbackSettings, downloadsSettings, lyricsSettings] },
+            { title: "General", pages: [appearanceSettings, playbackSettings, listeningSettings, downloadsSettings, lyricsSettings] },
             { title: "Application", pages: [desktopSettings] },
             { title: "Connections", pages: [discordSettings, lastFmSettings] },
             { title: "Experimental Features", pages: [castSettings] },
@@ -496,6 +496,10 @@ ApplicationWindow {
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
     }
 
+    Connections {
+        target: maintenanceState
+        function onRapidGrowth() { toast.post("memory", "Tubify’s memory use is rising quickly. Restart Tubify if it keeps growing.") }
+    }
     Toast {
         id: toast
         anchors.horizontalCenter: parent.horizontalCenter

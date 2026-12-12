@@ -180,3 +180,146 @@ def test_speaker_fill_defaults_off_persists_and_reaches_existing_or_later_audio(
     options.close()
     restored.close()
     player.close()
+
+
+def test_sound_profiles_restore_volume_eq_and_pause_on_output_loss(tmp_path):
+    from tubify.shell import ShellController
+
+    player = player_at(tmp_path)
+    shell = ShellController(tmp_path / "settings.ini")
+    options = PlaybackOptions(tmp_path / "settings.ini", player)
+    sound = options.sound
+    sound.bindVolume(shell)
+    assert not sound.profiles and not sound.pauseOnDisconnect and not sound.normalized
+    assert sound.gains == [0] * 5
+    default = {"name": "auto", "description": "Default"}
+    headphones = {"name": "fixture", "description": "USB headphones"}
+    sound.devicesChanged.emit([default, headphones])
+    sound.setProfiles(True)
+    shell.setVolume(31)
+    sound.selectOutput(1)
+    shell.setVolume(22)
+    sound.selectPreset(1)
+    sound.setGain(2, -1)
+    sound.setGain(4, 90)
+    sound.normalize(True)
+    sound.setPauseOnDisconnect(True)
+    sound.devicesChanged.emit([default])
+    assert not player.playing and sound.device == 0 and shell.volume == 31
+    assert sound.gains == [0] * 5 and not sound.normalized
+    sound.devicesChanged.emit([default, headphones])
+    sound.selectOutput(1)
+    assert not player.playing and shell.volume == 22
+    assert sound.gains == [5, 3, -1, 0, 0] and sound.normalized and sound.preset == -1
+    restored = PlaybackOptions(tmp_path / "settings.ini", player)
+    assert restored.sound.profiles and restored.sound.normalized
+    assert restored.sound.gains == sound.gains and restored.sound.pauseOnDisconnect
+    restored.close()
+    options.close()
+    player.close()
+
+
+def test_section_loop_rejects_reverse_markers_and_resets_on_track_change(tmp_path):
+    player = player_at(tmp_path)
+    player.playTracks([track("first"), track("second")])
+    player.seek(12)
+    player.markLoopStart()
+    player.seek(10)
+    player.markLoopEnd()
+    assert player.loopStart == 12 and player.loopEnd == -1
+    player.seek(15)
+    player.markLoopEnd()
+    assert player.loopEnd == 15 and player.position == 12
+    player.next()
+    assert player.loopStart == player.loopEnd == -1
+    player.close()
+
+
+def test_crossfade_only_opens_another_decoder_for_eligible_overlap(tmp_path):
+    from test_playback import FakeWorker, TRACKS
+
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker = FakeWorker()
+    player = Playback(tmp_path, worker, audio_factory=FakeAudio)
+    options = PlaybackOptions(tmp_path / "settings.ini", player)
+    source = {"kind": "remote", "videoId": TRACKS[1]["videoId"], "source": "https://fixture.invalid/media", "expires": 9999999999}
+    player.playTracks(TRACKS)
+    worker.succeeded.emit(1, {"kind": "local", "source": "/fixture/current.wav"})
+    worker.succeeded.emit(2, source)
+    first = player.audio
+    first.updated.emit({"time-pos": 118})
+    assert player.audio == first and not player._fade_timer
+    options.setCrossfade(4)
+    player.setRepeat("one")
+    player.seek(110)
+    first.updated.emit({"time-pos": 117})
+    assert player.audio == first and not player._fade_timer
+    player.setRepeat("off")
+    player.seek(110)
+    first.updated.emit({"time-pos": 117})
+    app.processEvents()
+    assert player.audio != first and player.audio.level == 0
+    assert player.currentTrack == TRACKS[1] and first.preloads[-1] is None
+    first.ended.emit(False)
+    player.setVolume(0)
+    assert first.level == player.audio.level == 0
+    player.pause()
+    assert player.audio.paused and not player._fade_timer.isActive()
+    assert player.currentTrack == TRACKS[1] and player._outgoing is None
+    assert PlaybackOptions(tmp_path / "settings.ini", player).crossfade == 4
+    options.close()
+    player.close()
+
+
+def test_next_at_queue_end_stops_both_decoders_during_overlap(tmp_path):
+    from test_playback import FakeWorker, TRACKS
+
+    class Audio(FakeAudio):
+        closed = False
+
+        def close(self):
+            self.closed = True
+
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker = FakeWorker()
+    player = Playback(tmp_path, worker, audio_factory=Audio)
+    try:
+        player.crossfade = 4
+        player.setAutoplay(False)
+        player.playTracks(TRACKS)
+        worker.succeeded.emit(1, {"kind": "local", "source": "/fixture/current.wav"})
+        worker.succeeded.emit(2, {"kind": "remote", "videoId": TRACKS[1]["videoId"],
+                                  "source": "https://fixture.invalid/media", "expires": 9999999999})
+        first = player.audio
+        first.updated.emit({"time-pos": 117})
+        app.processEvents()
+        assert player.audio is not first
+        player.next()
+        assert first.closed and player.audio.paused and not player.playing
+    finally:
+        player.close()
+
+
+def test_loop_progress_stays_within_markers_during_decoder_preroll(tmp_path):
+    from test_playback import FakeWorker, TRACKS
+
+    class Audio(FakeAudio):
+        def setLoop(self, start, end):
+            pass
+
+    app = QCoreApplication.instance() or QCoreApplication([])
+    worker = FakeWorker()
+    player = Playback(tmp_path, worker, audio_factory=Audio)
+    try:
+        player.playTracks(TRACKS)
+        worker.succeeded.emit(1, {"kind": "local", "source": "/fixture/current.wav"})
+        player.seek(1.5)
+        player.markLoopStart()
+        player.seek(2.5)
+        player.markLoopEnd()
+        player.audio.updated.emit({"time-pos": 1.1})
+        assert player.position == 1.5
+        player.seek(5)
+        assert player.loopEnd == -1 and player.position == 5
+    finally:
+        player.close()

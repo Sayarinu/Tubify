@@ -64,6 +64,15 @@ def main():
                 point = toggle.mapToScene(QPointF(toggle.width()/2, toggle.height()/2)).toPoint()
                 QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=point)
                 assert options.nonlinearVolume
+                normalize = window.findChild(QObject, "normalizeVolume")
+                normalize.forceActiveFocus()
+                QTest.keyClick(window, Qt.Key.Key_Space)
+                assert options.sound.normalized
+                assert not options.crossfade
+                options.setCrossfade(4)
+                assert window.findChild(QObject, "crossfadeDuration").property("currentIndex") == 4
+                options.sound.selectPreset(2)
+                assert window.findChild(QObject, "equalizerPreset").property("currentIndex") == 2
                 fill = window.findChild(QObject, "speakerFillOption")
                 assert not fill.property("enabled") and not options.speakerFill
                 player._audio_options_changed({"available": True, "active": False, "message": "Synthetic 5.1 output"})
@@ -98,6 +107,20 @@ def main():
                 # It sits above the cursor, clear of the bar.
                 assert preview.property("y") + preview.property("height") < 0
                 assert abs(preview.property("x") + preview.property("width") / 2 - seek.width() / 2) <= 1
+                repeat = window.findChild(QObject, "repeatButton")
+                loop = window.findChild(QObject, "loopMenu")
+                point = repeat.mapToScene(QPointF(repeat.width()/2, repeat.height()/2)).toPoint()
+                QTest.mouseClick(window, Qt.MouseButton.RightButton, pos=point)
+                QTest.qWait(100)
+                assert loop.property("opened")
+                QMetaObject.invokeMethod(loop.findChild(QObject, "markLoopStart"), "triggered")
+                start = player.position
+                player.seek(start + 2)
+                QMetaObject.invokeMethod(loop.findChild(QObject, "markLoopEnd"), "triggered")
+                assert player.loopStart == start and player.loopEnd == start + 2 and player.position == start
+                QMetaObject.invokeMethod(loop, "close")
+                QMetaObject.invokeMethod(repeat, "clicked")
+                assert player.loopStart == -1
                 applied = []
                 args[8].applied.connect(applied.append)
                 shell.showMenu(player.currentTrack, {})

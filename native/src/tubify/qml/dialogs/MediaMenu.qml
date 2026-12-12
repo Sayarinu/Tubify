@@ -40,6 +40,20 @@ ThemedMenu {
     ContextMenuItem { objectName: "localRemoveFolder"; text: "Remove Folder…"; visible: root.localFolder && root.hasLocal; height: visible ? implicitHeight : 0; onTriggered: localState.requestFolderRemoval(root.media.id) }
     ContextMenuItem { objectName: "continueOnPhone"; text: "Continue on Phone"; visible: root.hasMedia && !!root.context.nowPlaying && !root.localSong && typeof handoffState !== "undefined"; height: visible ? implicitHeight : 0; onTriggered: handoffState.open() }
     ContextMenuItem { text: "Start Radio"; visible: root.onlineSong; height: visible ? implicitHeight : 0; onTriggered: browseState.startRadioForSong(root.media.videoId || root.media.id) }
+    ContextMenuItem {
+        objectName: "blockAutoplaySong"
+        visible: root.onlineSong
+        height: visible ? implicitHeight : 0
+        text: root.opened && playerState.autoplayBlocked(root.media, false) ? "Allow Song in Autoplay" : "Block Song in Autoplay"
+        onTriggered: playerState.toggleAutoplayBlock(root.media, false)
+    }
+    ContextMenuItem {
+        objectName: "blockAutoplayArtist"
+        visible: !root.localCollection && (root.media.kind === "artist" || root.onlineSong && !!(root.media.artist || (root.media.artists || []).length))
+        height: visible ? implicitHeight : 0
+        text: root.opened && playerState.autoplayBlocked(root.media, true) ? "Allow Artist in Autoplay" : "Block Artist in Autoplay"
+        onTriggered: playerState.toggleAutoplayBlock(root.media, true)
+    }
     ThemedMenuSeparator { visible: root.onlineSong; height: visible ? implicitHeight : 0 }
     ContextMenuItem { text: root.media.rating === "LIKE" ? "Remove Like" : "Like"; visible: root.onlineSong; height: visible ? implicitHeight : 0; enabled: root.canEdit; onTriggered: libraryState.rate(root.media, "LIKE") }
     ContextMenuItem { text: root.media.rating === "DISLIKE" ? "Remove Dislike" : "Dislike"; visible: root.onlineSong; height: visible ? implicitHeight : 0; enabled: root.canEdit; onTriggered: libraryState.rate(root.media, "DISLIKE") }
@@ -64,6 +78,7 @@ ThemedMenu {
     ContextMenuItem { text: "Remove from Playlist"; visible: root.playlistEntry; height: visible ? implicitHeight : 0; enabled: root.canEdit; onTriggered: libraryState.removeEntry(root.media) }
     ContextMenuItem { text: "Move Up"; visible: root.playlistEntry; height: visible ? implicitHeight : 0; enabled: root.canEdit && !catalogState.busy && !catalogState.reordered && root.context.index > 0; onTriggered: libraryState.moveEntry(root.media, -1) }
     ContextMenuItem { text: "Move Down"; visible: root.playlistEntry; height: visible ? implicitHeight : 0; enabled: root.canEdit && !catalogState.busy && !catalogState.reordered && (root.context.index + 1 < (catalogState.data.items || []).length || catalogState.data.cursor !== undefined && catalogState.data.cursor !== null); onTriggered: libraryState.moveEntry(root.media, 1) }
+    ContextMenuItem { objectName: "findDuplicates"; text: "Find Duplicates"; visible: !!root.context.collection && root.media.kind === "playlist"; height: visible ? implicitHeight : 0; onTriggered: catalogState.findDuplicates() }
     ContextMenuItem { text: "Rename Playlist"; visible: root.media.kind === "playlist" && !!root.media.owned; height: visible ? implicitHeight : 0; enabled: root.canEdit; onTriggered: libraryState.edit("playlist_rename", root.media) }
     ContextMenuItem { text: "Delete Playlist"; visible: root.media.kind === "playlist" && !!root.media.owned; height: visible ? implicitHeight : 0; enabled: root.canEdit; onTriggered: libraryState.edit("playlist_delete", root.media) }
     ThemedMenuSeparator { visible: !!root.context.queueKey; height: visible ? implicitHeight : 0 }
