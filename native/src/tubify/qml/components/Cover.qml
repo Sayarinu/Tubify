@@ -15,7 +15,8 @@ Rectangle {
         var local = mediaKey && downloadsState.initialized ? downloadsState.artworkFor(mediaKey) : ""
         return local || (media && media.thumbnail) || ""
     }
-    readonly property int physicalSize: Math.ceil(Math.max(width, height) * Screen.devicePixelRatio * appState.uiScaleFactor)
+    property real requestSize: Math.max(width, height)
+    readonly property int physicalSize: Math.ceil(requestSize * Screen.devicePixelRatio * appState.uiScaleFactor)
     // Google image hosts serve any square size from one URL stem. A cover smaller than this one
     // shows (often 120 or 226 px from the catalog) asks for the size bucket that fills it instead,
     // using the same buckets as artwork_sources.py so the disk cache shares the answers.
@@ -130,6 +131,7 @@ Rectangle {
     // changes which source and decode size the image asks for.
     property real artworkAspect: 1
     function measureAspect() {
+        if (artwork.status === Image.Loading && artwork.hasImage) return
         var image = artwork.status === Image.Ready ? artwork : preview.status === Image.Ready ? preview : null
         if (image && image.implicitHeight > 0) {
             // A decode rounds each side to a whole pixel, so a box sized from the shape can measure it a
@@ -227,8 +229,8 @@ Rectangle {
             onPaintedHeightChanged: if (softwareMask.active) softwareMask.requestPaint()
             asynchronous: true
             fillMode: root.fillMode
-            sourceSize.width: Math.ceil(root.width * Screen.devicePixelRatio * appState.uiScaleFactor)
-            sourceSize.height: Math.ceil(root.height * Screen.devicePixelRatio * appState.uiScaleFactor)
+            sourceSize.width: root.largeArtwork ? root.physicalSize : Math.ceil(root.width * Screen.devicePixelRatio * appState.uiScaleFactor)
+            sourceSize.height: root.largeArtwork ? root.physicalSize : Math.ceil(root.height * Screen.devicePixelRatio * appState.uiScaleFactor)
         }
         RoundedImage {
             id: roundedArtwork

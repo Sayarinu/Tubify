@@ -73,6 +73,8 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: !root.videoShown
             width: Math.min(root.artMaxWidth, root.artMaxHeight * artworkAspect); height: width / artworkAspect; radius: Theme.radiusArt
+            // Artwork variants can have different crops. Picking one by its displayed shape can alternate forever.
+            requestSize: Math.min(root.artMaxWidth, root.artMaxHeight)
             largeArtwork: true
             media: root.track
             source: root.track.largeThumbnail || root.track.thumbnail || ""

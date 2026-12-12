@@ -337,6 +337,10 @@ def main():
                 settle()
                 stage = find("expandedPlayer")
                 box = lambda: (stage.property("artMaxWidth"), stage.property("artMaxHeight"))
+                def artwork_requests():
+                    return [(item.property("physicalSize"), item.findChild(QObject, "coverArtwork").property("sourceSize"))
+                            for item in (preload, cover)]
+                wide_requests = artwork_requests()
                 assert abs(cover.width() / cover.height() - 16 / 9) < 0.01, (cover.width(), cover.height())
                 assert min(box()[0] - cover.width(), box()[1] - cover.height()) < 0.5, (box(), cover.width(), cover.height())
                 pixel = lambda x: window.grabWindow().pixelColor((cover.mapToScene(QPointF(x, cover.height() / 2)) * window.devicePixelRatio()).toPoint())
@@ -359,6 +363,7 @@ def main():
                 while (cover.property("artworkAspect") != 1 or not cover.property("ready")) and time.monotonic() < deadline:
                     QTest.qWait(10)
                 assert cover.width() == cover.height() == min(box()), (cover.width(), cover.height(), box())
+                assert artwork_requests() == wide_requests, (wide_requests, artwork_requests())
                 center = lambda: window.grabWindow().pixelColor((cover.mapToScene(QPointF(cover.width() / 2, cover.height() / 2)) * window.devicePixelRatio()).toPoint())
                 deadline = time.monotonic() + 2
                 while center().blue() < 180 and time.monotonic() < deadline:
