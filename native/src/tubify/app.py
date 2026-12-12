@@ -295,6 +295,7 @@ def main(argv=None):
     lyrics = LyricView(account, player, media_data, fixture=args.fixture, parent=controller, settings_path=data / "settings.ini")
     lyrics.openRequested.connect(lambda: controller.setLyricsOpen(True))
     player.trackStarted.connect(lyrics.playbackStarted)
+    controller.playbackOptions.sound.bindVolume(controller)
     player.setVolume(controller.volume)
     controller.volumeChanged.connect(lambda: player.setVolume(controller.volume))
     controller.actionRequested.connect(player.handleAction)

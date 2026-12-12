@@ -64,6 +64,12 @@ def main():
                 point = toggle.mapToScene(QPointF(toggle.width()/2, toggle.height()/2)).toPoint()
                 QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=point)
                 assert options.nonlinearVolume
+                normalize = window.findChild(QObject, "normalizeVolume")
+                normalize.forceActiveFocus()
+                QTest.keyClick(window, Qt.Key.Key_Space)
+                assert options.sound.normalized
+                options.sound.selectPreset(2)
+                assert window.findChild(QObject, "equalizerPreset").property("currentIndex") == 2
                 fill = window.findChild(QObject, "speakerFillOption")
                 assert not fill.property("enabled") and not options.speakerFill
                 player._audio_options_changed({"available": True, "active": False, "message": "Synthetic 5.1 output"})

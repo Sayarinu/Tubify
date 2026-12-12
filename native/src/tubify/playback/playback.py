@@ -94,6 +94,7 @@ class Playback(QObject):
         self._autoplay = True
         self._blocks = AutoplayBlocks(self.data_dir)
         self._nonlinear_volume, self._skip_disliked = False, False
+        self.sound = None
         self._speaker_fill = False
         self._audio_options = {}
         self._saver = ThreadPoolExecutor(max_workers=1, thread_name_prefix="playback-state")
@@ -656,6 +657,8 @@ class Playback(QObject):
             audio.setSpeakerFill(self._speaker_fill)
             audio.volume(self.outputVolume)
             self.audio = audio
+            if self.sound and hasattr(audio, "configureSound"):
+                self.sound.attach(audio)
 
     @Slot(int, dict)
     def _resolved(self, identifier, source, worker=None):
