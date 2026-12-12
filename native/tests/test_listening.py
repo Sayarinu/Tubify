@@ -119,3 +119,38 @@ def test_statistics_opt_in_and_private_mode_suspends_local_and_remote_updates(tm
     state.clearStats()
     assert state.recap(False, False)["plays"] == 0
     state.recaps.close()
+
+
+def test_smart_playlists_use_first_and_last_play_across_months(tmp_path):
+    from datetime import date
+    from tubify.playback.recaps import Recaps
+    day = date(2025, 12, 15)
+    recaps = Recaps(tmp_path / "plays.sqlite3", lambda: day)
+    old = {"videoId": "abcdefghijk", "title": "Old"}
+    repeat = {"videoId": "lmnopqrstuv", "title": "Repeat"}
+    recaps.record(old, 90)
+    recaps.record(repeat, 120)
+    day = date(2026, 1, 14)
+    recaps.record(repeat, 120)
+    recaps.record({"videoId": "local:" + "a" * 20, "title": "New"}, 100)
+    assert [t["title"] for t in recaps.mix("favorites")] == ["Repeat"]
+    assert [t["title"] for t in recaps.mix("forgotten")] == ["Old"]
+    assert [t["title"] for t in recaps.mix("discoveries")] == ["New"]
+    assert recaps.mix("discoveries")[0]["local"]
+    recaps.close()
+
+
+def test_empty_playlist_preserves_queue_and_playable_mix_replaces_it(tmp_path):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    account, player = Account(), Player()
+    account.worker = None
+    queues = []
+    player.playTracks = lambda tracks, source_label: queues.append((tracks, source_label))
+    state = Listening(account, player, tmp_path / "cache", settings_path=tmp_path / "settings.ini")
+    assert not state.playMix("discoveries") and not queues
+    for i in range(80):
+        state.recaps.record({"videoId": f"{i:011}", "title": str(i)}, 20)
+    assert state.playMix("discoveries")
+    assert len(queues[0][0]) == 50 and queues[0][1] == "Discoveries"
+    assert queues[0][0][0]["videoId"] == "00000000000"
+    state.recaps.close()
