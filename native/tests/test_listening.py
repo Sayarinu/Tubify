@@ -8,6 +8,7 @@ from tubify.playback.listening import Listening
 class Player(QObject):
     trackStarted = Signal(dict)
     positionChanged = Signal()
+    seeked = Signal(float)
     currentTrack = {"videoId": "abcdefghijk"}
     playing, duration, position = True, 180, 0
 
@@ -150,6 +151,7 @@ def test_empty_playlist_preserves_queue_and_playable_mix_replaces_it(tmp_path):
     assert not state.playMix("discoveries") and not queues
     for i in range(80):
         state.recaps.record({"videoId": f"{i:011}", "title": str(i)}, 20)
+    assert not state.playMix("smart") and not queues
     assert state.playMix("discoveries")
     assert len(queues[0][0]) == 50 and queues[0][1] == "Discoveries"
     assert queues[0][0][0]["videoId"] == "00000000000"
@@ -195,6 +197,37 @@ def test_smart_downloads_require_collection_rotate_once_daily_and_skip_private_p
     assert len(requests) == 2 and len(set(requests[0][0]) & set(requests[1][0])) == 7
     state.setBudget(128)
     assert len(requests[-1][0]) == 12 and requests[-1][1] == 128 * 1024**2
+    day = date(2026, 2, 3)
+    state.setBudget(64)
+    assert requests[-1] == ([], 64 * 1024**2)
     state.setCollecting(False)
     assert requests[-1] == ([], 0) and not state.smart
     state.recaps.close()
+
+
+def test_seeking_and_refreshing_a_stalled_source_do_not_add_plays(tmp_path):
+    from test_playback import Playback, FakeWorker, FakeAudio, TRACKS
+    app = QCoreApplication.instance() or QCoreApplication([])
+    account, worker = Account(), FakeWorker()
+    account.worker = Worker()
+    player = Playback(tmp_path, worker, audio_factory=FakeAudio)
+    state = Listening(account, player, tmp_path / "cache", settings_path=tmp_path / "settings.ini")
+    try:
+        state.setCollecting(True)
+        player.playTracks(TRACKS[:1])
+        worker.succeeded.emit(1, {"kind": "remote", "source": "https://media.invalid/first"})
+        for i in range(1, 7):
+            player.seek(i)
+        assert state.recap(False, False)["plays"] == 0 and not account.worker.requests
+        for i in range(7, 13):
+            player.audio.updated.emit({"time-pos": float(i)})
+        assert state.recap(False, False)["plays"] == len(account.worker.requests) == 1
+        player._last_progress -= 999
+        player._check_stall()
+        worker.succeeded.emit(len(worker.requests), {"kind": "remote", "source": "https://media.invalid/retry"})
+        for i in range(13, 19):
+            player.audio.updated.emit({"time-pos": float(i)})
+        assert state.recap(False, False)["plays"] == len(account.worker.requests) == 1
+    finally:
+        state.recaps.close()
+        player.close()

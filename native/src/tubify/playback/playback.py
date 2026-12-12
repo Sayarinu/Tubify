@@ -763,7 +763,8 @@ class Playback(QObject):
             self._last_progress = time.monotonic()
             self.audio.load(source, self._start_position, self._want_paused)
             self._loaded, self._playing = True, not self._want_paused
-            self.trackStarted.emit(self.currentTrack)
+            if not self._request_force:
+                self.trackStarted.emit(self.currentTrack)
             # Advances come from prefetches; without this the click worker idles out
             # during passive listening and the next click pays a cold start.
             self.keepWarm()
@@ -1285,6 +1286,7 @@ class Playback(QObject):
         self.finishFade()
         self._transport_revision += 1
         self._position = min(self._duration, max(0., float(position)))
+        self.seeked.emit(self._position)
         if self.audio and self._loaded:
             try:
                 self.audio.seek(self._position)
@@ -1292,7 +1294,6 @@ class Playback(QObject):
                 self._message = "This song could not seek yet. Try again after playback starts."
                 self.changed.emit()
         self.positionChanged.emit()
-        self.seeked.emit(self._position)
         self.save()
 
     @Slot(float)
