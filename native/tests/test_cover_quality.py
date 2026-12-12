@@ -125,9 +125,14 @@ for name, size, color in (("small", 60, 0xFFCC2222), ("large", 1200, 0xFF22CC22)
     image.fill(color)
     assert image.save(str(root / (name + ".png")))
 small = (root / "small.png").as_uri()
+wide = QImage(640, 360, QImage.Format.Format_RGB32)
+wide.fill(0xFF2222CC)
+assert wide.save(str(root / "wide.png"))
 release = threading.Event()
+started = threading.Event()
 class Slow(BaseHTTPRequestHandler):
     def do_GET(self):
+        started.set()
         release.wait(10)
         body = (root / "large.png").read_bytes()
         self.send_response(200)
@@ -176,6 +181,19 @@ wait_until(red, "The cached small thumbnail did not show while the large image l
 assert not cover.property("ready")
 release.set()
 wait_until(lambda: cover.property("ready") and green(), "The large image did not replace the thumbnail")
+
+downloads._large_artwork["abcdefghijk"] = {"url": (root / "wide.png").as_uri()}
+downloads._artwork_changed()
+wait_until(lambda: cover.property("artworkAspect") > 1.7, "Wide artwork did not load")
+release.clear()
+started.clear()
+downloads._large_artwork["abcdefghijk"] = {"url": large + "?upgrade"}
+downloads._artwork_changed()
+wait_until(started.is_set, "Artwork upgrade did not start")
+QTest.qWait(100)
+assert cover.property("artworkAspect") > 1.7, "Square preview replaced the retained wide artwork's shape"
+release.set()
+wait_until(lambda: cover.property("artworkAspect") == 1 and green(), "The upgrade did not replace the wide image")
 window.close()
 engine.deleteLater()
 downloads.close()
