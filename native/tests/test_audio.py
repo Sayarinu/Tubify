@@ -94,3 +94,17 @@ def test_sound_filters_process_audio_and_leave_other_filters_intact(tmp_path, au
     assert filters["tubify-sound"].count("equalizer=") == 3
     audio.configureSound("auto", "")
     assert [row["label"] for row in audio.player.af] == ["other"]
+
+
+def test_libmpv_repeats_and_clears_section(tmp_path, audio):
+    audio.load(tone(tmp_path / "section.wav", 10))
+    audio.pump(4, lambda: (audio.player.time_pos or 0) > 0.05)
+    audio.setLoop(1.2, 2.6)
+    audio.seek(1.2)
+    positions = []
+    audio.updated.connect(lambda data: positions.append(data["time-pos"]) if data.get("time-pos") is not None else None)
+    audio.pump(3, lambda: any(a > b + 0.2 for a, b in zip(positions, positions[1:])))
+    assert any(a > b + 0.2 for a, b in zip(positions, positions[1:]))
+    audio.setLoop(-1, -1)
+    audio.pump(5, lambda: (audio.player.time_pos or 0) > 3)
+    assert audio.player.time_pos > 3

@@ -104,6 +104,20 @@ def main():
                 # It sits above the cursor, clear of the bar.
                 assert preview.property("y") + preview.property("height") < 0
                 assert abs(preview.property("x") + preview.property("width") / 2 - seek.width() / 2) <= 1
+                repeat = window.findChild(QObject, "repeatButton")
+                loop = window.findChild(QObject, "loopMenu")
+                point = repeat.mapToScene(QPointF(repeat.width()/2, repeat.height()/2)).toPoint()
+                QTest.mouseClick(window, Qt.MouseButton.RightButton, pos=point)
+                QTest.qWait(100)
+                assert loop.property("opened")
+                QMetaObject.invokeMethod(loop.findChild(QObject, "markLoopStart"), "triggered")
+                start = player.position
+                player.seek(start + 2)
+                QMetaObject.invokeMethod(loop.findChild(QObject, "markLoopEnd"), "triggered")
+                assert player.loopStart == start and player.loopEnd == start + 2 and player.position == start
+                QMetaObject.invokeMethod(loop, "close")
+                QMetaObject.invokeMethod(repeat, "clicked")
+                assert player.loopStart == -1
                 applied = []
                 args[8].applied.connect(applied.append)
                 shell.showMenu(player.currentTrack, {})
